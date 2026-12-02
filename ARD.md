@@ -13,6 +13,7 @@
 | 里程碑 | 内容 | 状态 |
 | --- | --- | --- |
 | **M0** | 建仓 + 五项文档 + 开源项目就位 | ✅ **已完成**（2026-12-02） |
+| **M0.5** | **md3Music 原始构建跑通** | ✅ **已完成**（2026-12-02） |
 | M1 | 内核跑通（落雪六源在 Android 可调） | 待开始 |
 | M2 | 治理层落地（健康度 + 候选池 + 调度） | 待开始 |
 | M3 | 核心播放可用（搜索→取址→播放闭环） | 待开始 |
@@ -28,8 +29,11 @@
 | T-002 | 建分区骨架（7 大区） | CLAUDE §6 | ✅ 完成 | main-code/testing/toolchain/open-source/backup/memory |
 | T-003 | 拉取开源项目（4 个） | TRD §4 | ✅ 完成 | md3Music 3244 + 落雪两端 1568 + EchoMusic 1695 |
 | T-004 | 编写五项文档 | — | ✅ 完成 | CLAUDE/AGENT/PRD/TRD/ARD |
-| T-005 | 跑通 md3Music 原始构建 | M1 前置 | TODO | — |
+| T-005 | 跑通 md3Music 原始构建 | M1 前置 | ✅ **完成** | `app-lite-debug.apk` 133.1 MB |
 | T-006 | 落雪运行时验证（lin-runtime 方案） | M1 | TODO | — |
+| T-009 | 环境摸底与修复（Flutter/内存/磁盘） | M0.5 | ✅ 完成 | 见 ENV.md |
+| T-010 | Gradle 缓存迁移 D 盘（C 盘曾满） | M0.5 | ✅ 完成 | GRADLE_USER_HOME=D:\gradle-home |
+| T-011 | 内存配置下调（-Xmx8G→3G） | M0.5 | ✅ 完成 | 见 ERR-0001 |
 | T-007 | 治理层设计文档 | M2 | TODO | — |
 | T-008 | Rust 子区立项（照 ll music ADR） | M6 | TODO | — |
 
@@ -62,3 +66,4 @@
 | 日期 | 变更 |
 | --- | --- |
 | 2026-12-02 | 项目建立。定名 XY Music / 星缘音乐。建私有仓库。拉入 4 个开源项目。五项文档 v0.0.1 |
+| 2026-12-02 | **md3Music 原始构建跑通**（lite flavor，133.1 MB APK）。解决三处环境问题：Flutter PATH、Gradle OOM、磁盘不足 |
