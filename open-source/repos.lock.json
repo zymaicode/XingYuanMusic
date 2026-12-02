@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-11-28T22:50:00+08:00",
+  "policy": "READ-ONLY zone. Never modify in place. Copy what you need into main/ and register the source in memory/40-decisions/.",
+  "repos": [
+    {
+      "name": "EchoMusic",
+      "url": "https://github.com/hoowhoami/EchoMusic.git",
+      "branch": "main",
+      "tag": "v2.3.3-beta.5",
+      "commit": "8245617b5123a44a553dcedb255d0a3adba741de",
+      "depth": 1,
+      "clonedAt": "2026-11-28T22:45:00+08:00",
+      "license": "GPL-3.0-only",
+      "version": "2.3.3-beta.4",
+      "readOnly": true,
+      "note": "上游 tag 为 v2.3.3-beta.5，但 package.json 仍写 2.3.3-beta.4（CHANGELOG 已标 beta.5）—— 上游自身未同步版本号，非本地问题",
+      "packageJsonVersion": "2.3.3-beta.4"
+    },
+    {
+      "name": "lx-music-desktop",
+      "url": "https://github.com/lyswhut/lx-music-desktop.git",
+      "branch": "master",
+      "tag": "v2.12.7",
+      "commit": "84b463818107c13933505d937519f3554225f537",
+      "depth": 1,
+      "clonedAt": "2026-11-28T22:45:00+08:00",
+      "license": "Apache-2.0",
+      "version": "2.12.7",
+      "readOnly": true,
+      "note": "reference only; copy to main/ before modifying"
+    },
+    {
+      "name": "lx-music-mobile",
+      "url": "https://github.com/lyswhut/lx-music-mobile.git",
+      "branch": "master",
+      "tag": "v1.9.3",
+      "commit": "94a9dd3c58c98504e520f0e3d5054412fdd4c072",
+      "depth": 1,
+      "clonedAt": "2026-11-28T22:45:00+08:00",
+      "license": "Apache-2.0",
+      "version": "1.9.3",
+      "readOnly": true,
+      "note": "reference only; copy to main/ before modifying"
+    }
+  ],
+  "upstreamCheck": {
+    "checkedAt": "2026-11-28T22:37:00+08:00",
+    "status": "all updated to latest",
+    "results": [
+      {
+        "name": "EchoMusic",
+        "tag": "v2.3.3-beta.5",
+        "commit": "8245617b5123a44a553dcedb255d0a3adba741de",
+        "synced": true
+      },
+      {
+        "name": "lx-music-desktop",
+        "tag": "v2.12.7",
+        "commit": "84b463818107c13933505d937519f3554225f537",
+        "synced": true
+      },
+      {
+        "name": "lx-music-mobile",
+        "tag": "v1.9.3",
+        "commit": "94a9dd3c58c98504e520f0e3d5054412fdd4c072",
+        "synced": true
+      }
+    ]
+  }
+}

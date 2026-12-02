@@ -1,0 +1,1041 @@
+@import 'tailwindcss';
+@import './motion.css';
+@import './theme/surfaces.css';
+@import './theme/shapes.css';
+@import './theme/fields.css';
+@import './theme/buttons.css';
+@import './theme/badges.css';
+@import './theme/sliders.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --scroll-action-size: var(--button-height);
+  --surface-sidebar-base: var(--theme-shell, #f6f6f6);
+  --surface-main-base: #ffffff;
+  --surface-card-base: #ffffff;
+  --surface-elevated-base: #ffffff;
+  --surface-dialog-base: #ffffff;
+  --surface-player-base: #ffffff;
+  --surface-sidebar-opacity: 100%;
+  --surface-main-opacity: 100%;
+  --surface-card-opacity: 100%;
+  --surface-elevated-opacity: 100%;
+  --surface-dialog-opacity: 100%;
+  --surface-player-opacity: 100%;
+  --surface-backdrop-filter: none;
+  --surface-player-backdrop-filter: var(--surface-backdrop-filter);
+  --page-transition-duration: var(--motion-duration-page);
+  --page-transition-easing: var(--motion-ease-standard);
+  --page-transition-enter-opacity: 0;
+  --page-transition-leave-opacity: 0;
+  --page-transition-enter-x: 0px;
+  --page-transition-enter-y: 6px;
+  --page-transition-leave-x: 0px;
+  --page-transition-leave-y: 0px;
+  --page-transition-enter-scale: 1;
+  --page-transition-leave-scale: 1;
+  --page-transition-enter-filter: none;
+  --page-transition-leave-filter: none;
+  --surface-overlay-bg: rgba(0, 0, 0, 0.3);
+  --surface-scrim-bg: rgba(0, 0, 0, 0.2);
+  --bg-sidebar: var(--surface-sidebar-base);
+  --bg-main: color-mix(in srgb, var(--surface-main-base) var(--surface-main-opacity), transparent);
+  --bg-elevated: color-mix(
+    in srgb,
+    var(--surface-elevated-base) var(--surface-elevated-opacity),
+    transparent
+  );
+  --bg-dialog: color-mix(
+    in srgb,
+    var(--surface-dialog-base) var(--surface-dialog-opacity),
+    transparent
+  );
+  --bg-player: color-mix(
+    in srgb,
+    var(--surface-player-base) var(--surface-player-opacity),
+    transparent
+  );
+  --content-tone: #000000;
+  --floating-tone: var(--content-tone);
+  --floating-card-base: var(--surface-card-base);
+  --floating-border: var(--border-light);
+  --floating-text-main: var(--text-main);
+  --floating-text-secondary: var(--text-secondary);
+  --floating-accent-text: var(--color-primary-text);
+  --text-main: #000000;
+  --text-secondary: #666666;
+  --border-light: #dedede;
+  --control-thumb-bg: #ffffff;
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-tooltip: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.22);
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-cover: 0 1px 3px rgb(0 0 0 / 10%);
+  --shadow-control: 0 2px 4px rgba(0, 0, 0, 0.1);
+  --state-danger: #ef4444;
+  --state-danger-bg-soft: color-mix(in srgb, var(--state-danger) 10%, transparent);
+  --state-danger-bg: color-mix(in srgb, var(--state-danger) 16%, transparent);
+  --state-warning: #f59e0b;
+  --state-warning-bg-soft: color-mix(in srgb, var(--state-warning) 10%, transparent);
+  --state-success: #10b981;
+  --state-success-bg-soft: color-mix(in srgb, var(--state-success) 10%, transparent);
+
+  /* 固定品牌色，供不随主题改变的品牌标识使用。 */
+  --color-brand: #0071e3;
+  --color-brand-text: #0b6fd5;
+  --color-on-brand: #ffffff;
+  --color-brand-hover: #0077ed;
+  --color-brand-light: rgba(0, 113, 227, 0.15);
+  --color-brand-dark: rgba(0, 113, 227, 0.36);
+  --color-brand-rgb: 0, 113, 227;
+}
+
+.dark {
+  --content-tone: #ffffff;
+  --floating-tone: var(--content-tone);
+  --floating-card-base: var(--surface-card-base);
+  --floating-border: var(--border-light);
+  --floating-text-main: var(--text-main);
+  --floating-text-secondary: var(--text-secondary);
+  --floating-accent-text: var(--color-primary-text);
+  --surface-sidebar-base: var(--theme-shell, #171718);
+  --surface-main-base: #29292b;
+  --surface-card-base: #343436;
+  --surface-elevated-base: #29292b;
+  --surface-dialog-base: #29292b;
+  --surface-player-base: #29292b;
+  --surface-overlay-bg: rgba(0, 0, 0, 0.36);
+  --surface-scrim-bg: rgba(0, 0, 0, 0.28);
+  --text-main: #ffffff;
+  --text-secondary: #bcbcbc;
+  --color-brand-text: #54a3f1;
+  --color-primary-text: #00cc65;
+  --color-on-primary: #000000;
+  --border-light: #444446;
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.18);
+  --shadow-tooltip: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.42);
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-cover: 0 1px 3px rgb(0 0 0 / 18%);
+  --shadow-control: 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+
+@theme {
+  --color-primary: #00cc65;
+  --color-primary-text: #00823c;
+  --color-on-primary: #000000;
+  --color-primary-hover: #00db6c;
+  --color-primary-light: rgba(0, 204, 101, 0.15);
+  --color-primary-dark: rgba(0, 204, 101, 0.36);
+  --color-secondary: #5ac8fa;
+  --color-bg-sidebar: var(--bg-sidebar);
+  --color-bg-main: var(--bg-main);
+  --color-bg-card: var(--bg-card);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-bg-dialog: var(--bg-dialog);
+  --color-bg-player: var(--bg-player);
+  --color-bg-info-card: var(--bg-info-card);
+  --color-text-main: var(--text-main);
+  --color-text-secondary: var(--text-secondary);
+  --color-border-light: var(--border-light);
+}
+
+@layer base {
+  .no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  .drag-region {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    -webkit-app-region: drag;
+    z-index: 0;
+  }
+
+  button,
+  [role='button'],
+  .cursor-pointer {
+    cursor: pointer;
+  }
+
+  a,
+  button,
+  input,
+  textarea,
+  select,
+  summary,
+  [role='button'],
+  [tabindex] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body,
+  html,
+  #app {
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+    @media (prefers-reduced-motion: reduce) {
+      scroll-behavior: auto;
+    }
+    -webkit-overflow-scrolling: touch;
+    @apply bg-bg-main text-text-main transition-colors duration-300;
+  }
+
+  html.desktop-lyric-window,
+  html.desktop-lyric-window body,
+  html.desktop-lyric-window #app,
+  html.mini-player-window,
+  html.mini-player-window body,
+  html.mini-player-window #app {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  input,
+  textarea,
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    outline: none;
+    box-shadow: none;
+  }
+
+  /* 焦点不能清除按钮的内描边或浮层外观；输入控件单独处理原生阴影。 */
+  input:focus:not(:focus-visible),
+  textarea:focus:not(:focus-visible),
+  select:focus:not(:focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  button:focus:not(:focus-visible),
+  [tabindex]:not(.titlebar-more-menu):focus:not(:focus-visible) {
+    outline: none !important;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  button:focus-visible,
+  [tabindex]:not(.titlebar-more-menu):focus-visible {
+    outline: none !important;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus,
+  select:-webkit-autofill,
+  select:-webkit-autofill:hover,
+  select:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-text-main);
+    -webkit-box-shadow: 0 0 0 1000px var(--color-bg-card) inset;
+    transition: background-color 9999s ease-in-out 0s;
+    border-color: transparent;
+  }
+}
+
+.page-enter-active,
+.page-leave-active,
+.page-appear-active {
+  transition: opacity var(--page-transition-duration) var(--page-transition-easing);
+}
+
+.page-leave-active {
+  pointer-events: none;
+}
+
+/*
+ * 仅做透明度淡入淡出，刻意不使用 transform / filter / will-change。
+ * 页面内含 position: sticky 吸顶头与 will-change:transform 的虚拟列表，
+ * 任何作用在页面根上的 transform/filter 都会改变 sticky 的包含块、并在高 DPI（2K 缩放）
+ * 下把整页提升为合成层导致重采样发虚。纯 opacity 不会触发这些问题。
+ */
+.page-enter-from,
+.page-appear-from {
+  opacity: var(--page-transition-enter-opacity);
+}
+
+.page-leave-to {
+  opacity: var(--page-transition-leave-opacity);
+}
+
+.page-enter-to,
+.page-leave-from,
+.page-appear-to {
+  opacity: 1;
+}
+
+.page-route-enter-active {
+  animation: page-route-enter var(--page-transition-duration) var(--page-transition-easing) both;
+}
+
+@keyframes page-route-enter {
+  from {
+    opacity: var(--page-transition-enter-opacity);
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active,
+  .page-leave-active,
+  .page-appear-active,
+  .page-route-enter-active {
+    transition: opacity 0.01ms linear;
+    animation: none;
+  }
+
+  .page-enter-from,
+  .page-leave-to,
+  .page-appear-from,
+  .page-route-enter-active {
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-focus-ring {
+    outline: none !important;
+  }
+
+  .app-focus-ring:focus-visible {
+    outline: none !important;
+  }
+
+  .app-focus-ring-soft {
+    outline: none !important;
+  }
+
+  .app-focus-ring-soft:focus-visible {
+    outline: none !important;
+  }
+
+  .app-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-control);
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-icon-button:focus-visible {
+    outline: none !important;
+  }
+
+  .app-scrollbar {
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .app-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .app-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .app-scrollbar::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    min-height: 36px;
+    transition: background-color 0.18s ease-out;
+  }
+
+  .app-scrollbar:hover::-webkit-scrollbar-thumb,
+  .app-scrollbar:focus-within::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-bg);
+  }
+
+  .app-scrollbar:active::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-bg-hover);
+  }
+
+  .app-scrollbar:hover,
+  .app-scrollbar:focus-within,
+  .app-scrollbar:active {
+    scrollbar-color: var(--scrollbar-thumb-bg) transparent;
+  }
+
+  .song-search-input {
+    background-color: var(--field-bg) !important;
+    border: 0 !important;
+    color: var(--color-text-main) !important;
+    backdrop-filter: var(--surface-backdrop-filter);
+  }
+
+  .song-search-input::placeholder {
+    color: var(--text-placeholder) !important;
+    opacity: 1;
+  }
+
+  .song-search-input:focus {
+    background-color: var(--field-focus-bg) !important;
+    box-shadow: none !important;
+  }
+
+  .song-sort-btn,
+  .song-locate-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    flex-shrink: 0;
+    border-radius: var(--radius-control);
+  }
+
+  .song-locate-btn {
+    color: var(--icon-main);
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .song-locate-btn:hover {
+    color: var(--color-text-main);
+  }
+
+  .song-search-input:hover:not(:focus) {
+    background-color: var(--field-hover-bg) !important;
+  }
+
+  .song-search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: var(--radius-control);
+    color: var(--icon-main);
+    transform: translateY(-50%);
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .song-search-clear:hover {
+    color: var(--color-text-main);
+    background: var(--control-hover-bg);
+  }
+}
+
+.explore-header,
+.rank-toolbar,
+.new-song-toolbar,
+.search-song-toolbar,
+.song-list-sticky,
+.comment-main-tabs,
+.search-pinned-tabs,
+.sliver-header-root {
+  isolation: isolate;
+}
+
+.explore-header::before,
+.rank-toolbar::before,
+.new-song-toolbar::before,
+.search-song-toolbar::before,
+.song-list-sticky::before,
+.comment-main-tabs::before,
+.search-pinned-tabs::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: var(--color-bg-main);
+  z-index: -1;
+  pointer-events: none;
+}
+
+body.echo-surface-translucent .bg-bg-main,
+body.echo-surface-translucent .bg-bg-sidebar,
+body.echo-surface-translucent .bg-bg-card,
+body.echo-surface-translucent .explore-header,
+body.echo-surface-translucent .rank-toolbar,
+body.echo-surface-translucent .new-song-toolbar,
+body.echo-surface-translucent .search-song-toolbar,
+body.echo-surface-translucent .song-list-sticky,
+body.echo-surface-translucent .comment-main-tabs,
+body.echo-surface-translucent .search-pinned-tabs,
+body.echo-surface-translucent .sliver-header-root,
+body.echo-surface-translucent .add-to-item,
+body.echo-surface-translucent .card-container,
+body.echo-surface-translucent .plugin-card,
+body.echo-surface-translucent .plugin-safe-mode-control,
+body.echo-surface-translucent .plugin-settings-section,
+body.echo-surface-translucent .settings-card,
+body.echo-surface-translucent .home-feature-card,
+body.echo-surface-translucent .cloud-info-card,
+body.echo-surface-translucent .route-error-card,
+body.echo-surface-translucent .error-shell,
+body.echo-surface-translucent .login-panel-card,
+body.echo-surface-translucent .tb-suggestions,
+body.echo-surface-translucent .search-suggestions-panel,
+body.echo-surface-translucent .profile-archive-card,
+body.echo-surface-translucent .rec-playlist-item {
+  -webkit-backdrop-filter: var(--surface-backdrop-filter);
+  backdrop-filter: var(--surface-backdrop-filter);
+}
+
+body.echo-surface-translucent .explore-header,
+body.echo-surface-translucent .rank-toolbar,
+body.echo-surface-translucent .new-song-toolbar,
+body.echo-surface-translucent .search-song-toolbar,
+body.echo-surface-translucent .song-list-sticky,
+body.echo-surface-translucent .comment-main-tabs {
+  background: transparent !important;
+}
+
+.app-tooltip-surface {
+  background-clip: padding-box;
+  padding: 6px 9px;
+  border-radius: var(--radius-tooltip);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-main);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: start;
+  box-shadow:
+    0 0 0 1px var(--surface-outline),
+    var(--shadow-tooltip);
+}
+
+body .add-to-item,
+body .login-panel-card,
+body .tb-suggestions,
+body .search-suggestions-panel {
+  background: var(--color-bg-elevated);
+}
+
+/* Floating surfaces stay opaque unless the appearance setting enables frosting. */
+.echo-popover-content,
+.drawer-panel,
+.dialog-content,
+.app-tooltip-surface,
+.song-context-menu,
+.echo-date-picker-content,
+.titlebar-more-menu,
+.tb-search-panel,
+.toast-card {
+  --floating-surface-base: var(--surface-elevated-base);
+  --floating-surface-bg: var(--floating-surface-base);
+  --floating-surface-filter: none;
+}
+
+.dialog-content {
+  --floating-surface-base: var(--surface-dialog-base);
+}
+
+.app-tooltip-surface {
+  background: var(--floating-surface-bg);
+  -webkit-backdrop-filter: var(--floating-surface-filter);
+  backdrop-filter: var(--floating-surface-filter);
+}
+
+.floating-surface-arrow {
+  display: block;
+  width: 14px;
+  height: 8px;
+  /* The arrow uses the same material as its panel, without an SVG base stroke
+   * or an unblurred transparent triangle creating a visible horizontal seam. */
+  background: var(--floating-surface-bg);
+  -webkit-backdrop-filter: var(--floating-surface-filter);
+  backdrop-filter: var(--floating-surface-filter);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    html.floating-surfaces-frosted
+      :is(
+        .echo-popover-content,
+        .drawer-panel,
+        .dialog-content,
+        .app-tooltip-surface,
+        .song-context-menu,
+        .echo-date-picker-content,
+        .titlebar-more-menu,
+        .tb-search-panel,
+        .toast-card
+      ) {
+      --floating-surface-bg: color-mix(in srgb, var(--floating-surface-base) 82%, transparent);
+      --floating-surface-filter: blur(24px) saturate(140%);
+    }
+  }
+}
+
+.view-port,
+.sidebar-scroll,
+.queue-list,
+.batch-list,
+.profile-page,
+.dialog-scroll-area,
+.comment-floor-body,
+.lyric-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: none !important;
+}
+
+.lyric-scroll::-webkit-scrollbar {
+  display: none !important;
+}
+
+.queue-slides,
+.comment-chip-row,
+.settings-update-changelog {
+  scrollbar-gutter: stable;
+}
+
+/* 全局滚动条：默认隐身，悬停容器时显现 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  min-height: 36px;
+  transition:
+    background-color 0.18s ease-out,
+    opacity 0.18s ease-out;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+
+/* 交互状态：当鼠标直接在滑块上时 */
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-bg-hover) !important;
+}
+
+/* 激活状态 */
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-bg-active) !important;
+}
+
+.view-port,
+.queue-list,
+.batch-list,
+.sidebar-scroll,
+.profile-page,
+.dialog-scroll-area,
+.comment-floor-body,
+.lyric-scroll,
+.queue-slides,
+.comment-chip-row,
+.settings-update-changelog,
+.overflow-auto,
+.overflow-y-auto,
+.overflow-x-auto,
+[class*='scroll'] {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-bg);
+  }
+
+  &:focus-within::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-bg);
+  }
+
+  &:active::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-bg-hover);
+  }
+
+  &:hover,
+  &:focus-within,
+  &:active {
+    scrollbar-color: var(--scrollbar-thumb-bg) transparent;
+  }
+}
+
+/* 主渐变和吸顶栏切片共用同一绘制规则，始终位于文字/封面下面。 */
+.layout-accent-gradient {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--accent-gradient-height, var(--accent-gradient-user-height, 70%));
+  pointer-events: none;
+  z-index: -1;
+}
+
+.layout-accent-gradient,
+.main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-background
+  )::after {
+  opacity: var(--accent-gradient-opacity, var(--accent-gradient-user-opacity, 1));
+  --agc: var(--accent-gradient-color-rgb, var(--color-atmosphere-rgb, var(--color-primary-rgb)));
+  --agp: var(--accent-gradient-peak-opacity, calc(0.32 * var(--accent-gradient-user-gain, 1)));
+  --agm: var(--accent-gradient-mid-opacity, calc(0.127 * var(--accent-gradient-user-gain, 1)));
+  --accent-gradient-default-background: linear-gradient(
+    var(--accent-gradient-angle, 180deg),
+    rgba(var(--agc), var(--agp)) 0%,
+    rgba(var(--agc), calc(var(--agp) * 0.94)) calc(var(--accent-gradient-mid-position, 55%) * 0.4),
+    rgba(var(--agc), var(--agm)) var(--accent-gradient-mid-position, 55%),
+    rgba(var(--agc), calc(var(--agm) * 0.3))
+      calc(
+        var(--accent-gradient-mid-position, 55%) +
+          (100% - var(--accent-gradient-mid-position, 55%)) * 0.56
+      ),
+    rgba(var(--agc), 0) 100%
+  );
+  background: var(--accent-gradient-background, var(--accent-gradient-default-background));
+  /* Color already interpolates in OKLab in applyAccentToRoot; only animate the toggle here. */
+  transition: opacity 0.3s ease;
+}
+
+.dark .layout-accent-gradient,
+.dark
+  .main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-background
+  )::after {
+  --agc: var(
+    --accent-gradient-color-rgb-dark,
+    var(--accent-gradient-color-rgb, var(--color-atmosphere-rgb, var(--color-primary-rgb)))
+  );
+  --agp: var(
+    --accent-gradient-peak-opacity-dark,
+    var(--accent-gradient-peak-opacity, calc(0.3 * var(--accent-gradient-user-gain, 1)))
+  );
+  --agm: var(
+    --accent-gradient-mid-opacity-dark,
+    var(--accent-gradient-mid-opacity, calc(0.123 * var(--accent-gradient-user-gain, 1)))
+  );
+  background: var(
+    --accent-gradient-background-dark,
+    var(--accent-gradient-background, var(--accent-gradient-default-background))
+  );
+}
+
+body.accent-gradient-disabled .layout-accent-gradient,
+body.accent-gradient-disabled
+  .main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-background
+  )::after {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout-accent-gradient,
+  .main-layout
+    :is(
+      .explore-header,
+      .rank-toolbar,
+      .new-song-toolbar,
+      .search-song-toolbar,
+      .song-list-sticky,
+      .comment-main-tabs,
+      .search-pinned-tabs,
+      .sliver-header-background
+    )::after {
+    transition: none;
+  }
+}
+
+.main-layout {
+  isolation: isolate;
+}
+
+/* Each sticky surface has an opaque base beneath this gradient-only slice.
+   Viewport alignment keeps adjacent slices and the main canvas continuous. */
+.main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-background
+  )::after,
+.dark
+  .main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-background
+  )::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc((100% - 100vw) / 2);
+  width: 100vw;
+  z-index: -1;
+  pointer-events: none;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: 100vw var(--accent-gradient-rendered-height, 70vh);
+}
+.main-layout .sliver-header-background::after {
+  z-index: 0;
+}
+
+body:not(.accent-gradient-disabled):not(.echo-surface-translucent)
+  .main-content
+  .bg-bg-main:not(.song-list-sticky):not(.rank-toolbar):not(.new-song-toolbar):not(
+    .search-song-toolbar
+  ):not(.comment-main-tabs):not(.sliver-header-background):not(.loading-view):not(.login-page) {
+  background-color: transparent;
+}
+/* Equal coverage to the old translated background, without a transformed
+   coordinate system that would detach the fixed gradient from the viewport. */
+body:not(.accent-gradient-disabled):not(.echo-surface-translucent) .sliver-header-background {
+  height: var(--sliver-background-height) !important;
+  transform: none !important;
+}
+
+/* A single window background avoids accumulating opacity in nested page surfaces. */
+html.app-background-transparent,
+html.app-background-transparent body,
+html.app-background-transparent #app {
+  background: transparent !important;
+}
+html.app-background-transparent::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--app-background-color, var(--surface-main-base));
+  opacity: var(--app-background-opacity, 1);
+}
+html.app-background-frosted::before {
+  display: none;
+}
+/* A lyric overlay replaces the page rather than exposing its retained content.
+   Keep the page mounted for scroll/cache state, but remove it from painting and input. */
+html.app-background-transparent
+  body:has(.lyric-overlay-host:not([data-leaving], [data-entering]))
+  .main-layout {
+  visibility: hidden;
+  pointer-events: none;
+  /* Suppress the whole composited subtree immediately, including descendants
+     with explicit visibility and layers that would otherwise fade out. */
+  opacity: 0 !important;
+  transition: none !important;
+}
+html.app-background-transparent:has(
+    .lyric-overlay-host:not([data-leaving], [data-entering])
+  )::before {
+  display: none;
+}
+html.app-background-transparent .lyric-page:not(.is-portrait) .lyric-background {
+  opacity: var(--app-background-opacity, 1);
+}
+html.app-background-frosted .lyric-page:not(.is-portrait) .lyric-background {
+  /* Keep white lyrics legible over light desktop materials. This scrim is
+     independent of the transparency slider and only affects the background. */
+  background: rgba(0, 0, 0, 0.55) !important;
+  opacity: 1;
+}
+html.app-background-frosted .lyric-page:not(.is-portrait) .lyric-blur-bg {
+  display: none;
+}
+/* 毛玻璃窗口下歌词页背景是半透明 scrim，若主界面等到入场动画结束才隐藏，
+   收尾瞬间会从「遮罩 + 主界面」突变为纯毛玻璃。宿主挂载即隐藏主界面，
+   让 scrim + 原生毛玻璃从第一帧起就是最终形态。 */
+html.app-background-frosted body:has(.lyric-overlay-host:not([data-leaving])) .main-layout {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0 !important;
+  transition: none !important;
+}
+html.app-background-transparent
+  :is(.main-layout, .main-content .bg-bg-main, .sidebar, .player-bar, .loading-view) {
+  background: transparent !important;
+}
+html.app-background-transparent
+  .main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-root,
+    .sliver-header-background
+  ) {
+  background: transparent !important;
+}
+html.app-background-transparent
+  .main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-background
+  )::before,
+html.app-background-transparent
+  .main-layout
+  :is(
+    .explore-header,
+    .rank-toolbar,
+    .new-song-toolbar,
+    .search-song-toolbar,
+    .song-list-sticky,
+    .comment-main-tabs,
+    .search-pinned-tabs,
+    .sliver-header-background
+  )::after {
+  display: none;
+}
+
+/* Page headers and the clipped native scroller are separate paint layers. */
+.page-sticky-placeholder {
+  width: 100%;
+  pointer-events: none;
+}
+.page-sticky-item {
+  position: absolute;
+  top: 0;
+  pointer-events: auto;
+}
+.page-sticky-item > div {
+  position: relative !important;
+  top: auto !important;
+}
+/* The main panel owns the material. Its scroller is clipped beneath these
+   layers, so headers need neither an opaque cover nor a second blur pass. */
+.page-sticky-item > div,
+.page-sticky-item .sliver-header-background {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.page-sticky-item > div::before,
+.page-sticky-item > div::after,
+.page-sticky-item .sliver-header-background::before,
+.page-sticky-item .sliver-header-background::after {
+  display: none !important;
+}
+/* Page roots inherit the main panel material instead of painting it twice
+   underneath song lists. Row interaction highlights and floating layers remain independent. */
+.main-content .page-scroll-area > .scrollbar-wrap > .scrollbar-view > .bg-bg-main {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Clip the entire composited document, including teleported lyrics, menus and the
+   single background layer. Unlike a native region this retains edge alpha. */
+html[data-echo-client-corners] {
+  background: transparent !important;
+  clip-path: inset(0 round var(--app-window-frame-radius, 8px));
+}
+html[data-echo-client-corners] body {
+  background: transparent !important;
+}
+
+/* Preload tracks WCO geometry across zoom, fullscreen and display changes. */
+.native-titlebar {
+  padding-right: var(--window-controls-inset, 0px);
+}
+
+.main-workspace {
+  isolation: isolate;
+}
+/* Compose the skin, atmosphere and fixed panel material before fading once.
+   Only this decorative sibling is translucent; content and floating UI stay opaque. */
+html.app-background-enabled .main-layout > .layout-skin {
+  opacity: var(--app-background-opacity, 1);
+}
+html.app-background-enabled:has(.theme-background)::before {
+  display: none;
+}

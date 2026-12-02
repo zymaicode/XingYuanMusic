@@ -1,0 +1,30 @@
+# 依赖
+node_modules/
+.pub-cache/
+.dart_tool/
+build/
+*.iml
+
+# Flutter
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# Rust
+target/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# 敏感
+backup/private-sensitive/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 临时
+*.log
+*.tmp

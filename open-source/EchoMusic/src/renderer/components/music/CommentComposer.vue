@@ -1,0 +1,167 @@
+<script setup lang="ts">
+import {
+  BARRAGE_MAX_LENGTH,
+  COMMENT_MAX_LENGTH,
+  countCommentCharacters,
+} from '@/utils/commentLimits';
+import { handleComposerKeydown } from '@/utils/composerKeyboard';
+import { computed } from 'vue';
+import type { CommentSendResource } from '@/api/comment';
+import { useUserStore } from '@/stores/user';
+import { useCommentSubmission } from '@/composables/useCommentSubmission';
+import Button from '@/components/ui/Button.vue';
+
+const props = defineProps<{
+  resource: CommentSendResource;
+  label?: string;
+  variant?: 'barrage';
+  submitRequest?: () => Promise<void>;
+}>();
+const emit = defineEmits<{ sent: [content: string] }>();
+const user = useUserStore();
+const content = defineModel<string>('content', { default: '' });
+const sending = defineModel<boolean>('sending', { default: false });
+const limit = computed(() =>
+  props.resource.type.endsWith('-barrage') ? BARRAGE_MAX_LENGTH : COMMENT_MAX_LENGTH,
+);
+const count = computed(() => countCommentCharacters(content.value));
+const overLimit = computed(() => count.value > limit.value);
+const available = computed(() =>
+  Boolean(props.resource.type.endsWith('-barrage') ? props.resource.hash : props.resource.id),
+);
+const { submit: submitDefault } = useCommentSubmission({
+  resource: () => props.resource,
+  content,
+  sending,
+  sent: (text) => emit('sent', text),
+});
+async function submit() {
+  if (props.submitRequest) await props.submitRequest();
+  else await submitDefault();
+}
+</script>
+
+<template>
+  <form
+    class="comment-composer no-drag"
+    :class="{ 'is-barrage': variant === 'barrage' }"
+    @submit.prevent="submit"
+  >
+    <textarea
+      @keydown="handleComposerKeydown($event, submit)"
+      aria-description="Enter 发送，Shift + Enter 换行"
+      v-model="content"
+      :aria-invalid="overLimit"
+      :disabled="sending || !available"
+      :rows="variant === 'barrage' ? 3 : 1"
+      :aria-label="label || '发表评论'"
+      :placeholder="user.isLoggedIn ? label || '写下你的评论…' : '登录后即可发送'"
+    />
+    <div v-if="variant === 'barrage'" class="composer-footer">
+      <span class="composer-count" :class="{ 'is-over-limit': overLimit }"
+        >{{ count }} / {{ limit }}</span
+      >
+      <Button
+        class="comment-send"
+        type="submit"
+        size="default"
+        :disabled="overLimit || sending || !content.trim() || !available || !user.isLoggedIn"
+      >
+        {{ sending ? '发送中…' : '发送' }}
+      </Button>
+    </div>
+    <span
+      v-if="variant !== 'barrage'"
+      class="composer-count"
+      :class="{ 'is-over-limit': overLimit }"
+      >{{ count }} / {{ limit }}</span
+    >
+    <Button
+      v-if="variant !== 'barrage'"
+      class="comment-send"
+      type="submit"
+      size="default"
+      :disabled="overLimit || sending || !content.trim() || !available || !user.isLoggedIn"
+    >
+      {{ sending ? '发送中…' : '发送' }}
+    </Button>
+  </form>
+</template>
+
+<style scoped>
+.comment-composer {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+textarea {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  resize: none;
+  min-height: 32px;
+  max-height: 112px;
+  field-sizing: content;
+  padding: 6px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  user-select: text;
+}
+textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+textarea:focus {
+  outline: none;
+}
+.comment-composer {
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.comment-composer:focus-within {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--control-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+.comment-send {
+  flex-shrink: 0;
+  min-width: 60px;
+  font-weight: 600;
+}
+.is-barrage {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.is-barrage textarea {
+  width: 100%;
+  min-height: 112px;
+  max-height: 112px;
+}
+.composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.composer-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.is-over-limit {
+  color: #ef4444;
+}
+</style>

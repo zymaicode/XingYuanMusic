@@ -1,0 +1,64 @@
+# ARD — XY Music 进度与任务
+
+> 版本 v0.0.1 ｜ 更新 2026-12-02
+
+## 1. 总目标分解
+
+**总目标**：以落雪音源为内核、酷狗概念版为外壳，自研治理层，做双端音乐软件。
+
+**细化路径**：PRD 定功能 → TRD 定方案 → testing 验证 → main-code 落地 → ARD 回写 → memory 沉淀
+
+## 2. 里程碑
+
+| 里程碑 | 内容 | 状态 |
+| --- | --- | --- |
+| **M0** | 建仓 + 五项文档 + 开源项目就位 | ✅ **已完成**（2026-12-02） |
+| M1 | 内核跑通（落雪六源在 Android 可调） | 待开始 |
+| M2 | 治理层落地（健康度 + 候选池 + 调度） | 待开始 |
+| M3 | 核心播放可用（搜索→取址→播放闭环） | 待开始 |
+| M4 | 置空功能接入（评论等显示暂不可用） | 待开始 |
+| M5 | PC 端（EchoMusic） | 待开始 |
+| M6 | Rust 迁移（独立推进） | 待开始 |
+
+## 3. 任务板
+
+| ID | 任务 | 关联 | 状态 | 证据 |
+| --- | --- | --- | --- | --- |
+| T-001 | 建立 GitHub 私有仓库 XingYuanMusic | — | ✅ 完成 | `zymaicode/XingYuanMusic` |
+| T-002 | 建分区骨架（7 大区） | CLAUDE §6 | ✅ 完成 | main-code/testing/toolchain/open-source/backup/memory |
+| T-003 | 拉取开源项目（4 个） | TRD §4 | ✅ 完成 | md3Music 3244 + 落雪两端 1568 + EchoMusic 1695 |
+| T-004 | 编写五项文档 | — | ✅ 完成 | CLAUDE/AGENT/PRD/TRD/ARD |
+| T-005 | 跑通 md3Music 原始构建 | M1 前置 | TODO | — |
+| T-006 | 落雪运行时验证（lin-runtime 方案） | M1 | TODO | — |
+| T-007 | 治理层设计文档 | M2 | TODO | — |
+| T-008 | Rust 子区立项（照 ll music ADR） | M6 | TODO | — |
+
+## 4. 开源项目登记
+
+| 项目 | 版本 | 许可 | 文件 | 用途 |
+| --- | --- | --- | --- | --- |
+| md3Music | 6.3.0 | — | 3244 | Android/TV 外壳 |
+| lx-music-desktop | v2.12.7 | Apache-2.0 | 817 | 内核参考 |
+| lx-music-mobile | v1.9.3 | Apache-2.0 | 751 | 内核主体 |
+| EchoMusic | 2.3.3-beta.5 | GPL-3.0 | 1695 | PC 外壳 |
+
+**注意**：EchoMusic 是 GPL-3.0，有传染性。PC 端衍生需开源。
+
+## 5. 可复用资产（来自 ll music）
+
+| 资产 | 位置 | 行数 | 复用方式 |
+| --- | --- | --- | --- |
+| lin-runtime.js | `ll music/testing/lin-android/assets/lin/` | 402 | 直接搬 |
+| musicsdk.bundle.js | 同上 | 8354 | 直接搬 |
+| lin_runtime.dart | 同上 | 386 | 直接搬 |
+| luolin_source_service.dart | `ll music/main-code/lib/services/lin/` | 481 | 改造 |
+| candidate_pool.dart | `ll music/main-code/lib/data/repositories/` | 193 | 直接搬 |
+| lin_alive_state_machine.dart | `ll music/main-code/lib/services/lin/` | 112 | 直接搬 |
+| lin_source_updater.dart | 同上 | 84 | 直接搬 |
+| lin_url_probe.dart | 同上 | 72 | 直接搬 |
+
+## 6. 变更日志
+
+| 日期 | 变更 |
+| --- | --- |
+| 2026-12-02 | 项目建立。定名 XY Music / 星缘音乐。建私有仓库。拉入 4 个开源项目。五项文档 v0.0.1 |
