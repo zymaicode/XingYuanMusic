@@ -118,3 +118,64 @@ sdk.dir=E:\AndroidSDK
 | 6 | 1 个 pub 包 discontinued | 不影响 |
 | 7 | KGP 插件警告 | 未来版本问题，当前可用 |
 | 8 | shader 多 return 警告 | Windows 编译警告，当前可用 |
+
+## 9. 包名规范（重要：与 ll music 共存）
+
+设备上已有 ll music 的 6 个测试包，**必须用独立包名**避免冲突。
+
+### 已确认的占用包名
+
+| 包名 | 来源 | 版本 |
+| --- | --- | --- |
+| `com.md3music.md3music` | ll music 原版 | 6.3.0 |
+| `com.md3music.rusta` | ll music Rust 测试 | 6.3.0 |
+| `com.md3music.janka` | ll music jank 测试 A | 6.3.0 |
+| `com.md3music.jankb` | ll music jank 测试 B | 6.3.0 |
+| `com.md3music.jankc` | ll music jank 测试 C | 6.3.0 |
+| `com.luolinmusic.core.poc` | ll music Rust POC | 0.1.0 |
+
+### XY Music 的包名
+
+**`com.zymaicode.xingyuan`**
+
+### 如何指定（不改代码）
+
+md3Music 的 `applicationId` 支持 Gradle 属性覆盖（`build.gradle.kts:116`）：
+
+```kotlin
+applicationId = providers.gradleProperty("md3ApplicationId")
+    .getOrElse("com.md3music.md3music")
+```
+
+**通过 Flutter 传参**：
+
+```powershell
+flutter build apk --debug --flavor lite --android-project-arg=md3ApplicationId=com.zymaicode.xingyuan
+```
+
+> ⚠️ **不能用** `-Pmd3ApplicationId=xxx`（Flutter 会误解析为 target 文件）
+> ⚠️ `namespace` 和 Kotlin 包路径保持不变，只换 applicationId —— 这是官方设计
+
+### 验证
+
+```powershell
+# 确认 APK 的包名
+aapt2 dump packagename app-lite-debug.apk
+# → com.zymaicode.xingyuan
+
+# 确认设备共存
+adb shell pm list packages | Select-String "xingyuan|md3music"
+```
+
+## 10. 实机验证结果（2026-12-02 23:16）
+
+| 项 | 结果 |
+| --- | --- |
+| 安装 | ✅ Success |
+| 包名 | `com.zymaicode.xingyuan` |
+| ABI | arm64-v8a |
+| 版本 | 6.4.1 |
+| 启动 | ✅ 正常（无崩溃） |
+| 前台 Activity | `com.zymaicode.xingyuan/com.md3music.md3music.MainActivity` |
+| 与 ll music 共存 | ✅ **7 个包同时存在** |
+| 截图 | 显示 md3Music 原始用户协议页（UI 原样） |

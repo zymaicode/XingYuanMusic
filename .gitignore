@@ -28,3 +28,6 @@ Thumbs.db
 # 临时
 *.log
 *.tmp
+
+# 截图
+_screenshot_*.png
