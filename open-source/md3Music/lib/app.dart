@@ -91,6 +91,7 @@ import 'modules/update/windows_update_service.dart';
 
 import 'modules/player/full_player.dart';
 import 'modules/xy_selfcheck/xy_selfcheck_page.dart'; // [XY] 运行时自检
+import 'modules/xy_selfcheck/xy_playback_test_page.dart'; // [XY] 播放验证
 import 'modules/player/full_player_route.dart';
 import 'modules/player/player_zen_bridge.dart';
 import 'modules/player/mini_player.dart';
@@ -1081,7 +1082,7 @@ class _AppViewState extends State<_AppView> {
       },
       navigatorKey: appNavigatorKey,
       // 优先级：未同意协议 → 协议页；否则未完成新手引导 → 引导页；否则主页
-                  initialRoute: widget.showUserAgreement
+                        initialRoute: widget.showUserAgreement
           ? '/user_agreement'
           : (widget.showOnboarding ? '/onboarding' : '/'),,
       routes: {
@@ -1095,6 +1096,7 @@ class _AppViewState extends State<_AppView> {
         '/player': (_) => const FullPlayer(),
         '/personal_fm': (_) => const PersonalFmPage(),
         '/xy_selfcheck': (_) => const XySelfCheckPage(), // [XY] 运行时自检
+        '/xy_playback_test': (_) => const XyPlaybackTestPage(), // [XY] 播放验证
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/onboarding') {
