@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../lin/lin_runtime.dart';
 import '../xy_governance/xy_candidate_pool.dart';
+import '../xy_governance/xy_governance_store.dart';
 import '../xy_governance/xy_health_matrix.dart';
 import '../xy_governance/xy_scheduler.dart';
 import '../xy_source/xy_source_manager.dart';
@@ -42,6 +43,8 @@ class XyPlaybackBridge {
   Future<bool> ensureReady() async {
     if (_ready) return true;
     try {
+      // [XY] 恢复历史健康度（毒源标记、分数、延迟统计）
+      await XyGovernanceStore.instance.load();
       await LinRuntime.instance.ensureReady();
       final candidates = XySourceUpdater.sources.keys.toList();
       final health = XyHealthMatrix.instance;

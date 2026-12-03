@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../lin/lin_runtime.dart';
 import 'xy_candidate_pool.dart';
+import 'xy_governance_store.dart';
 import 'xy_health_matrix.dart';
 
 /// [XY] 智能调度器
@@ -90,6 +91,7 @@ class XyScheduler {
 
         if (ok && url != null && url.isNotEmpty) {
           _health.recordOk(cand.source, cand.platform, latencyMs: elapsed);
+          XyGovernanceStore.instance.markDirty();
           log('  ✅ ${cand.source}/${cand.platform}  ${elapsed}ms');
           sw.stop();
           return _last = XyResolveResult(
@@ -104,15 +106,18 @@ class XyScheduler {
 
         final err = (r['error'] ?? 'no url').toString();
         _health.recordFail(cand.source, cand.platform, reason: err);
+        XyGovernanceStore.instance.markDirty();
         log('  ❌ ${cand.source}/${cand.platform}  $err');
       } on TimeoutException {
         // 超时：这个源在该平台上不可靠，降权但不毒化（毒化由外部判定）
         _health.recordFail(cand.source, cand.platform, reason: 'timeout');
+        XyGovernanceStore.instance.markDirty();
         log(
           '  ⏱ ${cand.source}/${cand.platform}  超时 ${perSourceTimeout.inSeconds}s',
         );
       } catch (e) {
         _health.recordFail(cand.source, cand.platform, reason: e.toString());
+        XyGovernanceStore.instance.markDirty();
         log('  ❌ ${cand.source}/${cand.platform}  $e');
       }
     }

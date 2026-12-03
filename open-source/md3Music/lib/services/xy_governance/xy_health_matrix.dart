@@ -32,9 +32,15 @@ class XyHealthMatrix {
 
   String _key(String source, String platform) => '$source|$platform';
 
+  /// 连续超时多少次自动毒化。
+  ///
+  /// 为什么是 3：单次超时可能只是网络抖动；连续 3 次说明这个源确实不能用。
+  static const int poisonAfterTimeouts = 3;
+
   /// 记录一次成功。
   void recordOk(String source, String platform, {required int latencyMs}) {
     final c = _cells.putIfAbsent(_key(source, platform), () => _Cell());
+    c.consecutiveTimeouts = 0;
     c.ok++;
     c.latencies.add(latencyMs);
     while (c.latencies.length > _maxSamples) {
@@ -55,6 +61,22 @@ class XyHealthMatrix {
     c.lastFail = DateTime.now();
     c.lastFailReason = reason;
     c.lastTouch = DateTime.now();
+
+    // 连续超时计数：达到阈值自动毒化整个源
+    if (reason == 'timeout') {
+      c.consecutiveTimeouts++;
+      if (c.consecutiveTimeouts >= poisonAfterTimeouts) {
+        _poisoned.add(source);
+        debugPrint('[XyHealth] ' +
+            source +
+            ' 连续超时 ' +
+            c.consecutiveTimeouts.toString() +
+            ' 次，已标记为毒源');
+      }
+    } else {
+      c.consecutiveTimeouts = 0;
+    }
+
     if (poison) _poisoned.add(source);
   }
 
@@ -144,6 +166,8 @@ class XyHealthMatrix {
 class _Cell {
   int ok = 0;
   int fail = 0;
+  /// 连续超时次数：成功会重置，达阈值自动毒化
+  int consecutiveTimeouts = 0;
   final List<int> latencies = <int>[];
   DateTime? lastFail;
   DateTime? lastTouch;
@@ -162,6 +186,7 @@ class _Cell {
     'latencies': latencies,
     'lastFail': lastFail?.toIso8601String(),
     'lastFailReason': lastFailReason,
+    'consecutiveTimeouts': consecutiveTimeouts,
   };
 
   static _Cell fromJson(Map<String, dynamic> j) {
@@ -173,6 +198,8 @@ class _Cell {
     final lf = j['lastFail'] as String?;
     if (lf != null) c.lastFail = DateTime.tryParse(lf);
     c.lastFailReason = j['lastFailReason'] as String?;
+    c.consecutiveTimeouts =
+        (j['consecutiveTimeouts'] as num?)?.toInt() ?? 0;
     return c;
   }
 }
