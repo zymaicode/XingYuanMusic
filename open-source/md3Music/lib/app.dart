@@ -1081,7 +1081,7 @@ class _AppViewState extends State<_AppView> {
       },
       navigatorKey: appNavigatorKey,
       // 优先级：未同意协议 → 协议页；否则未完成新手引导 → 引导页；否则主页
-            initialRoute: widget.showUserAgreement
+                  initialRoute: widget.showUserAgreement
           ? '/user_agreement'
           : (widget.showOnboarding ? '/onboarding' : '/'),,
       routes: {
