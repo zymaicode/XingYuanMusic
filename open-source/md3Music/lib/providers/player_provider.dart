@@ -3316,12 +3316,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (song == null || !song.isOnline) return;
     _prefetchInFlight = true;
     try {
-      final result = await KugouApiClient().getSongUrlWithFallback(
-        song.id,
-        quality: _audioQuality.value,
-        albumId: song.albumId,
-        albumAudioId: song.albumAudioId,
-      );
+      final result = await _resolveUrlByXy(song, qualityOverride: _audioQuality.value);
       // 竞态保护：请求期间切歌则丢弃
       if (result != null &&
           result.url.isNotEmpty &&
@@ -3403,12 +3398,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         newQuality = _prefetchedCdnQuality;
         debugPrint('[CdnStall] 使用预取 URL');
       } else {
-        final result = await KugouApiClient().getSongUrlWithFallback(
-          song.id,
-          quality: _audioQuality.value,
-          albumId: song.albumId,
-          albumAudioId: song.albumAudioId,
-        );
+        final result = await _resolveUrlByXy(song, qualityOverride: _audioQuality.value);
         if (result != null && result.url.isNotEmpty) {
           newUrl = result.url;
           newQuality = result.quality;
@@ -3542,12 +3532,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _currentSong = updatedSong;
       _playlist[songIndexAtCall] = updatedSong;
 
-      final result = await KugouApiClient().getSongUrlWithFallback(
-        song.id,
-        quality: targetQuality,
-        albumId: song.albumId,
-        albumAudioId: song.albumAudioId,
-      );
+      final result = await _resolveUrlByXy(song, qualityOverride: targetQuality);
 
       if (!_isPlaybackRequestCurrent(playbackRequest) ||
           _currentIndex != songIndexAtCall ||
@@ -3819,12 +3804,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (online != null && online.isNotEmpty) return online;
     if (!song.isOnline) return null;
     try {
-      final result = await KugouApiClient().getSongUrlWithFallback(
-        song.id,
-        quality: _audioQuality.value,
-        albumId: song.albumId,
-        albumAudioId: song.albumAudioId,
-      );
+      final result = await _resolveUrlByXy(song, qualityOverride: _audioQuality.value);
       if (result == null || result.url.isEmpty) return null;
       return result.url;
     } catch (_) {
@@ -3993,12 +3973,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       var song = targetSong;
       String? quality;
       if (song.isOnline && (song.url == null || song.url!.isEmpty)) {
-        final result = await KugouApiClient().getSongUrlWithFallback(
-          song.id,
-          quality: _audioQuality.value,
-          albumId: song.albumId,
-          albumAudioId: song.albumAudioId,
-        );
+        final result = await _resolveUrlByXy(song, qualityOverride: _audioQuality.value);
         if (!_isCrossfadePreparationCurrent(ticket)) {
           return;
         }
@@ -4275,7 +4250,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// （表现为「进房从 0 开始播，手动暂停再播放才跟上」）。只有
   /// `initialPosition` 是无竞态的。
   Future<void> playSong(Song song, {Duration? seekTo}) async {
-    debugPrint('[XY-DBG] playSong 进入: ' + song.title + ' isOnline=' + song.isOnline.toString() + ' url=' + (song.url ?? 'null'));
     // 一起听听众：房间内点播其他歌曲时先弹确认窗。取消/点歌 → 直接返回，
     // 连播放请求代次都不占用；脱离/直接播放 → 置脱离标记后继续走原起播链路。
     final guestGate = _roomGuestPlayGate(song);
@@ -4415,7 +4389,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final guestGate = _roomGuestPlayGate(song);
       if (guestGate != null && !await guestGate) return;
     }
-    // [XY-DBG] playOnlineSong 入口
     final request = playbackRequest ?? _issuePlaybackRequest();
     final apiClient = KugouApiClient();
     // [XY] 账号置空：不要求登录即可播放（账号方案后续实现，仅影响多端同步）
@@ -4492,7 +4465,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       final apiClient = KugouApiClient();
 
-      // [XY-DBG] 开始取址
       // [XY] 播放只走落雪音源（多源聚合 + 健康度调度）
       // 酷狗 API 保留用于其他功能（搜索/榜单/歌单/评论等），不参与取址。
       final xyResult = await XyPlaybackBridge.instance.resolveFor(
@@ -4642,12 +4614,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           return;
         }
         final apiClient = KugouApiClient();
-        final result = await apiClient.getSongUrlWithFallback(
-          _currentSong!.id,
-          quality: _audioQuality.value,
-          albumId: _currentSong!.albumId,
-          albumAudioId: _currentSong!.albumAudioId,
-        );
+        final result = await _resolveUrlByXy(_currentSong!, qualityOverride: _audioQuality.value);
         if (!_isPlaybackRequestCurrent(playbackRequest)) {
           _isResolvingUrl = false;
           notifyListeners();
@@ -4805,7 +4772,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             if (kDebugMode) debugPrint(s);
           },
         );
-        debugPrint('[XY-DBG] xyResult=' + (xyResult == null ? 'null' : 'ok=${xyResult.ok} url=${xyResult.url?.substring(0, 50)}'));
         final KugouPlayUrl? result = (xyResult != null && xyResult.ok)
             ? KugouPlayUrl(url: xyResult.url!, quality: xyResult.quality)
             : null;
@@ -4913,12 +4879,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         );
         actualQuality = quality;
       } else {
-        final result = await apiClient.getSongUrlWithFallback(
-          song.id,
-          quality: quality,
-          albumId: song.albumId,
-          albumAudioId: song.albumAudioId,
-        );
+        final result = await _resolveUrlByXy(song, qualityOverride: quality);
         url = result?.url;
         actualQuality = result?.quality;
       }
@@ -5065,12 +5026,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     // 回退到通用 /song/url
     try {
-      final result = await apiClient.getSongUrlWithFallback(
-        song.id,
-        quality: quality ?? _audioQuality.value,
-        albumId: song.albumId,
-        albumAudioId: song.albumAudioId,
-      );
+      final result = await _resolveUrlByXy(song, qualityOverride: quality ?? _audioQuality.value);
       if (result != null && result.url.isNotEmpty) {
         if (updateActualQuality) _actualPlayingQuality = result.quality;
         return result.url;
@@ -6073,12 +6029,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           outcome: 'online',
         );
         try {
-          final result = await KugouApiClient().getSongUrlWithFallback(
-            _currentSong!.id,
-            quality: _audioQuality.value,
-            albumId: _currentSong!.albumId,
-            albumAudioId: _currentSong!.albumAudioId,
-            onLocalFailure: (failure) => localApiFailure = failure,
+          final result = await _resolveUrlByXy(
+            _currentSong!,
+            qualityOverride: _audioQuality.value,
           );
           if (!_isPlaybackRequestCurrent(request) ||
               _currentSong?.id != requestedSongId) {
@@ -6770,12 +6723,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           _currentSong!.isOnline &&
           _currentSong!.url == null) {
         try {
-          final result = await KugouApiClient().getSongUrlWithFallback(
-            _currentSong!.id,
-            quality: _audioQuality.value,
-            albumId: _currentSong!.albumId,
-            albumAudioId: _currentSong!.albumAudioId,
-          );
+          final result = await _resolveUrlByXy(_currentSong!, qualityOverride: _audioQuality.value);
           if (result != null && result.url.isNotEmpty) {
             _actualPlayingQuality = result.quality;
             final resolvedSong = _currentSong!.copyWith(url: result.url);
@@ -7470,12 +7418,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     try {
       final apiClient = KugouApiClient();
-      final result = await apiClient.getSongUrlWithFallback(
-        song.id,
-        quality: _audioQuality.value,
-        albumId: song.albumId,
-        albumAudioId: song.albumAudioId,
-      );
+      final result = await _resolveUrlByXy(song, qualityOverride: _audioQuality.value);
       if (!_isPlaybackRequestCurrent(playbackRequest) ||
           _currentSong?.id != song.id) {
         return;
@@ -7814,6 +7757,33 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   ///
   /// 解析结果会回写到 song 的 `localPath`（去掉 `content://` 前缀后的真实路径），
   /// 后续切歌/重播时无需重新解析。
+  // [XY] 统一取址：所有播放取址都走这里（落雪音源）
+  //
+  // 为什么要有这个 helper：
+  //   player_provider 里有 12 处独立的取址调用（预取/换源/重试/伴唱/跨淡...），
+  //   逐个改极易漏。统一收敛到一个方法，后续换源只改这一处。
+  //
+  // 返回 KugouPlayUrl? 保持与原 getSongUrlWithFallback 兼容，
+  // 下游代码（result.url / result.quality）无需改动。
+  Future<KugouPlayUrl?> _resolveUrlByXy(
+    Song song, {
+    String? qualityOverride,
+    void Function(String)? onLog,
+  }) async {
+    final xyResult = await XyPlaybackBridge.instance.resolveFor(
+      name: song.title,
+      artist: song.artist,
+      durationSec: song.duration.inSeconds,
+      quality: qualityOverride ?? _audioQuality.value,
+      onLog: onLog ??
+          (s) {
+            if (kDebugMode) debugPrint(s);
+          },
+    );
+    if (xyResult == null || !xyResult.ok) return null;
+    return KugouPlayUrl(url: xyResult.url!, quality: xyResult.quality);
+  }
+
   Future<String?> _resolvePlaybackUrl(
     Song song, {int? playbackRequest, bool playAfter = true}
   ) async {
