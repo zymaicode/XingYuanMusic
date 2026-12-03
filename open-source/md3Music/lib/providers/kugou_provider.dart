@@ -11,6 +11,7 @@ import '../data/repositories/home_discover_progress_store.dart';
 import '../data/repositories/settings_repository.dart';
 import '../core/services/listening_grade_service.dart';
 import '../services/kugou_api/kugou_api_client.dart';
+import '../services/xy_bridge/xy_search_bridge.dart'; // [XY] 落雪搜索桥
 import '../services/kugou_api/lyric_lookup_result.dart';
 import '../services/kugou_api/kugou_models.dart';
 import 'lyric_request_lifecycle.dart';
@@ -140,8 +141,9 @@ class KugouProvider extends ChangeNotifier {
   KugouApiClient get apiClient => _apiClient;
 
   KugouSearchResult? _searchResults;
-  final ValueNotifier<HotSearchState> _hotSearch =
-      ValueNotifier(const HotSearchState());
+  final ValueNotifier<HotSearchState> _hotSearch = ValueNotifier(
+    const HotSearchState(),
+  );
   KugouRankList? _rankList;
   List<KugouSongDetail> _recommendSongs = [];
 
@@ -191,7 +193,8 @@ class KugouProvider extends ChangeNotifier {
   // （fmt='lrc' 实际是 LRC+KRC 并发双请求，重复拉取代价翻倍）。
   final Map<LyricRequestKey, KugouLyric> _lyricCache = {};
   // 共享请求的各消费者都能收到正文首包；中途加入时也能立即展示已到的正文。
-  final Map<LyricRequestKey, Set<void Function(KugouLyric)>> _lyricProgressListeners = {};
+  final Map<LyricRequestKey, Set<void Function(KugouLyric)>>
+  _lyricProgressListeners = {};
   final Map<LyricRequestKey, KugouLyric> _lyricPartialResults = {};
   final LyricRequestDeduplicator<LyricLookupResult> _lyricRequests =
       LyricRequestDeduplicator<LyricLookupResult>();
@@ -515,10 +518,7 @@ class KugouProvider extends ChangeNotifier {
       merged.add(song);
     }
     if (merged.isEmpty) return 0;
-    _homeDiscoverSongs = <KugouSongDetail>[
-      ..._homeDiscoverSongs,
-      ...merged,
-    ];
+    _homeDiscoverSongs = <KugouSongDetail>[..._homeDiscoverSongs, ...merged];
     // 游标按"并进去多少"推进，而不是按"服务端推了多少"：seen 拦掉的重复项
     // 并没有真正被消费，拿它们去填 today_play_num 会让游标跑得比实际快，
     // 越刷越深、最后连服务端也取不到东西。
@@ -590,14 +590,15 @@ class KugouProvider extends ChangeNotifier {
     final inFlight = _homeDiscoverLoadMoreFuture;
     if (inFlight != null) return inFlight;
     late final Future<List<KugouSongDetail>> request;
-    request = _fetchMoreHomeDiscover(
-      minCount: minCount,
-      maxAttempts: maxAttempts,
-    ).whenComplete(() {
-      if (identical(_homeDiscoverLoadMoreFuture, request)) {
-        _homeDiscoverLoadMoreFuture = null;
-      }
-    });
+    request =
+        _fetchMoreHomeDiscover(
+          minCount: minCount,
+          maxAttempts: maxAttempts,
+        ).whenComplete(() {
+          if (identical(_homeDiscoverLoadMoreFuture, request)) {
+            _homeDiscoverLoadMoreFuture = null;
+          }
+        });
     _homeDiscoverLoadMoreFuture = request;
     return request;
   }
@@ -652,8 +653,7 @@ class KugouProvider extends ChangeNotifier {
       // 与补货的增量路径，不该把整页的 loading 指示器点亮），所以不能指望那对
       // 边沿通知顺带把新批次推给 UI。不通知的话详情页会一直停在 _hasMore 翻转
       // 之后的旧列表上——数据到了、画面没动。
-      if (fresh.isNotEmpty ||
-          previousFailure != _homeDiscoverLastLoadFailed) {
+      if (fresh.isNotEmpty || previousFailure != _homeDiscoverLastLoadFailed) {
         notifyListeners();
       }
     }
@@ -777,17 +777,33 @@ class KugouProvider extends ChangeNotifier {
           _searchResults = KugouSearchResult(artists: const [], total: 0);
         }
       } else {
-        final result = await _apiClient.search(
+        // [XY] 歌曲搜索走落雪源（多源聚合 + 去重）；失败回落酷狗
+        final xySongs = await XySearchBridge.instance.searchSongs(
           keywords,
-          type: type,
-          page: 1,
-          pagesize: 30,
+          limit: 30,
+          onLog: (s) {
+            if (kDebugMode) debugPrint(s);
+          },
         );
-        if (result != null) {
-          _searchResults = result;
+        if (xySongs != null && xySongs.isNotEmpty) {
+          _searchResults = KugouSearchResult(
+            songs: xySongs,
+            total: xySongs.length,
+          );
         } else {
-          _error = '搜索失败';
-          _searchResults = KugouSearchResult(songs: const [], total: 0);
+          // 回退酷狗
+          final result = await _apiClient.search(
+            keywords,
+            type: type,
+            page: 1,
+            pagesize: 30,
+          );
+          if (result != null) {
+            _searchResults = result;
+          } else {
+            _error = '搜索失败';
+            _searchResults = KugouSearchResult(songs: const [], total: 0);
+          }
         }
       }
       if (_searchResults != null) {
@@ -903,8 +919,10 @@ class KugouProvider extends ChangeNotifier {
     try {
       final boards = await _apiClient.getHotSearch();
       if (boards.isEmpty) {
-        _hotSearch.value =
-            const HotSearchState(status: HotSearchStatus.failed, error: '暂无热搜数据');
+        _hotSearch.value = const HotSearchState(
+          status: HotSearchStatus.failed,
+          error: '暂无热搜数据',
+        );
       } else {
         _hotSearch.value = HotSearchState(
           status: HotSearchStatus.ready,
@@ -912,8 +930,10 @@ class KugouProvider extends ChangeNotifier {
         );
       }
     } catch (e) {
-      _hotSearch.value =
-          HotSearchState(status: HotSearchStatus.failed, error: e.toString());
+      _hotSearch.value = HotSearchState(
+        status: HotSearchStatus.failed,
+        error: e.toString(),
+      );
     }
   }
 
@@ -1008,15 +1028,19 @@ class KugouProvider extends ChangeNotifier {
     void deliverProgress(KugouLyric lyric) {
       if (!receivedFirst) {
         receivedFirst = true;
-        debugPrint('[LyricTiming] first=${clock.elapsedMilliseconds}ms track=$trackKey');
+        debugPrint(
+          '[LyricTiming] first=${clock.elapsedMilliseconds}ms track=$trackKey',
+        );
       }
-      if (_lyricRequestGeneration == requestGeneration && _lyricSongId == trackKey) {
+      if (_lyricRequestGeneration == requestGeneration &&
+          _lyricSongId == trackKey) {
         _lyric = lyric;
         _error = null;
         notifyListeners();
       }
       onProgress?.call(lyric);
     }
+
     _lyricSongId = trackKey;
 
     // 正向 LRU 命中：回填 provider 状态后直接返回，不发网络请求。
@@ -1052,7 +1076,9 @@ class KugouProvider extends ChangeNotifier {
     _lyricSongId = trackKey;
     notifyListeners();
     try {
-      _lyricProgressListeners.putIfAbsent(requestKey, () => {}).add(deliverProgress);
+      _lyricProgressListeners
+          .putIfAbsent(requestKey, () => {})
+          .add(deliverProgress);
       final partial = _lyricPartialResults[requestKey];
       if (partial != null) deliverProgress(partial);
       // Task 15：默认 fmt='lrc' 时，API 客户端会并发发起 LRC + KRC 两个请求，
@@ -1072,11 +1098,15 @@ class KugouProvider extends ChangeNotifier {
           }
         }
         if (restored != null) return LyricLookupResult.found(restored);
-        return _apiClient.getLyricResult(hash, songName: songName, fmt: fmt,
+        return _apiClient.getLyricResult(
+          hash,
+          songName: songName,
+          fmt: fmt,
           onProgress: (lyric) {
             _lyricPartialResults[requestKey] = lyric;
-            for (final listener in _lyricProgressListeners[requestKey]?.toList() ??
-                <void Function(KugouLyric)>[]) {
+            for (final listener
+                in _lyricProgressListeners[requestKey]?.toList() ??
+                    <void Function(KugouLyric)>[]) {
               listener(lyric);
             }
           },
@@ -1124,7 +1154,9 @@ class KugouProvider extends ChangeNotifier {
         _lyricProgressListeners.remove(requestKey);
         _lyricPartialResults.remove(requestKey);
       }
-      debugPrint('[LyricTiming] complete=${clock.elapsedMilliseconds}ms track=$trackKey');
+      debugPrint(
+        '[LyricTiming] complete=${clock.elapsedMilliseconds}ms track=$trackKey',
+      );
       _endLoading();
     }
   }
@@ -1635,7 +1667,10 @@ class KugouProvider extends ChangeNotifier {
       final data = res['data'] as Map?;
       final token = data?['token']?.toString();
       final userid = data?['userid']?.toString();
-      if (token != null && token.isNotEmpty && userid != null && userid.isNotEmpty) {
+      if (token != null &&
+          token.isNotEmpty &&
+          userid != null &&
+          userid.isNotEmpty) {
         return QqScanResult(
           QqScanKind.success,
           token: token,
@@ -1645,7 +1680,8 @@ class KugouProvider extends ChangeNotifier {
       }
       return QqScanResult(
         QqScanKind.error,
-        message: res['error_msg']?.toString() ?? res['msg']?.toString() ?? 'QQ 登录失败',
+        message:
+            res['error_msg']?.toString() ?? res['msg']?.toString() ?? 'QQ 登录失败',
       );
     }
     final status = res['status']?.toString() ?? '';
@@ -1659,10 +1695,7 @@ class KugouProvider extends ChangeNotifier {
           message: msg ?? '已扫码，请在 QQ 中确认',
         );
       case 'expired':
-        return QqScanResult(
-          QqScanKind.expired,
-          message: msg ?? '二维码已失效，请重新生成',
-        );
+        return QqScanResult(QqScanKind.expired, message: msg ?? '二维码已失效，请重新生成');
       case 'blocked':
         return QqScanResult(
           QqScanKind.blocked,
@@ -2310,7 +2343,8 @@ class KugouProvider extends ChangeNotifier {
                 upgradeCode == 20030 ||
                 upgradeCode == 131001 ||
                 upgradeCode == 297002 ||
-                (upgradeMsg.isNotEmpty && _containsUpgradeDoneHint(upgradeMsg)));
+                (upgradeMsg.isNotEmpty &&
+                    _containsUpgradeDoneHint(upgradeMsg)));
         if (upgradeOk) _todayUpgradedToConcept = true;
       } catch (_) {}
 
@@ -2782,7 +2816,8 @@ class KugouProvider extends ChangeNotifier {
           if (requestGeneration != _rankSongsRequestGeneration) break;
           if (songs == null) {
             failed = true;
-            if (all.isEmpty && requestGeneration == _rankSongsRequestGeneration) {
+            if (all.isEmpty &&
+                requestGeneration == _rankSongsRequestGeneration) {
               _error = '获取排行榜歌曲失败';
             }
             break;
@@ -3119,10 +3154,7 @@ class KugouProvider extends ChangeNotifier {
       merged.add(song);
     }
     if (merged.isEmpty) return merged;
-    _newSongs = <KugouSongDetail>[
-      ..._newSongs,
-      ...merged,
-    ];
+    _newSongs = <KugouSongDetail>[..._newSongs, ...merged];
     return merged;
   }
 
@@ -3417,7 +3449,9 @@ class KugouProvider extends ChangeNotifier {
       final r = await _apiClient.getLongaudioSearch(keyword);
       if (r == null) {
         // ignore: avoid_print
-        debugPrint('[AudiobookSearch] getLongaudioSearch 返回 null, keyword=$keyword');
+        debugPrint(
+          '[AudiobookSearch] getLongaudioSearch 返回 null, keyword=$keyword',
+        );
         return const [];
       }
       final data = r['data'];

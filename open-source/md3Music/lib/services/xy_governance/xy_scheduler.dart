@@ -84,7 +84,8 @@ class XyScheduler {
 
         final elapsed = DateTime.now().millisecondsSinceEpoch - t0;
         final ok = r['ok'] == true;
-        final url = (r['result']?['data']?['url'] as String?) ??
+        final url =
+            (r['result']?['data']?['url'] as String?) ??
             (r['data']?['url'] as String?);
 
         if (ok && url != null && url.isNotEmpty) {
@@ -107,7 +108,9 @@ class XyScheduler {
       } on TimeoutException {
         // 超时：这个源在该平台上不可靠，降权但不毒化（毒化由外部判定）
         _health.recordFail(cand.source, cand.platform, reason: 'timeout');
-        log('  ⏱ ${cand.source}/${cand.platform}  超时 ${perSourceTimeout.inSeconds}s');
+        log(
+          '  ⏱ ${cand.source}/${cand.platform}  超时 ${perSourceTimeout.inSeconds}s',
+        );
       } catch (e) {
         _health.recordFail(cand.source, cand.platform, reason: e.toString());
         log('  ❌ ${cand.source}/${cand.platform}  $e');

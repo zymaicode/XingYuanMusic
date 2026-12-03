@@ -75,6 +75,8 @@ import '../../providers/player_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/comment_display_provider.dart';
 import '../../services/depth_cover_service.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
+import '../../services/xy_bridge/xy_lyric_bridge.dart'; // [XY] 落雪歌词
 import '../../services/kugou_api/kugou_api_client.dart';
 import '../../services/kugou_api/comment_reply_target.dart';
 import 'comment_compose_sheet.dart';
@@ -2090,20 +2092,24 @@ class _FullPlayerState extends State<FullPlayer>
         final searchName = (song is Song && song.artist != '未知艺术家')
             ? '${song.title} ${song.artist}'
             : song.title;
-        final lyric = await kugouProvider.getLyric(lyricHash, songName: searchName,
-          onProgress: (partial) => showLyrics(
-            partial.displayKrcLyric ?? partial.displayLrcLyric ?? partial.displayLyric ?? '',
-            translationText: partial.translatedContent, romaText: partial.romaContent,
-          ),
+        // [XY] 歌词只走落雪音源（酷狗 API 保留用于其他功能）
+        String lyricText2 = '';
+        String? transText2;
+        String? romaText2;
+        final xyLrc = await XyLyricBridge.instance.fetchLrc(
+          name: (song is Song) ? song.title : song.title,
+          artist: (song is Song && song.artist != '未知艺术家') ? song.artist : '',
+          onLog: (s) {
+            if (kDebugMode) debugPrint(s);
+          },
         );
+        if (xyLrc != null && xyLrc.isNotEmpty) {
+          lyricText2 = xyLrc;
+        }
         if (mounted && generation == _lyricFetchGeneration) {
-          lyricText =
-              lyric?.displayKrcLyric ??
-              lyric?.displayLrcLyric ??
-              lyric?.displayLyric ??
-              '';
-          translationText = lyric?.translatedContent;
-          romaText = lyric?.romaContent;
+          lyricText = lyricText2;
+          if (transText2 != null) translationText = transText2;
+          if (romaText2 != null) romaText = romaText2;
         }
       }
 

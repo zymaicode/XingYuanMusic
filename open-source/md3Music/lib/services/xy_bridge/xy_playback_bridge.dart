@@ -58,8 +58,11 @@ class XyPlaybackBridge {
         try {
           final script = await XySourceManager.instance.load(name);
           if (script == null) continue;
-          final lr = await LinRuntime.instance
-              .loadScript(name, script, info: {'name': name, 'version': '1'});
+          final lr = await LinRuntime.instance.loadScript(
+            name,
+            script,
+            info: {'name': name, 'version': '1'},
+          );
           if (lr['ok'] != true) continue;
           final ir = await LinRuntime.instance.init(name);
           if (ir['ok'] != true) continue;
@@ -100,16 +103,16 @@ class XyPlaybackBridge {
       try {
         final sr = await rt
             .search('kg', keyword, page: 1, limit: 5)
-            .timeout(const Duration(seconds: 15),
-                onTimeout: () => <String, dynamic>{'ok': false});
+            .timeout(
+              const Duration(seconds: 15),
+              onTimeout: () => <String, dynamic>{'ok': false},
+            );
         final list = (sr['data']?['list'] as List?) ?? [];
         for (final s in list) {
           if (s is Map) {
-            pool.add(XyCandidate.fromSearch(
-              source: src,
-              platform: 'kg',
-              song: s,
-            ));
+            pool.add(
+              XyCandidate.fromSearch(source: src, platform: 'kg', song: s),
+            );
           }
         }
       } catch (e) {
@@ -131,10 +134,12 @@ class XyPlaybackBridge {
       orElse: () => groups.first,
     );
 
-    onLog?.call('[XyBridge] 候选组 <<' +
-        target.title +
-        '>> 候选' +
-        target.candidateCount.toString());
+    onLog?.call(
+      '[XyBridge] 候选组 <<' +
+          target.title +
+          '>> 候选' +
+          target.candidateCount.toString(),
+    );
 
     return XyScheduler.instance.resolve(
       group: target,

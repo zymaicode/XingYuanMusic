@@ -44,8 +44,12 @@ class XyHealthMatrix {
   }
 
   /// 记录一次失败。[poison] 为 true 时把整个源标记为毒源。
-  void recordFail(String source, String platform,
-      {String? reason, bool poison = false}) {
+  void recordFail(
+    String source,
+    String platform, {
+    String? reason,
+    bool poison = false,
+  }) {
     final c = _cells.putIfAbsent(_key(source, platform), () => _Cell());
     c.fail++;
     c.lastFail = DateTime.now();
@@ -95,9 +99,9 @@ class XyHealthMatrix {
 
   /// 导出快照（调试/持久化用）。
   Map<String, dynamic> export() => {
-        'cells': _cells.map((k, v) => MapEntry(k, v.toJson())),
-        'poisoned': _poisoned.toList(),
-      };
+    'cells': _cells.map((k, v) => MapEntry(k, v.toJson())),
+    'poisoned': _poisoned.toList(),
+  };
 
   /// 从快照恢复。
   void restore(Map<String, dynamic> json) {
@@ -108,7 +112,8 @@ class XyHealthMatrix {
       if (cells != null) {
         for (final e in cells.entries) {
           _cells[e.key.toString()] = _Cell.fromJson(
-              Map<String, dynamic>.from(e.value as Map));
+            Map<String, dynamic>.from(e.value as Map),
+          );
         }
       }
       final p = json['poisoned'] as List?;
@@ -127,8 +132,10 @@ class XyHealthMatrix {
     final keys = _cells.keys.toList()..sort();
     for (final k in keys) {
       final c = _cells[k]!;
-      sb.writeln('$k  ${(score(k.split("|")[0], k.split("|")[1]) * 100).toStringAsFixed(0)}%'
-          '  ok=${c.ok} fail=${c.fail} avg=${c.avgLatencyMs}ms');
+      sb.writeln(
+        '$k  ${(score(k.split("|")[0], k.split("|")[1]) * 100).toStringAsFixed(0)}%'
+        '  ok=${c.ok} fail=${c.fail} avg=${c.avgLatencyMs}ms',
+      );
     }
     return sb.toString();
   }
@@ -150,12 +157,12 @@ class _Cell {
   }
 
   Map<String, dynamic> toJson() => {
-        'ok': ok,
-        'fail': fail,
-        'latencies': latencies,
-        'lastFail': lastFail?.toIso8601String(),
-        'lastFailReason': lastFailReason,
-      };
+    'ok': ok,
+    'fail': fail,
+    'latencies': latencies,
+    'lastFail': lastFail?.toIso8601String(),
+    'lastFailReason': lastFailReason,
+  };
 
   static _Cell fromJson(Map<String, dynamic> j) {
     final c = _Cell();
