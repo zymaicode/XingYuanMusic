@@ -179,3 +179,63 @@ adb shell pm list packages | Select-String "xingyuan|md3music"
 | 前台 Activity | `com.zymaicode.xingyuan/com.md3music.md3music.MainActivity` |
 | 与 ll music 共存 | ✅ **7 个包同时存在** |
 | 截图 | 显示 md3Music 原始用户协议页（UI 原样） |
+
+## 11. 应用名覆盖（与 ll music 桌面区分）
+
+### 为什么需要
+
+设备上 ll music 有 6 个包，桌面上图标名字都差不多，**容易点错**。
+
+### 实现方式（改 2 处，最小侵入）
+
+**① `android/app/build.gradle.kts` 的 `defaultConfig`**：
+
+```kotlin
+versionName = flutter.versionName
+// [XY] 应用名可覆盖（与 ll music 共存时便于桌面辨认）
+// 用法: --android-project-arg=xyAppName=星缘音乐
+resValue("string", "app_name",
+    providers.gradleProperty("xyAppName").getOrElse("MD3Music"))
+```
+
+**② `buildFeatures` 开启 resValues**（AGP 默认关闭，不开会报错）：
+
+```kotlin
+buildFeatures {
+    buildConfig = true
+    // [XY] 允许 defaultConfig 用 resValue 覆盖资源（改应用名用）
+    resValues = true
+}
+```
+
+### 构建命令
+
+```powershell
+flutter build apk --debug --flavor lite `
+  --android-project-arg=md3ApplicationId=com.zymaicode.xingyuan `
+  --android-project-arg=xyAppName=星缘音乐
+```
+
+### 验证
+
+```powershell
+aapt2 dump badging app-lite-debug.apk | Select-String "application-label"
+# → application-label:'星缘音乐'
+```
+
+### 踩的坑
+
+| 坑 | 现象 | 解法 |
+| --- | --- | --- |
+| AGP 禁用 resValue | `defaultConfig contains custom resource values, but the feature is disabled` | 开启 `buildFeatures.resValues = true` |
+| 锚点匹配失败 | 注释里是全角括号 `（` 不是 `(` | 用 `versionName = flutter.versionName` 做锚点 |
+
+### 不改的东西
+
+| 项 | 状态 |
+| --- | --- |
+| `strings.xml` 里的 `app_name` | **不动**（保持上游原样） |
+| UI 内部文案 | **不动** |
+| 图标 | **不动** |
+
+> 只覆盖打包时的资源值，源码目录零改动。
