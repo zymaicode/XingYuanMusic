@@ -124,6 +124,10 @@ flutter:
     - assets/icons/
     - LICENSE
     - assets/web/
+    # [XY] 落雪音源运行时（WebView 承载 lx.* 注入面）
+    - assets/lin/
+    - assets/lin/sources/
+    - assets/lin/musicsdk-shim/
   shaders:
     - shaders/depth_parallax.frag
     - shaders/flowing_background.frag

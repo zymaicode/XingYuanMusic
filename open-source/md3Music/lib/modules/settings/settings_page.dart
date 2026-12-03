@@ -1829,6 +1829,13 @@ class _SettingsPageState extends State<SettingsPage>
       description: 'MCP 接口、访问令牌与只读模式',
       body: _buildAiAgentSection,
     ),
+    // [XY] 落雪运行时自检（开发期验证用，稳定后可移除）
+    SettingsCategory(
+      title: 'XY 运行时自检',
+      icon: Icons.science_outlined,
+      description: '落雪音源 WebView 运行时验证',
+      body: _buildXySelfCheckSection,
+    ),
     SettingsCategory(
       title: '缓存与数据',
       icon: Icons.storage_outlined,
@@ -7610,6 +7617,19 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   /// 缓存与数据（已并入原「在线音乐」二级页的内容）。
+  /// [XY] 运行时自检入口（开发期用）
+  /// 该 section 回调签名是 Widget Function(ColorScheme)；
+  /// context 用 State 的成员（与 _buildPlayerStyleTail 等一致）。
+  Widget _buildXySelfCheckSection(ColorScheme colorScheme) {
+    return ListTile(
+      leading: const Icon(Icons.bug_report_outlined),
+      title: const Text('打开自检页'),
+      subtitle: const Text('验证 WebView 承载落雪 lx.* 注入面'),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: () => Navigator.of(context).pushNamed('/xy_selfcheck'),
+    );
+  }
+
   Widget _buildCacheSection(ColorScheme colorScheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lin Runtime Host</title>
+<style>html,body{margin:0;padding:0;background:#111;color:#0f0;font:12px/1.4 monospace}
+#log{white-space:pre-wrap;word-break:break-all;padding:4px}</style>
+</head>
+<body>
+<pre id="log"></pre>
+<script src="lin-buffer.js"></script>
+<script src="lin-md5.js"></script>
+<script src="lin-sha.js"></script>
+<script src="musicsdk-shim/aes.js"></script>
+<script src="lin-runtime.js"></script>
+<script>
+// ---- 用走 Dart 桥的 fetch 替换原生 fetch ----
+// 原因：WebView 内原生 fetch 受 CORS 限制，音乐站点不返回 CORS 头，
+//       直接调用必然 "Failed to fetch"。宿主 Dart HttpClient 无此限制。
+// 做法：在 bundle 加载前覆盖 window.fetch，bundle 源码零改动。
+(function () {
+  'use strict';
+  var seq = 0;
+  var pending = {};
+  window.__linFetchResolve = function (id, payloadJson) {
+    var p = pending[id];
+    if (!p) return;
+    delete pending[id];
+    p.resolve(payloadJson);
+  };
+  window.__linFetchReject = function (id, err) {
+    var p = pending[id];
+    if (!p) return;
+    delete pending[id];
+    p.reject(new Error(err || 'fetch failed'));
+  };
+
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+    try { LinBridge.postMessage(JSON.stringify({ kind: 'log', text: '[fetch] ' + url.slice(0, 100) })); } catch (e) {}
+    init = init || {};
+    var headers = {};
+    try {
+      if (init.headers) {
+        if (typeof init.headers.forEach === 'function' && !Array.isArray(init.headers)) {
+          init.headers.forEach(function (v, k) { headers[k] = v; });
+        } else if (Array.isArray(init.headers)) {
+          init.headers.forEach(function (kv) { headers[kv[0]] = kv[1]; });
+        } else {
+          Object.keys(init.headers).forEach(function (k) { headers[k] = init.headers[k]; });
+        }
+      }
+    } catch (e) {}
+
+    var bodyText = null;
+    if (init.body != null) {
+      bodyText = typeof init.body === 'string' ? init.body : String(init.body);
+    }
+
+    var id = 'f' + (++seq);
+    var signal = init.signal;
+    return new Promise(function (resolve, reject) {
+      pending[id] = { resolve: resolve, reject: reject };
+      if (signal) {
+        if (signal.aborted) { delete pending[id]; return reject(new Error('aborted')); }
+        signal.addEventListener('abort', function () {
+          try { LinBridge.postMessage(JSON.stringify({ kind: 'fetchAbort', reqId: id })); } catch (e) {}
+        }, { once: true });
+      }
+      try {
+        LinBridge.postMessage(JSON.stringify({
+          kind: 'fetch',
+          reqId: id,
+          args: JSON.stringify({
+            url: url,
+            method: String(init.method || 'GET').toUpperCase(),
+            headers: headers,
+            body: bodyText,
+            timeout: 30000,
+          }),
+        }));
+      } catch (e) {
+        delete pending[id];
+        reject(e);
+      }
+    }).then(function (payloadJson) {
+      try {
+        var rr = JSON.parse(payloadJson);
+        var blen = (rr.bodyBase64 || '').length;
+        var head = String(rr.body || '').slice(0, 60);
+        LinBridge.postMessage(JSON.stringify({ kind: 'log', text: '[fetch-ok] st=' + rr.statusCode + ' bytes=' + rr.bytes + ' b64=' + blen + ' head=' + head }));
+      } catch (e) {}
+      var r = JSON.parse(payloadJson);
+      if (r.error) throw new Error(r.error);
+      var bodyStr = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
+      return {
+        ok: r.statusCode >= 200 && r.statusCode < 300,
+        status: r.statusCode,
+        statusText: r.statusMessage || '',
+        headers: {
+          get: function (k) { return (r.headers || {})[String(k).toLowerCase()] || null; },
+          has: function (k) { return Object.prototype.hasOwnProperty.call(r.headers || {}, String(k).toLowerCase()); },
+          forEach: function (cb) { Object.keys(r.headers || {}).forEach(function (k) { cb(r.headers[k], k); }); },
+          // musicSdk 用 res.headers.entries() 合并响应头（原生 Headers 有该迭代器）
+          entries: function () { return Object.keys(r.headers || {}).map(function (k) { return [k, r.headers[k]]; })[Symbol.iterator](); },
+          keys: function () { return Object.keys(r.headers || {})[Symbol.iterator](); },
+          values: function () { return Object.keys(r.headers || {}).map(function (k) { return r.headers[k]; })[Symbol.iterator](); },
+          [Symbol.iterator]: function () { return this.entries(); },
+        },
+        url: url,
+        text: function () { return Promise.resolve(bodyStr); },
+        json: function () { return Promise.resolve(JSON.parse(bodyStr)); },
+        arrayBuffer: function () {
+          var bin = r.bodyBase64;
+          var u8;
+          if (bin) {
+            var raw = atob(bin);
+            u8 = new Uint8Array(raw.length);
+            for (var i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+          } else {
+            // 兜底：用文本字节（Dart 侧正常情况下两条都给，这里防遗漏）
+            u8 = new TextEncoder().encode(typeof r.body === 'string' ? r.body : JSON.stringify(r.body));
+          }
+          return Promise.resolve(u8.buffer);
+        },
+        clone: function () { return this; },
+      };
+    });
+  };
+})();
+</script>
+<script src="musicsdk.bundle.js"></script>
+<script>
+(function () {
+  'use strict';
+  var logEl = document.getElementById('log');
+  function log() {
+    var s = Array.prototype.map.call(arguments, function (a) {
+      return typeof a === 'string' ? a : JSON.stringify(a);
+    }).join(' ');
+    logEl.textContent += s + '\n';
+    try { LinBridge.postMessage(JSON.stringify({ kind: 'log', text: s })); } catch (e) {}
+  }
+
+  // ---- Dart 桥：webview_flutter 注入的 JavaScriptChannel 只有 postMessage（JS→Dart 单向）----
+  // Dart→JS 的返回通过 window.__linBridgeResolve(reqId, payload) 回填。
+  var pending = {};
+  var seq = 0;
+
+  window.__linBridgeResolve = function (reqId, payload) {
+    // 先给 fetch polyfill 的等待表（它在独立 IIFE 里，用自己的 pending map）
+    if (typeof window.__linFetchResolve === 'function') {
+      try { window.__linFetchResolve(reqId, payload); } catch (e) {}
+    }
+    var p = pending[reqId];
+    if (!p) return;
+    delete pending[reqId];
+    p.resolve(payload);
+  };
+  window.__linBridgeReject = function (reqId, err) {
+    if (typeof window.__linFetchReject === 'function') {
+      try { window.__linFetchReject(reqId, err); } catch (e) {}
+    }
+    var p = pending[reqId];
+    if (!p) return;
+    delete pending[reqId];
+    p.reject(new Error(err || 'bridge error'));
+  };
+
+  function call(kind, args) {
+    return new Promise(function (resolve, reject) {
+      var id = String(++seq);
+      pending[id] = { resolve: resolve, reject: reject };
+      try {
+        LinBridge.postMessage(JSON.stringify({ kind: kind, reqId: id, args: args }));
+      } catch (e) {
+        delete pending[id];
+        reject(e);
+      }
+    });
+  }
+
+  // ---- 初始化 musicSdk bundle 所需的全局依赖（顺序敏感：Buffer 最先）----
+  (function initMusicSdkDeps() {
+    try {
+      // 1) Buffer（installBuffer 会注入 __linBufFrom）
+      if (window.LinBuffer && window.LinBuffer.installBuffer) {
+        window.LinBuffer.installBuffer();
+      }
+      // 2) hash
+      window.__linMd5 = window.__linMd5 || window.linMd5;
+      window.__linSha = window.linSha;
+      // 3) zlib（复用 lin-runtime 的纯 JS 实现）
+      window.__linZlib = window.__linRuntime;
+      // 4) block ciphers（aes.js 以 IIFE 挂到 __linBlockCiphers）
+      // 5) 确认 bundle 已就绪
+      var ok = {
+        buf: typeof window.__linBufFrom === 'function',
+        md5: !!(window.__linMd5 && window.__linMd5.md5),
+        sha: !!(window.__linSha && window.__linSha.sha1),
+        zlib: !!(window.__linZlib && window.__linZlib.inflate),
+        aes: !!window.__linBlockCiphers,
+        sdk: !!window.__linMusicSdk,
+      };
+      log('[init] deps ' + JSON.stringify(ok));
+    } catch (e) {
+      log('[init] FAILED: ' + (e && e.message ? e.message : e));
+    }
+  })();
+
+  var bridge = {
+    http: function (json) { return call('http', json); },
+    md5: function (s) { return Promise.resolve(call('md5', s)).then(function (v) { return v; }); },
+    aesEncrypt: function (o) { return call('aesEncrypt', JSON.stringify(o)); },
+    aesDecrypt: function (o) { return call('aesDecrypt', JSON.stringify(o)); },
+    rsaEncrypt: function (o) { return call('rsaEncrypt', JSON.stringify(o)); },
+    cancel: function (id) { try { LinBridge.postMessage(JSON.stringify({ kind: 'cancel', reqId: String(id) })); } catch (e) {} }
+  };
+  window.__linBridge = bridge;
+
+  var handlers = {};
+
+  // 统一用 channel 回传结果：Android 侧 runJavaScriptReturningResult 无法解析 Promise。
+  function reply(callId, payload) {
+    try { LinBridge.postMessage(JSON.stringify({ kind: 'result', callId: callId, payload: payload })); } catch (e) {}
+  }
+
+  window.__linLoadScript = function (id, text, infoJson, callId) {
+    var out;
+    try {
+      var meta = infoJson ? JSON.parse(infoJson) : {};
+      var h = window.__linRuntime.createLx({ bridge: bridge, scriptInfo: meta });
+      var lxObj = h.lx;
+      // 源脚本普遍用 globalThis.lx / window.lx 取注入面（不是函数参数），必须挂到全局。
+      // 参考：lx-music-desktop 的 userApi 沙箱也是把 lx 作为全局注入。
+      window.lx = lxObj;
+      globalThis.lx = lxObj;
+      var safeConsole = {
+        log: function () { log.apply(null, ['[script]'].concat([].slice.call(arguments))); },
+        info: function () { log.apply(null, ['[script]'].concat([].slice.call(arguments))); },
+        debug: function () { log.apply(null, ['[script]'].concat([].slice.call(arguments))); },
+        warn: function () { log.apply(null, ['[script:warn]'].concat([].slice.call(arguments))); },
+        error: function () { log.apply(null, ['[script:error]'].concat([].slice.call(arguments))); },
+        group: function () { log.apply(null, ['[script]'].concat([].slice.call(arguments))); },
+        groupCollapsed: function () { log.apply(null, ['[script]'].concat([].slice.call(arguments))); },
+        groupEnd: function () {},
+        table: function () {},
+        assert: function (c) { if (!c) log('[script] assert failed'); },
+        trace: function () {}
+      };
+      var fn = new Function(
+        'lx', 'window', 'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+        'encodeURIComponent', 'decodeURIComponent', 'JSON', 'Math', 'Date', 'Promise', 'Uint8Array', 'Array', 'String', 'Number', 'Object', 'Error',
+        text
+      );
+      fn.call(window, lxObj, window, safeConsole, setTimeout, clearTimeout, setInterval, clearInterval,
+        encodeURIComponent, decodeURIComponent, JSON, Math, Date, Promise, Uint8Array, Array, String, Number, Object, Error);
+      handlers[id] = h;
+      out = JSON.stringify({ ok: true, id: id });
+    } catch (e) {
+      log('[load-failed] ' + id + ' :: ' + (e && e.message ? e.message : String(e)));
+      out = JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) });
+    }
+    reply(callId, out);
+    return out;
+  };
+
+  window.__linInit = function (id, callId) {
+    var h = handlers[id];
+    if (!h) { var e1 = JSON.stringify({ ok: false, error: 'handler not loaded: ' + id }); reply(callId, e1); return e1 }
+    h.waitInited().then(function (info) {
+      var srcs = {};
+      for (var k in info.sources) srcs[k] = { actions: info.sources[k].actions, qualitys: info.sources[k].qualitys };
+      reply(callId, JSON.stringify({ ok: true, sources: srcs }));
+    }).catch(function (e) {
+      reply(callId, JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }));
+    });
+    return 'pending';
+  };
+
+  window.__linDispatch = function (id, msgJson, callId) {
+    var h = handlers[id];
+    if (!h) { var e1 = JSON.stringify({ ok: false, error: 'handler not loaded: ' + id }); reply(callId, e1); return e1 }
+    var msg;
+    try { msg = JSON.parse(msgJson); } catch (e) {
+      var e2 = JSON.stringify({ ok: false, error: 'bad msg json' });
+      reply(callId, e2); return e2;
+    }
+    h.dispatch(msg).then(function (res) {
+      reply(callId, JSON.stringify({ ok: true, result: res }));
+    }).catch(function (e) {
+      reply(callId, JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }));
+    });
+    return 'pending';
+  };
+
+  window.__linPing = function () { return 'pong'; };
+
+  // 依赖自检：musicSdk bundle 需要 5 个全局 + 自身
+  window.__linCheckDeps = function (callId) {
+    var d = {
+      buf: typeof window.__linBufFrom === 'function',
+      md5: !!(window.__linMd5 && window.__linMd5.md5),
+      sha: !!(window.__linSha && window.__linSha.sha1),
+      zlib: !!(window.__linZlib && window.__linZlib.inflate),
+      aes: !!window.__linBlockCiphers,
+      sdk: !!window.__linMusicSdk,
+      platforms: window.__linMusicSdk ? Object.keys(window.__linMusicSdk.sources || {}).join(',') : '',
+    };
+    var out = JSON.stringify({ ok: d.sdk, deps: d });
+    reply(callId, out);
+    return out;
+  };
+
+  // 诊断：直接测一次 fetch 并输出响应体头部（确认 Dart 返回的 body 能被解析）
+  window.__linProbeFetch = function (url, callId) {
+    window.fetch(url).then(function (res) {
+      return res.text().then(function (txt) {
+        var keys = '';
+        var reqKeys = '';
+        try {
+          var o = JSON.parse(txt);
+          keys = Object.keys(o).join(',');
+          var sub = o['music.search.SearchCgiService'] || o.req;
+          reqKeys = sub ? Object.keys(sub).join(',') : 'NO_REQ';
+        } catch (e) { keys = 'PARSE_FAIL:' + e.message; }
+        var out = JSON.stringify({ st: res.status, len: txt.length, keys: keys, reqKeys: reqKeys });
+        reply(callId, out);
+      });
+    }).catch(function (e) {
+      reply(callId, JSON.stringify({ error: String(e && e.message ? e.message : e) }));
+    });
+    return 'pending';
+  };
+
+  // 诊断：直接调 kg 的底层 musicSearch，并尝试 handleResult，逐步定位
+  // 同步版本：只检查结构（不发起网络），用 runJavaScriptReturningResult 直接取
+  window.__linKbShape = function () {
+    var out = { ok: false };
+    try {
+      var sdk = window.__linMusicSdk;
+      out.hasSdk = !!sdk;
+      if (!sdk) return JSON.stringify(out);
+      var kg = sdk.sources && sdk.sources.kg;
+      out.hasKg = !!kg;
+      out.kgKeys = kg ? Object.keys(kg).join(',') : '';
+      if (!kg) return JSON.stringify(out);
+      var ms = kg.musicSearch;
+      out.hasMs = !!ms;
+      out.msKeys = ms ? Object.keys(ms).join(',') : '';
+      out.isFn = ms && typeof ms.musicSearch === 'function';
+      out.ok = out.isFn;
+      return JSON.stringify(out);
+    } catch (e) {
+      out.err = String(e && e.message ? e.message : e);
+      return JSON.stringify(out);
+    }
+  };
+
+  window.__linKbProbe = function (callId) {
+    var steps = { phase: 'start' };
+    // 只在最终阶段 reply 一次（Dart 侧 completer 只能 complete 一次）
+    var send = function () { try { reply(callId, JSON.stringify(steps)); } catch (e) {} };
+    try {
+      var sdk = window.__linMusicSdk;
+      if (!sdk) { steps.phase = 'no-sdk'; return send(); }
+      var kg = sdk.sources && sdk.sources.kg;
+      if (!kg) { steps.phase = 'no-kg'; return send(); }
+      var ms = kg.musicSearch;
+      if (!ms || typeof ms.musicSearch !== 'function') { steps.phase = 'no-method'; return send(); }
+
+      steps.phase = 'calling';
+      var p;
+      try {
+        p = ms.musicSearch('晴天', 1, 2);
+        steps.called = true;
+        steps.retType = p === null ? 'null' : (typeof p);
+        // musicSearch 返回 httpFetch 的 obj（含 .promise），不是 Promise 本身
+        steps.hasPromise = !!(p && p.promise);
+        if (p && p.promise) p = p.promise;
+      } catch (e) {
+        steps.phase = 'call-threw';
+        steps.callErr = String(e && e.message ? e.message : e);
+        return send();
+      }
+      if (!p || typeof p.then !== 'function') { steps.phase = 'not-promise'; return send(); }
+
+      Promise.resolve(p).then(function (result) {
+        steps.phase = 'resolved';
+        steps.rk = result && typeof result === 'object' ? Object.keys(result).join('|') : (result === null ? 'null' : typeof result);
+        steps.error_code = result && result.error_code;
+        steps.hasData = !!(result && result.data);
+        steps.listsLen = result && result.data && result.data.lists ? result.data.lists.length : -1;
+        if (steps.listsLen > 0) {
+          try {
+            var list = ms.handleResult(result.data.lists);
+            steps.handleLen = list ? list.length : -1;
+            steps.first = list && list[0] ? { name: list[0].name, hash: list[0].hash, singer: list[0].singer } : null;
+          } catch (e) {
+            steps.handleErr = String(e && e.message ? e.message : e);
+          }
+        }
+        send();
+      }).catch(function (e) {
+        steps.phase = 'rejected';
+        steps.err = String(e && e.message ? e.message : e);
+        send();
+      });
+      return 'pending';
+    } catch (outer) {
+      steps.phase = 'outer-threw';
+      steps.outerErr = String(outer && outer.message ? outer.message : outer);
+      return send();
+    }
+  };
+
+  // 洛林搜索源：调用 bundle 的 search，结果原样回传
+  window.__linSearch = function (platform, keyword, page, limit, callId) {
+    if (!window.__linMusicSdk) {
+      var e = JSON.stringify({ ok: false, error: 'musicSdk bundle 未加载' });
+      reply(callId, e); return e;
+    }
+    window.__linMusicSdk.search(platform, keyword, page, limit)
+      .then(function (res) {
+        reply(callId, JSON.stringify({ ok: true, platform: platform, data: res }));
+      })
+      .catch(function (err) {
+        reply(callId, JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }));
+      });
+    return 'pending';
+  };
+
+  // [Luolin] 智能导入：调用 bundle 的 songList.getListDetail 解析歌单
+  window.__linSongList = function (platform, id, callId) {
+    if (!window.__linMusicSdk || !window.__linMusicSdk.getPlaylist) {
+      var e = JSON.stringify({ ok: false, error: 'musicSdk bundle 未加载或无 getPlaylist' });
+      reply(callId, e); return e;
+    }
+    window.__linMusicSdk.getPlaylist(platform, id)
+      .then(function (res) {
+        reply(callId, JSON.stringify({ ok: true, platform: platform, data: res }));
+      })
+      .catch(function (err) {
+        reply(callId, JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }));
+      });
+    return 'pending';
+  };
+
+  // [Luolin] 补取封面：落雪搜索结果常无img字段，用各平台getPic单独取
+  window.__linPic = function (platform, songInfo, callId) {
+    // [Luolin] 优先用 bundle 平台的 getPic（kg/kw/tx 有真实实现），
+    // fallback 到 user_api 脚本源（fish/xinghai2 无 getPic）。
+    var sdk = window.__linMusicSdk;
+    var bundleGetPic = sdk && typeof sdk.getPic === 'function' ? sdk.getPic : null;
+    var src = sdk && sdk.sources && sdk.sources[platform];
+    if (!bundleGetPic && (!src || typeof src.getPic !== 'function')) {
+      reply(callId, JSON.stringify({ ok: false, error: 'getPic unavailable' })); return;
+    }
+    // [Luolin] 字段兼容：musicSdk getPic(kg) 需要 audioId/hash/albumId，
+    // 搜索归一结构里是 albumAudioId —— 补齐别名字段，不改 vendor bundle。
+    var info = Object.assign({}, songInfo);
+    if (info.audioId == null) info.audioId = info.albumAudioId || info.hash || info.songmid || '';
+    if (info.hash == null) info.hash = info.songmid || '';
+    Promise.resolve(bundleGetPic ? bundleGetPic(platform, info) : src.getPic(info)).then(function (url) {
+      reply(callId, JSON.stringify({ ok: true, url: url }));
+    }).catch(function (err) {
+      reply(callId, JSON.stringify({ ok: false, error: String(err && err.message || err) }));
+    });
+  };
+
+  // [Luolin] 歌单搜索：调 bundle 各平台 songList.search（返回 {list,total,source}）。
+  window.__linPlaylistSearch = function (platform, keyword, page, limit, callId) {
+    var sdk = window.__linMusicSdk;
+    if (!sdk || typeof sdk.searchPlaylists !== 'function') {
+      reply(callId, JSON.stringify({ ok: false, error: 'searchPlaylists unavailable' })); return;
+    }
+    Promise.resolve(sdk.searchPlaylists(platform, keyword, page, limit)).then(function (res) {
+      reply(callId, JSON.stringify({ ok: true, data: res }));
+    }).catch(function (err) {
+      reply(callId, JSON.stringify({ ok: false, error: String(err && err.message || err) }));
+    });
+  };
+  log('[runtime] page loaded, runtime=' + (typeof window.__linRuntime));
+  try { LinBridge.postMessage(JSON.stringify({ kind: 'ready' })); } catch (e) {
+    log('[fatal] LinBridge channel missing: ' + e.message);
+  }
+})();
+</script>
+</body>
+</html>
