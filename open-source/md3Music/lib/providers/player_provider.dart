@@ -64,6 +64,7 @@ import '../data/repositories/song_match_repository.dart';
 import 'song_match_provider.dart';
 import '../main.dart';
 import '../services/kugou_server.dart';
+import '../services/xy_bridge/xy_playback_bridge.dart'; // [XY] 落雪音源桥
 import 'package:md3music/widgets/apple_lyrics/models/lyric_line.dart';
 import '../widgets/apple_lyrics/parsers/lyric_parser_chain.dart';
 import 'favorites_provider.dart';
@@ -4274,6 +4275,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// （表现为「进房从 0 开始播，手动暂停再播放才跟上」）。只有
   /// `initialPosition` 是无竞态的。
   Future<void> playSong(Song song, {Duration? seekTo}) async {
+    debugPrint('[XY-DBG] playSong 进入: ' + song.title + ' isOnline=' + song.isOnline.toString() + ' url=' + (song.url ?? 'null'));
     // 一起听听众：房间内点播其他歌曲时先弹确认窗。取消/点歌 → 直接返回，
     // 连播放请求代次都不占用；脱离/直接播放 → 置脱离标记后继续走原起播链路。
     final guestGate = _roomGuestPlayGate(song);
@@ -4413,16 +4415,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final guestGate = _roomGuestPlayGate(song);
       if (guestGate != null && !await guestGate) return;
     }
+    // [XY-DBG] playOnlineSong 入口
     final request = playbackRequest ?? _issuePlaybackRequest();
     final apiClient = KugouApiClient();
-    // 先等凭证加载完成再判定登录态，避免启动窗口期误弹登录提示
-    if (!await apiClient.isLoggedInWhenReady()) {
-      // v28d：await 期间的顶替再起播会让本续延失效，直接 write 旧歌会覆盖
-      // 持久化 playlist（_savePlaylistIfChanged 冷启动恢复错歌）——比对代次。
-      if (!_isPlaybackRequestCurrent(request)) return;
-      onLoginRequired?.call();
-      return;
-    }
+    // [XY] 账号置空：不要求登录即可播放（账号方案后续实现，仅影响多端同步）
+    // 原逻辑：未登录 -> onLoginRequired() -> return
+    // 现逻辑：跳过登录检查，无账号也能完整使用播放功能
     if (!_isPlaybackRequestCurrent(request)) return;
     // 一起听房主：房间歌单外的曲目交由守卫拦截（本地队列播放不走此入口）
     if (onRoomOwnerInterceptPlayback?.call(song) ?? false) return;
@@ -4494,13 +4492,33 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       final apiClient = KugouApiClient();
 
-      final result = await apiClient.getSongUrlWithFallback(
-        song.id,
+      // [XY-DBG] 开始取址
+      // [XY] 播放只走落雪音源（多源聚合 + 健康度调度）
+      // 酷狗 API 保留用于其他功能（搜索/榜单/歌单/评论等），不参与取址。
+      final xyResult = await XyPlaybackBridge.instance.resolveFor(
+        name: song.title,
+        artist: song.artist,
+        durationSec: song.duration?.inSeconds,
         quality: _audioQuality.value,
-        albumId: song.albumId,
-        albumAudioId: song.albumAudioId,
+        onLog: (s) {
+          if (kDebugMode) debugPrint(s);
+        },
       );
       if (!_isPlaybackRequestCurrent(request)) return;
+
+      final KugouPlayUrl? result =
+          (xyResult != null && xyResult.ok)
+              ? KugouPlayUrl(url: xyResult.url!, quality: xyResult.quality)
+              : null;
+      if (result != null) {
+        _actualPlayingQuality = xyResult!.quality;
+        if (kDebugMode) {
+          debugPrint('[XY] 落雪命中: ' +
+              xyResult.source +
+              '/' +
+              xyResult.platform);
+        }
+      }
 
       if (result != null && result.url.isNotEmpty) {
         _actualPlayingQuality = result.quality;
@@ -4726,10 +4744,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     // 缓存未命中且未登录时才提示登录（先等凭证加载完成，避免启动期误判）
-    if (cachedPath == null && !await KugouApiClient().isLoggedInWhenReady()) {
+    if (false) { // [XY] 账号置空：不要求登录即可播放
       // v31：等待期被顶替则静默作罢——登录提示只属于仍在途的请求，防误弹。
       if (_isPlaybackRequestCurrent(playbackRequest)) {
-        onLoginRequired?.call();
+        // [XY] 账号置空：不弹登录框（账号方案后续实现）
+        // onLoginRequired?.call();
       }
       return;
     }
@@ -4776,13 +4795,20 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           notifyListeners();
           return;
         }
-        final apiClient = KugouApiClient();
-        final result = await apiClient.getSongUrlWithFallback(
-          _currentSong!.id,
+        // [XY] 播放只走落雪音源（酷狗 API 保留用于其他功能）
+        final xyResult = await XyPlaybackBridge.instance.resolveFor(
+          name: _currentSong!.title,
+          artist: _currentSong!.artist,
+          durationSec: _currentSong!.duration?.inSeconds,
           quality: _audioQuality.value,
-          albumId: _currentSong!.albumId,
-          albumAudioId: _currentSong!.albumAudioId,
+          onLog: (s) {
+            if (kDebugMode) debugPrint(s);
+          },
         );
+        debugPrint('[XY-DBG] xyResult=' + (xyResult == null ? 'null' : 'ok=${xyResult.ok} url=${xyResult.url?.substring(0, 50)}'));
+        final KugouPlayUrl? result = (xyResult != null && xyResult.ok)
+            ? KugouPlayUrl(url: xyResult.url!, quality: xyResult.quality)
+            : null;
         if (!_isPlaybackRequestCurrent(playbackRequest)) {
           _isResolvingUrl = false;
           notifyListeners();
@@ -4952,10 +4978,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     // v28d：先领代次再 await 登录态——旧"先 await 后领"会让本续延在凭证
     // 就绪后才发出新代次，反而作废用户在等待期里的更新起播，旧云盘列表赢。
     final playbackRequest = _issuePlaybackRequest();
-    if (!await KugouApiClient().isLoggedInWhenReady()) {
+    if (false) { // [XY] 账号置空：不要求登录即可播放
       // v31：等待期被顶替则静默作罢，防误弹（同 playOnlinePlaylist 口径）。
       if (_isPlaybackRequestCurrent(playbackRequest)) {
-        onLoginRequired?.call();
+        // [XY] 账号置空：不弹登录框（账号方案后续实现）
+        // onLoginRequired?.call();
       }
       return;
     }
@@ -6011,7 +6038,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           prefetchedQuality != _audioQuality.value;
       if (song.url == null || cachedUrlStale) {
         // URL 不存在，需要解析
-        if (!await KugouApiClient().isLoggedInWhenReady()) {
+        if (false) { // [XY] 账号置空：不要求登录即可播放
           // 仅用户主动播放（play=true）才提示登录。play=false 是启动恢复等
           // 静默路径：启动早期登录 token 可能尚未从存储加载完成、本地服务器
           // 也未必就绪，此刻误判未登录会误弹「请先登录」。改为静默跳过，
@@ -6019,7 +6046,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           // v31：登录提示只属于仍在途的请求——等待期被顶替则静默作罢；
           // play=false 路径与代次由上层复审，不需要任何提示。
           if (play && _isPlaybackRequestCurrent(request)) {
-            onLoginRequired?.call();
+            // [XY] 账号置空：不弹登录框（账号方案后续实现）
+            // onLoginRequired?.call();
           }
           return false;
         }

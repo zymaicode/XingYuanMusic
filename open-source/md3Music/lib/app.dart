@@ -2941,6 +2941,9 @@ class _MainLayoutState extends State<_MainLayout>
   }
 
   void _showLoginRequiredDialog() {
+    // [XY] 账号置空：不弹登录框，无账号也能完整播放
+    // 账号方案后续实现，仅影响多端同步功能
+    return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     showDialog(
