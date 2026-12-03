@@ -259,7 +259,17 @@ class LinRuntime {
     final callId = 'c${++_seq}';
     final completer = Completer<String>();
     _callWaiters[callId] = completer;
-    await _controller!.runJavaScript(jsCall.replaceFirst('__CALLID__', jsonEncode(callId)));
+      // [XY] runJavaScript 本身可能永久阻塞（实测 changqing 源卡死主 isolate）。
+      // 原实现只给 completer 加超时，runJavaScript 没保护 -> 整页卡住。
+      await _controller!
+          .runJavaScript(jsCall.replaceFirst('__CALLID__', jsonEncode(callId)))
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () {
+              _callWaiters.remove(callId);
+              throw TimeoutException('runJavaScript 阻塞超时: ' + jsCall.toString());
+            },
+          );
     final payload = await completer.future.timeout(
       const Duration(seconds: 30),
       onTimeout: () {
