@@ -7,6 +7,7 @@ import 'xy_candidate_pool.dart';
 import 'xy_governance_store.dart';
 import 'xy_format_guard.dart';
 import 'xy_health_matrix.dart';
+import 'xy_resolve_tracer.dart';
 import 'xy_source_blocklist.dart';
 import 'xy_url_probe.dart';
 
@@ -57,6 +58,9 @@ class XyScheduler {
       attemptLog.add(s);
       onLog?.call(s);
     }
+
+    // [XY] 追踪记录：按歌曲聚合，便于诊断「为什么取不到地址」
+    final traceAttempts = <XyTraceAttempt>[];
 
     // 1. 按健康分排序（同分时按原始顺序）
     final ranked = group.ranked((c) {
@@ -219,6 +223,14 @@ class XyScheduler {
                   XySourceBlocklist.instance.recordSuccess(songId, cand.source),
                 );
               }
+              traceAttempts.add(
+                XyTraceAttempt(
+                  source: cand.source,
+                  platform: cand.platform,
+                  ok: true,
+                  elapsedMs: elapsed,
+                ),
+              );
               _health.recordOk(cand.source, cand.platform, latencyMs: elapsed);
               XyGovernanceStore.instance.markDirty();
               log(
@@ -245,6 +257,19 @@ class XyScheduler {
                   ),
                 );
               }
+              // [XY] 记录追踪（按歌曲聚合，便于诊断）
+              XyResolveTracer.instance.record(
+                songId: songId,
+                title: '',
+                attempts: traceAttempts,
+                finalSource: cand.source,
+                finalPlatform: cand.platform,
+                finalUrl: url,
+                finalQuality: (r['result']?['data']?['type'] ?? quality)
+                    .toString(),
+                totalMs: sw.elapsedMilliseconds,
+                degraded: false, // 降级判定由 xy_playback_bridge 层处理
+              );
               return;
             }
 

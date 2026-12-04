@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../xy_governance/xy_source_validator.dart';
+
 /// Android 端洛林运行时：用隐藏 WebView 承载第三方落雪音源脚本。
 ///
 /// 关键约束（实测得出）：
@@ -245,6 +247,30 @@ class LinRuntime {
       debugPrint('[LinRuntime] using proxy $debugProxyUrl for $url');
     }
     try {
+      // [XY] 网络目标护栏：阻止源脚本访问内网
+      //
+      // 源脚本跑在 WebView，通过本桥出网。不加限制的话恶意脚本可以：
+      //   fetch('http://127.0.0.1:8080/admin')      打本地服务
+      //   fetch('http://192.168.1.1/config')        打路由器
+      //   fetch('http://169.254.169.254/...')       打云元数据
+      //
+      // 豁免：宿主自己的 kugou_api_server（127.0.0.1:5xxxx）
+      final blockReason = XySourceValidator.networkBlockReason(
+        url,
+        hostApiBaseUrl: kugouApiBaseUrl,
+      );
+      if (blockReason != null) {
+        debugPrint('[LinRuntime] 拦截: ' + blockReason);
+        return jsonEncode({
+          'statusCode': 403,
+          'statusMessage': 'Blocked',
+          'headers': <String, String>{},
+          'bytes': 0,
+          'body': blockReason,
+          'bodyBase64': '',
+        });
+      }
+
       final uri = Uri.parse(url);
       final req = await client
           .openUrl(method, uri)

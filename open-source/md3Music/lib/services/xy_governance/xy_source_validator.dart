@@ -101,7 +101,10 @@ class XySourceValidator {
     //
     // 教训：**校验规则不能用「代码看起来像什么」判断**，
     // 混淆/压缩是常态。只做最低限度的结构性检查。
-    final hasLxRef = script.contains('lx') || script.contains("'lx'") || script.contains('"lx"');
+    final hasLxRef =
+        script.contains('lx') ||
+        script.contains("'lx'") ||
+        script.contains('"lx"');
     if (!hasLxRef) {
       return const XyScriptValidation(
         ok: false,

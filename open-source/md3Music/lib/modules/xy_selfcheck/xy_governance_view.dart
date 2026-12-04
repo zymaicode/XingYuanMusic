@@ -4,6 +4,7 @@ import '../../services/xy_bridge/xy_playback_bridge.dart';
 import '../../services/xy_governance/xy_governance_store.dart';
 import '../../services/xy_governance/xy_health_matrix.dart';
 import '../../services/xy_governance/xy_platforms.dart';
+import '../../services/xy_governance/xy_resolve_tracer.dart';
 
 /// [XY] 治理层可视化
 ///
@@ -45,6 +46,72 @@ class _XyGovernanceViewState extends State<XyGovernanceView> {
   }
 
   String _scoreText(double s) => (s * 100).toStringAsFixed(0) + '%';
+
+  /// 最近取链追踪（诊断用）
+  Widget _buildTraceSection() {
+    final traces = XyResolveTracer.instance.recent.take(3).toList();
+    if (traces.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.timeline, size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    '最近取链（' + traces.length.toString() + '）',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...traces.map((t) {
+                final ok = t.ok;
+                final label = ok
+                    ? (t.finalSource ?? '') + '/' + (t.finalPlatform ?? '')
+                    : '失败';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        ok ? Icons.check_circle : Icons.cancel,
+                        size: 13,
+                        color: ok ? Colors.green : Colors.red,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          (t.title.isEmpty ? t.songId : t.title) +
+                              '  →  ' +
+                              label +
+                              '  ' +
+                              t.totalMs.toString() +
+                              'ms  (试' +
+                              t.attempts.length.toString() +
+                              '次)',
+                          style: const TextStyle(fontSize: 10),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +174,8 @@ class _XyGovernanceViewState extends State<XyGovernanceView> {
               ),
             ),
           ),
+          // [XY] 最近取链追踪
+          _buildTraceSection(),
           const Divider(height: 1),
           Expanded(
             child: lines.isEmpty
