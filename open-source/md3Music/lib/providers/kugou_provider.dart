@@ -11,7 +11,8 @@ import '../data/repositories/home_discover_progress_store.dart';
 import '../data/repositories/settings_repository.dart';
 import '../core/services/listening_grade_service.dart';
 import '../services/kugou_api/kugou_api_client.dart';
-import '../services/xy_bridge/xy_search_bridge.dart'; // [XY] 落雪搜索桥
+import '../services/xy_bridge/xy_search_bridge.dart';
+import '../services/xy_bridge/xy_search_cache.dart'; // [XY] 落雪搜索桥
 import '../services/kugou_api/lyric_lookup_result.dart';
 import '../services/kugou_api/kugou_models.dart';
 import 'lyric_request_lifecycle.dart';
@@ -778,6 +779,35 @@ class KugouProvider extends ChangeNotifier {
         }
       } else {
         // [XY] 歌曲搜索走落雪源（多源聚合 + 去重）；失败回落酷狗
+        // [XY] 先查磁盘缓存（跨会话，7 天有效）
+        final diskCached = await XySearchCache.instance.get(keywords, type);
+        if (diskCached != null && diskCached.isNotEmpty) {
+          if (kDebugMode) {
+            debugPrint(
+              '[XySearchCache] 磁盘命中 ' +
+                  keywords +
+                  ' (' +
+                  diskCached.length.toString() +
+                  ' 条)',
+            );
+          }
+          _searchResults = KugouSearchResult(
+            songs: diskCached,
+            total: diskCached.length,
+          );
+          _searchResultsByType[type] = _searchResults!;
+          _lastSearchKeyword = keywords;
+          _searchCache[cacheKey] = _SearchCacheEntry(
+            result: _searchResults!,
+            timestamp: DateTime.now(),
+          );
+          if (_searchResults != null) {
+            _endLoading();
+            notifyListeners();
+            return;
+          }
+        }
+
         // [XY] 流式搜索：每批结果立即显示，不用等全部完成
         //
         // 实测：24 组并发 5.8s 全部完成，但第一批约 1.2s 就有结果。
@@ -836,6 +866,12 @@ class KugouProvider extends ChangeNotifier {
           result: _searchResults!,
           timestamp: DateTime.now(),
         );
+        // [XY] 同步写磁盘缓存（跨会话，7 天有效）
+        if (type == 'song' && _searchResults!.songs.isNotEmpty) {
+          unawaited(
+            XySearchCache.instance.put(keywords, type, _searchResults!.songs),
+          );
+        }
       }
     } catch (e) {
       _error = e.toString();
