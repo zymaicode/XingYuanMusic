@@ -99,7 +99,12 @@ class XyLyricBridge {
 
           if (r['ok'] != true) {
             onLog?.call(
-              '[XyLyric] ' + src + '/' + pf + ' 失败: ' + (r['error'] ?? '').toString(),
+              '[XyLyric] ' +
+                  src +
+                  '/' +
+                  pf +
+                  ' 失败: ' +
+                  (r['error'] ?? '').toString(),
             );
             continue;
           }

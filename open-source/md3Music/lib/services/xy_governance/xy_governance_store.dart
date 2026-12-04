@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'xy_format_guard.dart';
 import 'xy_health_matrix.dart';
+import 'xy_source_blocklist.dart';
 
 /// [XY] 治理层持久化
 ///
@@ -51,6 +53,10 @@ class XyGovernanceStore {
 
     // [XY] 主动探活 Rust（不依赖业务数据积累）
     XyHealthMatrix.warmUp();
+    // [XY] 预热解码能力快照（fail-open：无快照则全部放行）
+    await XyFormatGuard.instance.warmUp();
+    // [XY] 加载歌曲×源负反馈
+    await XySourceBlocklist.instance.load();
     try {
       final f = await _file();
       if (!await f.exists()) {

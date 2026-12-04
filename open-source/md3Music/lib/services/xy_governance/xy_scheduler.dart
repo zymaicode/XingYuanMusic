@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import '../lin/lin_runtime.dart';
 import 'xy_candidate_pool.dart';
 import 'xy_governance_store.dart';
+import 'xy_format_guard.dart';
 import 'xy_health_matrix.dart';
+import 'xy_source_blocklist.dart';
 import 'xy_url_probe.dart';
 
 /// [XY] 智能调度器
@@ -42,6 +44,11 @@ class XyScheduler {
   /// [onLog] 诊断日志回调。
   Future<XyResolveResult> resolve({
     required XySongGroup group,
+
+    /// [XY] 歌曲标识，用于歌曲×源负反馈（黑名单）。
+    ///
+    /// 传空字符串表示不启用负反馈（如预取场景没有 songId）。
+    String songId = '',
     required String quality,
     void Function(String)? onLog,
   }) async {
@@ -73,6 +80,17 @@ class XyScheduler {
     // 策略：按健康度分 4 个一批，一批内并发，首个成功者胜出。
     // 批次串行保证「健康度高的先有机会」，批内并发保证速度。
     // batchSize 在 usable 构建后计算
+    // [XY] 歌曲×源负反馈：这首歌在这个源上反复失败过就先不试
+    //
+    // 原因：健康度按源聚合，感知不到「单曲维度」的失败。
+    // 冷门歌在某源无版权 → 每次播放都先试它 → 每次白等 12~25s。
+    final blockedSources = songId.isEmpty
+        ? const <String>{}
+        : await XySourceBlocklist.instance.blockedSources(songId);
+    if (blockedSources.isNotEmpty) {
+      log('  负反馈屏蔽: ' + blockedSources.join(', '));
+    }
+
     final usable = <XyCandidate>[];
     for (final cand in ranked) {
       if (_health.isPoisoned(cand.source)) {
@@ -83,6 +101,23 @@ class XyScheduler {
         log('  熔断冷却: ' + cand.source + '/' + cand.platform);
         continue;
       }
+      // [XY] 设备解码能力守卫：跳过本机明确解不了的格式
+      //
+      // 不跳过的后果：取到 24bit → 解码失败 → 记为该源失败
+      // → 连续 3 次熔断一个本来好用的源 → 之后所有歌都少一个源
+      if (XyFormatGuard.instance.shouldSkip(quality)) {
+        log(
+          '  跳过（本机解不了 ' + quality + '）: ' + cand.source + '/' + cand.platform,
+        );
+        continue;
+      }
+
+      // [XY] 跳过被这首歌负反馈屏蔽的源
+      if (blockedSources.contains(cand.source)) {
+        log('  跳过（本曲在此源失败过）: ' + cand.source);
+        continue;
+      }
+
       usable.add(cand);
     }
 
@@ -178,6 +213,12 @@ class XyScheduler {
                   // 后台任务异常不影响主流程
                 }
               }());
+              // [XY] 成功：清除该组合的黑名单
+              if (songId.isNotEmpty) {
+                unawaited(
+                  XySourceBlocklist.instance.recordSuccess(songId, cand.source),
+                );
+              }
               _health.recordOk(cand.source, cand.platform, latencyMs: elapsed);
               XyGovernanceStore.instance.markDirty();
               log(

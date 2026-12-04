@@ -117,6 +117,9 @@ class XyPlaybackBridge {
     required String name,
     required String artist,
     int? durationSec,
+
+    /// 歌曲标识，用于歌曲×源负反馈（黑名单）
+    String songId = '',
     required String quality,
     void Function(String)? onLog,
   }) async {
