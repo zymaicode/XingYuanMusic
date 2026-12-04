@@ -77,13 +77,15 @@ extension PlayerTabLayoutX on PlayerTabLayout {
 
   /// 控制 tab 下标（恒为 1，与只存在于窄屏的封面 tab 互斥，两者不会撞车）。
   /// 控制页不存在时为 -1。
-  int get controlsIndex => hasControls ? indexOfKind(PlayerTabKind.controls) : -1;
+  int get controlsIndex =>
+      hasControls ? indexOfKind(PlayerTabKind.controls) : -1;
 
   /// 评论 tab 下标。评论 tab 不存在时为 -1。
   ///
   /// **不能**用 `length - 1` 反推：本地歌曲关掉评论区时最后一项是歌词，
   /// 反推会指到歌词。评论恒在歌词之后、是最后一项。
-  int get commentsIndex => hasComments ? indexOfKind(PlayerTabKind.comments) : -1;
+  int get commentsIndex =>
+      hasComments ? indexOfKind(PlayerTabKind.comments) : -1;
 
   /// 结构变化（转屏 / 切歌增删评论 / 开关控制页）后应落在的下标：**记住上一页的内容**。
   ///

@@ -63,7 +63,8 @@ double coverDragProgressForSwipe({
 }
 
 /// 前半程角度：线性跟手（不是自动过渡的 easeIn），允许负向过冲。
-double coverSwipeOldAngle(double t) => kCoverFlipHalfTurn *
+double coverSwipeOldAngle(double t) =>
+    kCoverFlipHalfTurn *
     (t / kCoverFlipSwap).clamp(-kCoverSwipeMaxOvershootPages, 1.0);
 
 /// 速度/加速度采样：按事件时间戳差分 + 一次 EMA 平滑。
@@ -132,8 +133,7 @@ CoverSwipeReboundStrength coverSwipeReboundStrength({
   required double velocity,
   required double acceleration,
 }) {
-  final energy =
-      velocity.abs() + kCoverSwipeAccelWeight * acceleration.abs();
+  final energy = velocity.abs() + kCoverSwipeAccelWeight * acceleration.abs();
   if (energy < 300) return CoverSwipeReboundStrength.gentle;
   if (energy < 1200) return CoverSwipeReboundStrength.medium;
   return CoverSwipeReboundStrength.hard;
@@ -142,21 +142,39 @@ CoverSwipeReboundStrength coverSwipeReboundStrength({
 SpringDescription coverSwipeReboundSpring(CoverSwipeReboundStrength strength) =>
     switch (strength) {
       CoverSwipeReboundStrength.gentle => SpringDescription.withDampingRatio(
-          mass: 1.0, stiffness: 120.0, ratio: 1.2),
+        mass: 1.0,
+        stiffness: 120.0,
+        ratio: 1.2,
+      ),
       CoverSwipeReboundStrength.medium => SpringDescription.withDampingRatio(
-          mass: 0.7, stiffness: 220.0, ratio: 0.95),
+        mass: 0.7,
+        stiffness: 220.0,
+        ratio: 0.95,
+      ),
       CoverSwipeReboundStrength.hard => SpringDescription.withDampingRatio(
-          mass: 0.5, stiffness: 380.0, ratio: 0.75),
+        mass: 0.5,
+        stiffness: 380.0,
+        ratio: 0.75,
+      ),
     };
 
 SpringDescription coverSwipeCommitSpring(CoverSwipeReboundStrength strength) =>
     switch (strength) {
       CoverSwipeReboundStrength.gentle => SpringDescription.withDampingRatio(
-          mass: 0.8, stiffness: 180.0, ratio: 1.1),
+        mass: 0.8,
+        stiffness: 180.0,
+        ratio: 1.1,
+      ),
       CoverSwipeReboundStrength.medium => SpringDescription.withDampingRatio(
-          mass: 0.6, stiffness: 260.0, ratio: 1.0),
+        mass: 0.6,
+        stiffness: 260.0,
+        ratio: 1.0,
+      ),
       CoverSwipeReboundStrength.hard => SpringDescription.withDampingRatio(
-          mass: 0.5, stiffness: 360.0, ratio: 0.9),
+        mass: 0.5,
+        stiffness: 360.0,
+        ratio: 0.9,
+      ),
     };
 
 /// 新封面翻入的过冲幅度：轻放收敛克制、快甩翻过头更多（「回弹力度有区别」）。

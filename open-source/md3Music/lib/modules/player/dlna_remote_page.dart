@@ -68,7 +68,9 @@ class _DlnaRemotePageState extends State<DlnaRemotePage> {
                       color: theme.colorScheme.errorContainer,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 4),
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
                         child: Row(
                           children: [
                             Icon(
@@ -146,10 +148,14 @@ class _DlnaRemotePageState extends State<DlnaRemotePage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(_fmt(dlna.position),
-                              style: theme.textTheme.bodySmall),
-                          Text(_fmt(duration!),
-                              style: theme.textTheme.bodySmall),
+                          Text(
+                            _fmt(dlna.position),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          Text(
+                            _fmt(duration!),
+                            style: theme.textTheme.bodySmall,
+                          ),
                         ],
                       ),
                     ),

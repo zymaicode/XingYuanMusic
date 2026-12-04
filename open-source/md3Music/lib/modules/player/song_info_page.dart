@@ -76,7 +76,8 @@ class _SongInfoPageState extends State<SongInfoPage> {
     _fileSizeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _refreshFileSize();
       // Windows 装载尚未完成时没有音轨信息，页面保持打开也需在就绪后补取。
-      if (isWindowsDesktop && !_sourceFormatLoading &&
+      if (isWindowsDesktop &&
+          !_sourceFormatLoading &&
           _sourceFormat?['hasData'] != true) {
         _refreshSourceFormat();
       }
@@ -95,8 +96,10 @@ class _SongInfoPageState extends State<SongInfoPage> {
     final songId = _sourceSongId;
     try {
       final size = await _resolveFileSize();
-      if (mounted && songId == _sourceSongId &&
-          size != null && size != _fileSizeBytes) {
+      if (mounted &&
+          songId == _sourceSongId &&
+          size != null &&
+          size != _fileSizeBytes) {
         setState(() {
           _fileSizeBytes = size;
           _fileSizeResolved = true;
@@ -120,8 +123,10 @@ class _SongInfoPageState extends State<SongInfoPage> {
     if (local != null && local.isNotEmpty) {
       if (local.startsWith('file://')) {
         path = Uri.parse(local).toFilePath();
-      } else if (local.startsWith('/') || (isWindowsDesktop &&
-          (RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(local) || local.startsWith(r'\\')))) {
+      } else if (local.startsWith('/') ||
+          (isWindowsDesktop &&
+              (RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(local) ||
+                  local.startsWith(r'\\')))) {
         path = local;
       }
     }
@@ -135,13 +140,17 @@ class _SongInfoPageState extends State<SongInfoPage> {
       if (await f.exists()) return await f.length();
     }
     // 3) 网络歌曲：HEAD 请求拿 Content-Length（文件真实大小）
-    if (url != null && (url.startsWith('http://') || url.startsWith('https://'))) {
+    if (url != null &&
+        (url.startsWith('http://') || url.startsWith('https://'))) {
       try {
         final resp = await http
             .head(Uri.parse(url))
             .timeout(const Duration(seconds: 4));
         final len = int.tryParse(resp.headers['content-length'] ?? '');
-        if (resp.statusCode >= 200 && resp.statusCode < 300 && len != null && len > 0) {
+        if (resp.statusCode >= 200 &&
+            resp.statusCode < 300 &&
+            len != null &&
+            len > 0) {
           return len;
         }
       } catch (_) {}
@@ -168,7 +177,8 @@ class _SongInfoPageState extends State<SongInfoPage> {
       fmt = await player.getSourceFormat();
     }
     final headerBits = await _parseHeaderBitDepth(song.url, song.localPath);
-    if (mounted && request == _sourceFormatRequest &&
+    if (mounted &&
+        request == _sourceFormatRequest &&
         song.id == context.read<PlayerProvider>().currentSong?.id) {
       setState(() {
         _sourceFormat = fmt;
@@ -199,13 +209,16 @@ class _SongInfoPageState extends State<SongInfoPage> {
         _headerBitDepth = null;
         _sourceFormatLoading = false;
       }
-      _fileSizeBytes = null;  // 换歌重置
+      _fileSizeBytes = null; // 换歌重置
       _fileSizeResolved = false;
       _refreshSourceFormat();
     }
 
     return Scaffold(
-      appBar: AppBar(leading: glassBackLeading(context), title: const Text('歌曲信息')),
+      appBar: AppBar(
+        leading: glassBackLeading(context),
+        title: const Text('歌曲信息'),
+      ),
       body: ListView(
         children: [
           _buildSongHeader(song, colorScheme, textTheme),
@@ -241,8 +254,8 @@ class _SongInfoPageState extends State<SongInfoPage> {
       child: Text(
         title,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-            ),
+          color: Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }
@@ -270,8 +283,9 @@ class _SongInfoPageState extends State<SongInfoPage> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       '匹配在线歌曲后可查看评论区、补充封面与歌词',
-                      style: textTheme.bodySmall
-                          ?.copyWith(color: colorScheme.onSurfaceVariant),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 )
@@ -284,7 +298,8 @@ class _SongInfoPageState extends State<SongInfoPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  onTap: matchedSong.albumId == null ||
+                  onTap:
+                      matchedSong.albumId == null ||
                           matchedSong.albumId!.isEmpty
                       ? null
                       : () {
@@ -311,7 +326,8 @@ class _SongInfoPageState extends State<SongInfoPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  onTap: matchedSong.artistId == null ||
+                  onTap:
+                      matchedSong.artistId == null ||
                           matchedSong.artistId!.isEmpty
                       ? null
                       : () {
@@ -352,8 +368,7 @@ class _SongInfoPageState extends State<SongInfoPage> {
                       ),
                     if (isMatched)
                       TextButton(
-                        onPressed: () =>
-                            showSongCommentsSheet(context, song),
+                        onPressed: () => showSongCommentsSheet(context, song),
                         child: const Text('看评论'),
                       ),
                     TextButton(
@@ -382,7 +397,10 @@ class _SongInfoPageState extends State<SongInfoPage> {
   }
 
   Widget _buildSongHeader(
-      Song? song, ColorScheme colorScheme, TextTheme textTheme) {
+    Song? song,
+    ColorScheme colorScheme,
+    TextTheme textTheme,
+  ) {
     // 去掉文件名后缀：仅当标题以音频扩展名结尾才剥离，避免误伤合法带点的标题
     final title = _stripAudioExtension(song?.title ?? '未在播放');
     final artist = song?.artist ?? '—';
@@ -409,16 +427,21 @@ class _SongInfoPageState extends State<SongInfoPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: textTheme.titleMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  title,
+                  style: textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: 2),
-                Text(artist,
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.onSurfaceVariant),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  artist,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
@@ -437,8 +460,11 @@ class _SongInfoPageState extends State<SongInfoPage> {
     final srcCh = hasSrc ? ((src['channelCount'] as num?)?.toInt() ?? 0) : 0;
     final srcPcmEnc = hasSrc ? ((src['pcmEncoding'] as num?)?.toInt() ?? 0) : 0;
     // 位深权威来源：音频文件头解析（FLAC/WAV 原始位深）
-    final srcBits = _headerBitDepth ?? (isWindowsDesktop && hasSrc
-        ? ((src['bitsPerSample'] as num?)?.toInt() ?? 0) : 0);
+    final srcBits =
+        _headerBitDepth ??
+        (isWindowsDesktop && hasSrc
+            ? ((src['bitsPerSample'] as num?)?.toInt() ?? 0)
+            : 0);
 
     // 回退：解码输出格式（未拿到源格式时）
     final decRate = (_status['lastSampleRate'] as num?)?.toInt() ?? 0;
@@ -452,8 +478,11 @@ class _SongInfoPageState extends State<SongInfoPage> {
     // 位深优先级：源 bitsPerSample > 源 pcmEncoding > 解码输出
     final bits = srcBits > 0
         ? srcBits
-        : (isWindowsDesktop ? 0
-            : (srcPcmEnc > 0 ? _encodingBits(srcPcmEnc) : _encodingBits(decEnc)));
+        : (isWindowsDesktop
+              ? 0
+              : (srcPcmEnc > 0
+                    ? _encodingBits(srcPcmEnc)
+                    : _encodingBits(decEnc)));
 
     // USB 实际输出位深（独占开启时有效）
     final dacBits = (_status['dacBitDepth'] as num?)?.toInt() ?? 0;
@@ -481,13 +510,14 @@ class _SongInfoPageState extends State<SongInfoPage> {
               '解码输出',
               hasData
                   ? (decRate > 0
-                      ? '${_formatRate(decRate)} · ${_encodingBits(decEnc)}-bit'
-                      : '${_encodingBits(decEnc)}-bit')
+                        ? '${_formatRate(decRate)} · ${_encodingBits(decEnc)}-bit'
+                        : '${_encodingBits(decEnc)}-bit')
                   : '—',
             ),
           if (supportsUsbExclusive && dacBits > 0)
             _buildFormatRow('USB 输出', '$dacBits-bit(USB输出)'),
-          if (fileSize != null) _buildFormatRow('文件大小', _formatFileSize(fileSize)),
+          if (fileSize != null)
+            _buildFormatRow('文件大小', _formatFileSize(fileSize)),
           _buildFormatRow('声道', hasData ? _formatChannels(ch) : '—'),
           if (!hasData)
             Padding(
@@ -496,8 +526,9 @@ class _SongInfoPageState extends State<SongInfoPage> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '播放歌曲后自动显示音频格式',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -513,13 +544,19 @@ class _SongInfoPageState extends State<SongInfoPage> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          Text(label,
-              style: textTheme.bodyMedium
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
+          Text(
+            label,
+            style: textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
           const Spacer(),
-          Text(value,
-              style: textTheme.bodyMedium
-                  ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          Text(
+            value,
+            style: textTheme.bodyMedium?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );

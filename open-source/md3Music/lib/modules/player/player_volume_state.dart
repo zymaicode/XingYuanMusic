@@ -102,8 +102,8 @@ class PlayerVolumeState {
 
   /// unity 档的一键出口（语义与 MD 弹窗既有按钮一致）：关闭该档后恢复应用内滑块。
   /// 不依赖实例状态，[PlayerVolumeUnityNotice] 的按钮也走这里。
-  static Future<void> disableUnityVolume() => DirectPcmService.instance
-      .setFeature(DirectPcmFeature.unityVolume, false);
+  static Future<void> disableUnityVolume() =>
+      DirectPcmService.instance.setFeature(DirectPcmFeature.unityVolume, false);
 
   @override
   bool operator ==(Object other) =>

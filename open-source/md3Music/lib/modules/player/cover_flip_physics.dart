@@ -144,9 +144,8 @@ double coverFlipNewAngle(double t, {double overshoot = 1.0}) =>
 ///
 /// 窗口化不是为了数学好看：widget 的滤镜挂载判据是 sigma > epsilon，
 /// 窗口外返回 0 才能保证「第一半场不给侧立不可见的新层挂全尺寸高斯」。
-double coverFlipOldBlur(double t) => t < kCoverFlipSwap
-    ? kCoverFlipBlurSigma * coverFlipOldProgress(t)
-    : 0.0;
+double coverFlipOldBlur(double t) =>
+    t < kCoverFlipSwap ? kCoverFlipBlurSigma * coverFlipOldProgress(t) : 0.0;
 
 /// 新封面模糊 sigma：后半程 峰值 → 0（单调，不过冲），交接前为 0（理由同上）。
 double coverFlipNewBlur(double t) => t >= kCoverFlipSwap

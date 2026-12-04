@@ -95,7 +95,11 @@ class CommentSortFilterBar extends StatelessWidget {
     // 自有控件由 `DpadFocusable` 单停点驱动：聚焦只有全局一层框，OK = 选中
     // （不是「聚焦即切换」——排序切换会触发评论重载，不能跟着焦点走）。
     if (kTvBuild) {
-      return _TvSortSegments(sortMode: sortMode, isAmStyle: isAmStyle, onChanged: onSortModeChanged);
+      return _TvSortSegments(
+        sortMode: sortMode,
+        isAmStyle: isAmStyle,
+        onChanged: onSortModeChanged,
+      );
     }
     // AM 皮肤下选中段更亮、未选中段更淡；MD3 走默认分组底色。
     //
@@ -121,10 +125,9 @@ class CommentSortFilterBar extends StatelessWidget {
         ? M3EToggleButtonDecoration(
             backgroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.selected)
-                  ? Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.18)
+                  ? Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.18)
                   : Colors.transparent,
             ),
           )
@@ -201,9 +204,7 @@ class CommentSortFilterBar extends StatelessWidget {
               fixedSize: Size.square(kCommentBarControlHeight),
               minimumSize: Size.square(kCommentBarControlHeight),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: WidgetStateProperty.all(
-                const Color(0x1FFFFFFF),
-              ),
+              backgroundColor: WidgetStateProperty.all(const Color(0x1FFFFFFF)),
               foregroundColor: WidgetStateProperty.all(Colors.white),
             )
           : const M3EButtonDecoration(
@@ -254,9 +255,7 @@ class _TvSortSegments extends StatelessWidget {
     final Color selectedBg = isAmStyle
         ? const Color(0x2EFFFFFF)
         : cs.secondaryContainer;
-    final Color selectedFg = isAmStyle
-        ? Colors.white
-        : cs.onSecondaryContainer;
+    final Color selectedFg = isAmStyle ? Colors.white : cs.onSecondaryContainer;
     final Color unselectedFg = isAmStyle
         ? const Color(0xB3FFFFFF)
         : cs.onSurfaceVariant;

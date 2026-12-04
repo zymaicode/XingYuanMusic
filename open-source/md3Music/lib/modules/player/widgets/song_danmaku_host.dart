@@ -50,7 +50,8 @@ class SongDanmakuHost extends StatefulWidget {
   ///
   /// 播放页与评论弹层之间没有共享 Provider（本功能只在播放页出现），沿用仓内
   /// `PlayerCoverMorphBus` 那套「静态可观察值」的做法，避免为一个跨层投递新建 Provider。
-  static final ValueNotifier<DanmakuEntry?> delivery = ValueNotifier<DanmakuEntry?>(null);
+  static final ValueNotifier<DanmakuEntry?> delivery =
+      ValueNotifier<DanmakuEntry?>(null);
 
   /// 投递一条刚发送的弹幕：立即上屏（若有存活宿主）**并**落盘。
   ///
@@ -302,11 +303,8 @@ class _SongDanmakuHostState extends State<SongDanmakuHost> {
     final remote = await fetchSongBarragePages(
       hash: hash,
       songDuration: duration,
-      fetchPage: (page, pagesize) => api.getSongBarrage(
-        hash: hash,
-        page: page,
-        pagesize: pagesize,
-      ),
+      fetchPage: (page, pagesize) =>
+          api.getSongBarrage(hash: hash, page: page, pagesize: pagesize),
     );
     final local = await _loadLocal(hash);
     if (!mounted || seq != _loadSeq) return;
@@ -335,7 +333,10 @@ class _SongDanmakuHostState extends State<SongDanmakuHost> {
   }
 
   /// 本地弹幕优先于远端（同 id 只留本地那条，避免自己发的重复出现两次）。
-  List<DanmakuEntry> _mergeEntries(List<DanmakuEntry> remote, List<DanmakuEntry> local) {
+  List<DanmakuEntry> _mergeEntries(
+    List<DanmakuEntry> remote,
+    List<DanmakuEntry> local,
+  ) {
     if (local.isEmpty) return remote;
     final seen = <String>{};
     final merged = <DanmakuEntry>[];
@@ -355,7 +356,8 @@ class _SongDanmakuHostState extends State<SongDanmakuHost> {
   void _syncDriver() {
     if (kTvBuild) return;
     final player = _player;
-    final shouldRun = _enabled &&
+    final shouldRun =
+        _enabled &&
         _tickerVisible &&
         _sampled &&
         _hash != null &&
@@ -474,10 +476,12 @@ class _SongDanmakuHostState extends State<SongDanmakuHost> {
               decoration: M3EButtonDecoration(
                 fixedSize: const Size(40, 40),
                 padding: EdgeInsets.zero,
-                backgroundColor:
-                    WidgetStatePropertyAll(colorScheme.secondaryContainer),
-                foregroundColor:
-                    WidgetStatePropertyAll(colorScheme.onSecondaryContainer),
+                backgroundColor: WidgetStatePropertyAll(
+                  colorScheme.secondaryContainer,
+                ),
+                foregroundColor: WidgetStatePropertyAll(
+                  colorScheme.onSecondaryContainer,
+                ),
               ),
               child: const Icon(Icons.subtitles_outlined, size: 20),
             ),

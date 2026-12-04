@@ -48,7 +48,12 @@ const List<SleepTimerShapeSpec> kSleepTimerShapes = [
     innerRounding: 0.55,
     smoothing: 0.4,
   ),
-  SleepTimerShapeSpec(vertices: 6, innerRadius: 0.72, rounding: 0.34, innerRounding: 0.50),
+  SleepTimerShapeSpec(
+    vertices: 6,
+    innerRadius: 0.72,
+    rounding: 0.34,
+    innerRounding: 0.50,
+  ),
   SleepTimerShapeSpec(
     vertices: 6,
     innerRadius: 0.66,
@@ -56,10 +61,30 @@ const List<SleepTimerShapeSpec> kSleepTimerShapes = [
     innerRounding: 0.70,
     smoothing: 0.8,
   ),
-  SleepTimerShapeSpec(vertices: 7, innerRadius: 0.75, rounding: 0.50, innerRounding: 0.50),
-  SleepTimerShapeSpec(vertices: 8, innerRadius: 0.70, rounding: 0.24, innerRounding: 0.40),
-  SleepTimerShapeSpec(vertices: 8, innerRadius: 0.66, rounding: 0.14, innerRounding: 0.30),
-  SleepTimerShapeSpec(vertices: 9, innerRadius: 0.80, rounding: 0.50, innerRounding: 0.50),
+  SleepTimerShapeSpec(
+    vertices: 7,
+    innerRadius: 0.75,
+    rounding: 0.50,
+    innerRounding: 0.50,
+  ),
+  SleepTimerShapeSpec(
+    vertices: 8,
+    innerRadius: 0.70,
+    rounding: 0.24,
+    innerRounding: 0.40,
+  ),
+  SleepTimerShapeSpec(
+    vertices: 8,
+    innerRadius: 0.66,
+    rounding: 0.14,
+    innerRounding: 0.30,
+  ),
+  SleepTimerShapeSpec(
+    vertices: 9,
+    innerRadius: 0.80,
+    rounding: 0.50,
+    innerRounding: 0.50,
+  ),
   SleepTimerShapeSpec(
     vertices: 10,
     innerRadius: 0.72,
@@ -74,7 +99,12 @@ const List<SleepTimerShapeSpec> kSleepTimerShapes = [
     innerRounding: 0.60,
     smoothing: 0.3,
   ),
-  SleepTimerShapeSpec(vertices: 12, innerRadius: 0.80, rounding: 0.50, innerRounding: 0.50),
+  SleepTimerShapeSpec(
+    vertices: 12,
+    innerRadius: 0.80,
+    rounding: 0.50,
+    innerRounding: 0.50,
+  ),
 ];
 
 /// 小时数 → 形状池下标。
@@ -143,10 +173,7 @@ Path sleepTimerPolygonPath(int hours) =>
 ///
 /// 形状自带 `star` 的首个顶点在 +x 方向，绘制前先把画布转到顶点朝上。
 class SleepTimerPolygonPainter extends CustomPainter {
-  const SleepTimerPolygonPainter({
-    required this.hours,
-    required this.color,
-  });
+  const SleepTimerPolygonPainter({required this.hours, required this.color});
 
   /// 小时数（0 画圆）。
   final int hours;
@@ -156,7 +183,8 @@ class SleepTimerPolygonPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = math.min(size.width, size.height) / 2 * sleepTimerShapeScale(hours);
+    final r =
+        math.min(size.width, size.height) / 2 * sleepTimerShapeScale(hours);
     final t = sleepTimerShapeTransform(hours);
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);

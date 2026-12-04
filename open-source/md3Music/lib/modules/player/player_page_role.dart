@@ -24,9 +24,8 @@ enum PlayerPageRole {
   dormant;
 
   /// 本上下文被显式标成的身份；没被标过时为 null。
-  static PlayerPageRole? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<PlayerPageRoleScope>()
-      ?.role;
+  static PlayerPageRole? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PlayerPageRoleScope>()?.role;
 
   /// 当前身份。**显式 scope 优先**；没有 scope 时退回改动前的推导，
   /// 以保证车机 dock 等既有挂载点的行为一字不变。
@@ -34,7 +33,8 @@ enum PlayerPageRole {
     final explicit = maybeOf(context);
     if (explicit != null) return explicit;
     final insideRoute = ModalRoute.of(context) != null;
-    if (!insideRoute && playerDragActive.value) return PlayerPageRole.dragOverlay;
+    if (!insideRoute && playerDragActive.value)
+      return PlayerPageRole.dragOverlay;
     return PlayerPageRole.route;
   }
 }

@@ -155,7 +155,8 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
   /// `{size}` 占位归一为 400（与 KugouSongDetail.artworkUri 同口径）。
   Future<String?> _coverFromImages(String hash) async {
     final img = await KugouApiClient().getImages(hash);
-    final raw = img?['img_url'] ??
+    final raw =
+        img?['img_url'] ??
         img?['imgurl'] ??
         img?['img_5'] ??
         img?['sizable_cover'];
@@ -214,9 +215,12 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 12),
-            Text('伴奏加载中…',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              '伴奏加载中…',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       );
@@ -226,9 +230,12 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_error!,
-                style: textTheme.bodyMedium
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              _error!,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 8),
             TextButton(onPressed: _load, child: const Text('重试')),
           ],
@@ -251,13 +258,17 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.mic_none,
-                    size: 16, color: colorScheme.onSurfaceVariant),
+                Icon(
+                  Icons.mic_none,
+                  size: 16,
+                  color: colorScheme.onSurfaceVariant,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   '$_ktvTotal 人在酷狗唱过这首歌',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -276,12 +287,14 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.mic_none,
-              size: 40, color: colorScheme.onSurfaceVariant),
+          Icon(Icons.mic_none, size: 40, color: colorScheme.onSurfaceVariant),
           const SizedBox(height: 12),
-          Text(message,
-              style: textTheme.bodySmall
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
+          Text(
+            message,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );
@@ -321,25 +334,33 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(accompany.songName ?? widget.song.displayName,
-                    style: textTheme.titleSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  accompany.songName ?? widget.song.displayName,
+                  style: textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 if (infoLine.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(infoLine,
-                      style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    infoLine,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
                 if (qualityLine.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(qualityLine,
-                      style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    qualityLine,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ],
             ),
@@ -354,15 +375,15 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
   /// 卡片封面：反查到则显示图片，否则音符图标占位（结构照抄成绩单 _buildLogo）。
   Widget _buildCover(ColorScheme colorScheme) {
     Widget fallback() => Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          alignment: Alignment.center,
-          child: Icon(Icons.music_note, color: colorScheme.onSurfaceVariant),
-        );
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: Icon(Icons.music_note, color: colorScheme.onSurfaceVariant),
+    );
     final url = _effectiveCover;
     if (url == null || url.isEmpty) return fallback();
     return ClipRRect(
@@ -392,12 +413,18 @@ class _SongAccompanyViewState extends State<SongAccompanyView> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.play_arrow_rounded,
-              size: 20, color: colorScheme.onPrimaryContainer),
+          Icon(
+            Icons.play_arrow_rounded,
+            size: 20,
+            color: colorScheme.onPrimaryContainer,
+          ),
           const SizedBox(width: 2),
-          Text('播放伴奏',
-              style: textTheme.labelLarge
-                  ?.copyWith(color: colorScheme.onPrimaryContainer)),
+          Text(
+            '播放伴奏',
+            style: textTheme.labelLarge?.copyWith(
+              color: colorScheme.onPrimaryContainer,
+            ),
+          ),
         ],
       ),
     );

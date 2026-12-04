@@ -152,7 +152,8 @@ class CoverFlipCrossfade extends StatefulWidget {
     String? artworkUri,
     double settledLogicalWidth,
     double devicePixelRatio,
-  )? readinessProbe;
+  )?
+  readinessProbe;
 
   /// 就绪等待上限。
   final Duration readyTimeout;
@@ -192,7 +193,13 @@ class CoverFlipCrossfade extends StatefulWidget {
 
 /// 手势路径的五相位。与自动过渡（`_flip`）互斥：
 /// idle 之外的任何相位都由 `_motion` 驱动，`_buildBody` 只认其中一条时钟。
-enum _CoverFlipSwipePhase { idle, dragging, awaitingCommit, completing, rebounding }
+enum _CoverFlipSwipePhase {
+  idle,
+  dragging,
+  awaitingCommit,
+  completing,
+  rebounding,
+}
 
 class _CoverFlipCrossfadeState extends State<CoverFlipCrossfade>
     with TickerProviderStateMixin {
@@ -506,7 +513,8 @@ class _CoverFlipCrossfadeState extends State<CoverFlipCrossfade>
       // 内嵌封面（resolve 返回 null），留 null 走滤镜兜底整段一致。
       // ignore: discarded_futures
       _prepareBlurProbes(oldV, newV).then((_) {
-        if (mounted && widget.version == newV) _startFlip(chainDepth: _chainDepth);
+        if (mounted && widget.version == newV)
+          _startFlip(chainDepth: _chainDepth);
       });
       return;
     }
@@ -540,7 +548,10 @@ class _CoverFlipCrossfadeState extends State<CoverFlipCrossfade>
       // _pendingVersion 保持为 target，在下方 guard 中检测途中是否被新版本取代。
       final oldUri = _oldArtworkUri;
       await _prepareBlurProbes(oldUri, target);
-      if (!mounted || _pendingVersion != target) { _pendingVersion = null; return; }
+      if (!mounted || _pendingVersion != target) {
+        _pendingVersion = null;
+        return;
+      }
       _pendingVersion = null;
       _startFlip(chainDepth: _chainDepth);
       return;
@@ -605,13 +616,15 @@ class _CoverFlipCrossfadeState extends State<CoverFlipCrossfade>
   /// 控制器从当前值按新步长重算、观感突变；animateTo 只压缩剩余时长，速度连续。
   void _accelerateInFlight() {
     final remaining = (1.0 - _flip.value).clamp(0.02, 1.0);
-    final ms =
-        (widget.duration.inMilliseconds * remaining * kChainFlipAccel).round();
+    final ms = (widget.duration.inMilliseconds * remaining * kChainFlipAccel)
+        .round();
     _flip.animateTo(
       1.0,
       duration: Duration(
-        milliseconds:
-            ms.clamp(kChainFlipMinMs, widget.duration.inMilliseconds.toInt()),
+        milliseconds: ms.clamp(
+          kChainFlipMinMs,
+          widget.duration.inMilliseconds.toInt(),
+        ),
       ),
     );
   }
@@ -1076,9 +1089,7 @@ class _CoverFlipCrossfadeState extends State<CoverFlipCrossfade>
             : _flip.value;
         // 手势路径的方向由起手方向锁定（+1 下一曲 / -1 上一曲）。
         final direction = swipe ? _swipeDirection : widget.direction;
-        final oldAngle = swipe
-            ? coverSwipeOldAngle(t)
-            : coverFlipOldAngle(t);
+        final oldAngle = swipe ? coverSwipeOldAngle(t) : coverFlipOldAngle(t);
         final newAngle = swipe
             ? coverFlipNewAngle(t, overshoot: _swipeOvershoot)
             : coverFlipNewAngle(t);
@@ -1089,13 +1100,13 @@ class _CoverFlipCrossfadeState extends State<CoverFlipCrossfade>
         final oldProxy = swipe
             ? null
             : (_oldBlurProxy != null && _oldBlurProxyUri == oldUri)
-                  ? _oldBlurProxy
-                  : null;
+            ? _oldBlurProxy
+            : null;
         final newProxy = swipe
             ? null
             : (_newBlurProxy != null && _newBlurProxyUri == widget.version)
-                  ? _newBlurProxy
-                  : null;
+            ? _newBlurProxy
+            : null;
         return Stack(
           // 不裁到布局盒：旋转中的封面（透视近端放大）要能探出静止边界，
           // 否则上下边缘被裁（本类的存在理由之一）。

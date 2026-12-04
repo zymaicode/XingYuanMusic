@@ -135,9 +135,7 @@ class PlayerCoverMorphLayer extends StatelessWidget {
     return Positioned.fill(
       child: IgnorePointer(
         // 拖拽期间形变层绝不能吃掉指针：手势还在下层 MiniPlayer 的 Listener 上。
-        child: Stack(
-          children: [cover, text],
-        ),
+        child: Stack(children: [cover, text]),
       ),
     );
   }
@@ -683,9 +681,7 @@ class PlayerTitleSlot extends StatelessWidget {
             // 进度范围**：`textWillDraw` 在 p=1 时依然为真（资格与矩形都还在），
             // 漏掉 `expansion < 1.0` 会让真实标题被永久隐藏 —— 播放页里再也
             // 看不到歌名/歌手/专辑，只有拖动过程和迷你条能看到。
-            opacity: expansion > 0.0 &&
-                    expansion < 1.0 &&
-                    bus.textWillDraw
+            opacity: expansion > 0.0 && expansion < 1.0 && bus.textWillDraw
                 ? 0.0
                 : 1.0,
             child: content!,
@@ -851,7 +847,8 @@ class PlayerCoverSlot extends StatelessWidget {
             // 完全同源（[PlayerCoverMorphBus.willDraw]），两者不可能打架。
             // 否则「形变层不画 + 真实封面已隐藏」= 整段转场封面凭空消失，
             // 回退路径反而比不启用形变更糟。
-            opacity: expansion > 0.0 &&
+            opacity:
+                expansion > 0.0 &&
                     expansion < 1.0 &&
                     bus.willDraw(eligible: eligible)
                 ? 0.0

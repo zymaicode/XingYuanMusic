@@ -83,7 +83,9 @@ void showAudioQualityDialog({
                   selectedIndex: selectedIndex < 0 ? null : selectedIndex,
                   semanticLabel: '音质选择',
                   onSelectedIndexChanged: (index) {
-                    if (index == null || index < 0 || index >= qualities.length) {
+                    if (index == null ||
+                        index < 0 ||
+                        index >= qualities.length) {
                       return;
                     }
                     onSelected(qualities[index]);

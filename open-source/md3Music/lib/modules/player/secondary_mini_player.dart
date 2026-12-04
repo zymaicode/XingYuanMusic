@@ -284,10 +284,7 @@ class _SecondaryMiniPlayerHostState extends State<SecondaryMiniPlayerHost> {
                 opacity: AlwaysStoppedAnimation<double>(opacity),
                 child: child,
               )
-            : Opacity(
-                opacity: opacity,
-                child: child,
-              ),
+            : Opacity(opacity: opacity, child: child),
         child: SecondaryMiniPlayer(
           collapsed: _collapsed,
           onRequestExpand: _expandManually,
@@ -334,10 +331,7 @@ class _SecondaryMiniPlayerHostState extends State<SecondaryMiniPlayerHost> {
           // 判据用 [GlassCapsuleSlot.wide]（而非 `row`）：收起进度到 1 时几何
           // 仍由槽位完整接管，预留口径不该在末帧翻牌。
           final reserve =
-              (hasSong &&
-                  !carMode &&
-                  !isImeVisible(context) &&
-                  !slot.wide)
+              (hasSong && !carMode && !isImeVisible(context) && !slot.wide)
               ? _kReservedBottom
               : 0.0;
           final content = Stack(
@@ -387,7 +381,9 @@ class _SecondaryMiniPlayerHostState extends State<SecondaryMiniPlayerHost> {
                     // 上划收起时高度单调增长，不再触底后瞬移。
                     : MediaQuery(
                         data: mq.copyWith(
-                          padding: mq.padding.copyWith(bottom: smoothBottomInset),
+                          padding: mq.padding.copyWith(
+                            bottom: smoothBottomInset,
+                          ),
                         ),
                         child: capsuleBar,
                       ),
@@ -439,9 +435,7 @@ class _SecondaryMiniPlayerHostState extends State<SecondaryMiniPlayerHost> {
       safeBottom: rawBottom,
       collapse: BottomChromeScope.chromeCollapseOf(context),
       dockBase: dockBase,
-      maxTrackWidth: glassRowCapsuleWidthLimit(
-        padLayout: isPadLayout(context),
-      ),
+      maxTrackWidth: glassRowCapsuleWidthLimit(padLayout: isPadLayout(context)),
       dockRaise: _dockRaiseOf(context),
       // 「系统移除动画」下跳过回弹：缓动仍在（那是既有 chromeSinkEasing），
       // 只是不再加超出量。竖屏因 rowGeo 不 active 本就走不到这里。
@@ -467,8 +461,7 @@ class _SecondaryPlayerHostScope extends InheritedWidget {
   const _SecondaryPlayerHostScope({required super.child});
 
   static bool of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<_SecondaryPlayerHostScope>() !=
+      context.dependOnInheritedWidgetOfExactType<_SecondaryPlayerHostScope>() !=
       null;
 
   @override
@@ -610,8 +603,9 @@ double capsuleCoverOpacity(
   double expansion, {
   required bool layerWillDraw,
   double invisibleAt = kCapsuleInvisibleExpansion,
-}) =>
-    (expansion > 0.0 && (layerWillDraw || expansion >= invisibleAt)) ? 0.0 : 1.0;
+}) => (expansion > 0.0 && (layerWillDraw || expansion >= invisibleAt))
+    ? 0.0
+    : 1.0;
 
 /// 由「胶囊可见本体在锚点空间下的矩形」构造形态快照（纯函数）。
 ///
@@ -667,10 +661,7 @@ const double kSecondaryPlayerPadMaxWidth = BottomChromeDimens.discTrackMaxWidth;
 ///
 /// 同一根手指只会有一条识别器路径存活：越过 slop 归拖动识别器，原地按住满 500ms
 /// 归长按识别器。两条路径共用一套偏移/吸附/浮起逻辑，靠这个来源标记区分谁能收尾。
-enum _DiscDragSource {
-  pointerDrag,
-  longPress,
-}
+enum _DiscDragSource { pointerDrag, longPress }
 
 /// 二级页面悬浮播放器本体（[MiniPlayer] 的二级悬浮模式）。
 ///
@@ -769,16 +760,20 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
   /// 拖拽/吸附过程中的水平偏移（相对当前停靠位）。用 ValueNotifier 驱动
   /// Transform.translate，避免每帧 setState（铁律 40.2）。
   final ValueNotifier<double> _dragOffset = ValueNotifier<double>(0);
+
   /// 吸附动画（一次性 forward，禁 repeat —— 铁律 40.1）。
   late final AnimationController _snap;
+
   /// 吸附动画起点（松手时的残余偏移，动画中按曲线归零）。
   double _snapStartOffset = 0;
+
   /// 当前拖拽会话的来源；null = 未被拾起。
   ///
   /// 只有一个会话，因为同一根手指只有一条识别器路径能活下来：移动越过 slop 由拖动
   /// 识别器接手，原地按住满 500ms 由长按识别器接手（此时拖动识别器已被淘汰）。
   /// 所以「拾起后继续拖」必须由长按自己的 move 事件驱动，见 [_onLongPressMoveUpdate]。
   _DiscDragSource? _dragSource;
+
   /// 长按拾起路径上，上一次手指上报的本机 x，用于差分出移动增量
   /// （见 [_onLongPressMoveUpdate]）。
   double? _longPressLastLocalX;
@@ -787,8 +782,10 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
   /// 松手 reverse），不常驻；按压反馈必须跟手，故保持满帧而非挂共享 60fps 节拍
   /// （AGENTS §10.2）。震动走设置页「震动反馈 → 悬浮播放器拖拽」。
   late final AnimationController _lift;
+
   /// 浮起整形：上升用 easeOut（拾起即到位），回落用 easeIn（松手自然落下）。
   late final Animation<double> _liftCurve;
+
   /// 拖拽偏移 + 浮起进度的合并驱动源：两者都要重排同一组 Transform 层，
   /// 合用一个 AnimatedBuilder 才能少一层嵌套、也让浮起复用拖动那层的短路复用。
   late final Listenable _offsetAndLift;
@@ -810,15 +807,19 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
 
   /// 当前跟踪的 pointer（null = 无上拉会话）。
   int? _pullPointer;
+
   /// 起手位置（设计像素）与累计上拉距离。
   double _pullDownX = 0;
   double _pullDownY = 0;
   double _pullDistance = 0;
+
   /// 是否已确认「垂直上拉」手势。up 之后到下一次 down 之前保持 true，
   /// 用来屏蔽同一次手势里后续派发的 tap / 横向拖动回调。
   bool _pullActivated = false;
+
   /// 起手那一刻胶囊**可见本体**的矩形（设计像素、锚点空间）。
   Rect _pullBodyRect = Rect.zero;
+
   /// 速度/加速度估计（向上为正，按事件时间戳差分）。
   double? _pullLastVelocity;
   double? _pullLastY;
@@ -852,8 +853,10 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
   /// 播放进度（0..1）。只驱动 [CustomPaint] 重绘，不走 setState（§10.4.2）。
   final ValueNotifier<double> _progress = ValueNotifier<double>(0);
   Timer? _progressTimer;
+
   /// build 算出的「该不该采样」，与挂起态一起决定定时器是否运行。
   bool _progressWanted = false;
+
   /// 是否绘制进度指示（开关开 + 时长已知）。与采样门分开：暂停时仍要显示当前进度。
   bool _progressPaintOn = false;
   PlayerProvider? _progressPlayer;
@@ -946,7 +949,8 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final bool suspended = state == AppLifecycleState.hidden ||
+    final bool suspended =
+        state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached;
     if (suspended == _appSuspended) return;
@@ -993,9 +997,7 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
     // [_onSpinTick]），圆盘实际不转，但 `_spin` 作为 AnimatedBuilder 的唯一
     // 通知源仍每 16ms 推进 → 画面静止也在每 16ms 提交一帧。真在转才挂节拍。
     _shouldSpin =
-        isPlaying &&
-        expansion < _kInvisibleExpansion &&
-        _morph.value > 0;
+        isPlaying && expansion < _kInvisibleExpansion && _morph.value > 0;
     _syncSpin();
   }
 
@@ -1018,10 +1020,7 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
   /// [_onSpinTick] 不再被调用，圆盘停在当前角度、零帧提交。
   void _syncSpin() {
     final bool shouldRun =
-        _shouldSpin &&
-        !_tickerModeMuted &&
-        !_appSuspended &&
-        !_reduceMotion;
+        _shouldSpin && !_tickerModeMuted && !_appSuspended && !_reduceMotion;
     if (shouldRun == _boundToDriver) return;
     if (shouldRun) {
       PlayerFrameDriver.instance.addListener(_onSpinTick);
@@ -1056,8 +1055,7 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
     // 封面强行扫到"当时的播放相位"角度（同一配置实测 0°→280.8°，上限 360°、
     // 取值取决于手势时刻），展开时又原路倒回 0°。
     _discAngle =
-        (_discAngle + stepRatio * 2 * math.pi * _morph.value) %
-        (2 * math.pi);
+        (_discAngle + stepRatio * 2 * math.pi * _morph.value) % (2 * math.pi);
     // 圆盘旋转期间 `_morph` 已停、listener 不再触发，角度在此续写登记
     // （交棒起飞帧要与其逐角度对齐，见 _registerCollapseState）。
     if (_morph.value > 0) _registerCollapseState();
@@ -1125,8 +1123,7 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
   /// 无歌 / 车机模式与卡体早退同款：解绑。幂等。
   void _armDriversAtSettle(BuildContext context) {
     final player = context.read<PlayerProvider>();
-    if (player.currentSong == null ||
-        context.read<CarModeProvider>().enabled) {
+    if (player.currentSong == null || context.read<CarModeProvider>().enabled) {
       _setShouldSpin(0.0, false);
       _haltProgress();
       return;
@@ -1221,10 +1218,7 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
         }
         return Offstage(
           offstage: standDown,
-          child: TickerMode(
-            enabled: !standDown,
-            child: child!,
-          ),
+          child: TickerMode(enabled: !standDown, child: child!),
         );
       },
     );
@@ -1264,7 +1258,9 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
       _armDrivers(player);
     }
     final cs = Theme.of(context).colorScheme;
-    final useBackgroundImage = context.watch<ThemeProvider>().useBackgroundImage;
+    final useBackgroundImage = context
+        .watch<ThemeProvider>()
+        .useBackgroundImage;
 
     // 完整播放页展开时的交接（取代原「整条按 playerExpansion 淡出」）：
     // 底色/文字在 p∈[0,0.15] 内快速淡出、封面二进制让位给飞行层，
@@ -1385,8 +1381,7 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
   /// 直接不给「可拖拽」的浮起提示。停靠位（左/中/右）在同排下也不生效，退出宽屏
   /// 后按持久化值照旧生效。
   bool get _discDraggable =>
-      _morph.value >= 0.5 &&
-      !glassWideRowActive(MediaQuery.sizeOf(context));
+      _morph.value >= 0.5 && !glassWideRowActive(MediaQuery.sizeOf(context));
 
   /// 拾起：浮起（= 进入可拖拽态）+ 震动。两个入口都走这里——直接拖动圆盘、
   /// 以及原地长按 —— 这样「浮起」始终等价于「现在能拖」，不再各说各话。
@@ -1517,9 +1512,7 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
       kSecondaryPlayerDock.value = target;
       // 停靠位提交即时续写登记（此刻 `_morph` 不动，listener 不会触发）。
       _registerCollapseState();
-      unawaited(
-        SettingsRepository().setSecondaryPlayerDockRaw(target.name),
-      );
+      unawaited(SettingsRepository().setSecondaryPlayerDockRaw(target.name));
     }
     if (_reduceMotion) {
       // 系统「移除动画」：瞬时落位——不播 220ms 吸附，残余偏移直接归零。
@@ -1706,85 +1699,88 @@ class _SecondaryMiniPlayerState extends State<SecondaryMiniPlayer>
         child: _pullGesture(
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: _onDiscHorizontalDragStart,
-          onHorizontalDragUpdate: (d) => _onDiscHorizontalDragUpdate(d, trackW),
-          onHorizontalDragEnd: (d) => _onDiscHorizontalDragEnd(d, trackW),
-          onHorizontalDragCancel: () => _onDiscHorizontalDragCancel(trackW),
-          // 长按只在该形态真能拖时才注册：一是「浮起=可拖拽」不该对展开态胶囊说谎，
-          // 二是长按识别器一旦进场就会吞掉随后的 tap（按住满 500ms 再松手就连播放页
-          // 都打不开了）。回调全为 null 时它根本不加入 arena，tap 照常派发。
-          // tv: 拖拽圆盘调进度（横向拖 / 长按拾起拖）不适用——纯指针手势无按键
-          // 等价，TV 上经完整播放页（遥控 TabBar/进度条）seek；点击展开/进播放页
-          // 的 onTap 走下方 tap 路径不受影响。
-          onLongPressStart: _discDraggable ? _onLongPressStart : null,
-          onLongPressMoveUpdate: _discDraggable
-              ? (d) => _onLongPressMoveUpdate(d, trackW)
-              : null,
-          onLongPressEnd: _discDraggable ? (_) => _onLongPressEnd(trackW) : null,
-          onLongPressCancel: _discDraggable
-              ? () => _onLongPressEnd(trackW)
-              : null,
-          onTap: () {
-            // 上拉展开已识别（含 up 后 sweep 阶段）不响应点击
-            if (_pullActivated) return;
-            AppHaptics.click(HapticCategory.navigation);
-            if (_morph.value > 0.5) {
-              widget.onRequestExpand(); // 收起态：点击只展开
-            } else {
-              // 展开态：点击进完整播放页 —— 采集此刻的真实几何作为展开起点。
-              // 悬浮胶囊**从不写**全局锚点（只有常驻条写），不传场景的话
-              // panelGeometryFor 只能读到常驻条留下的陈旧矩形或合成兜底，
-              // 面板起点就会与用户点的这个控件对不上。
-              //
-              // 滚动收起 navbar 只改底栏收起进度、不改视口高度，胶囊几何随之
-              // 变化后 _syncAnchorToViewport（门控是视口高度差）不会重测，
-              // 封面/文字起点（由探针 paint 写入）也停在旧位置。点击路径不
-              // 像上拉那样有 publishPlayerDragOrigin 顺带刷新，故这里主动
-              // 重测一次：先刷封面/文字起点，再登锚点，最后采集场景快照
-              // ——三者同取当前结算布局，起点才贴合用户点的这个胶囊。
-              // 必须拖过一次才恢复的 bug 即由此而来（拖拽路径会顺带刷新）。
-              PlayerCoverMorphBus.instance.remeasureMiniSources();
-              _publishAnchorRect();
-              openFullPlayer(context, scene: _captureMorphScene());
-            }
-          },
-          // 玻璃开启：表面交给 prism 玻璃（胶囊形），`_pillKey` 仍挂最外层，
-          // `panelGeometryFor` 量到的矩形与 Material 分支等价（同为 w×_disc）。
-          // 玻璃面板自身不裁剪内容（RenderProxyBox），这里用 ClipRRect 保圆角。
-          child: glassSurface
-              // 展开交接：玻璃面必须与不透明底走同一条 chrome 淡出曲线，
-              // 否则打开播放页后胶囊玻璃仍挂在半空（文字/底色已淡出）。
-              // 用 prism 的 [LiquidGlassFade] 而非普通 Opacity：玻璃面板需要
-              // 以图层方式淡出，普通透明度会破坏它的背景采样。
-              ? prism.LiquidGlassFade(
-                  opacity: AlwaysStoppedAnimation<double>(chrome),
-                  child: KeyedSubtree(
-                    key: _pillKey,
-                    child: prismThemed(
-                      context,
-                      prism.LiquidGlass(
-                        style: glassPillStyleOf(context),
-                        borderRadius: BorderRadius.circular(radius),
-                        child: ClipRRect(
+            onHorizontalDragStart: _onDiscHorizontalDragStart,
+            onHorizontalDragUpdate: (d) =>
+                _onDiscHorizontalDragUpdate(d, trackW),
+            onHorizontalDragEnd: (d) => _onDiscHorizontalDragEnd(d, trackW),
+            onHorizontalDragCancel: () => _onDiscHorizontalDragCancel(trackW),
+            // 长按只在该形态真能拖时才注册：一是「浮起=可拖拽」不该对展开态胶囊说谎，
+            // 二是长按识别器一旦进场就会吞掉随后的 tap（按住满 500ms 再松手就连播放页
+            // 都打不开了）。回调全为 null 时它根本不加入 arena，tap 照常派发。
+            // tv: 拖拽圆盘调进度（横向拖 / 长按拾起拖）不适用——纯指针手势无按键
+            // 等价，TV 上经完整播放页（遥控 TabBar/进度条）seek；点击展开/进播放页
+            // 的 onTap 走下方 tap 路径不受影响。
+            onLongPressStart: _discDraggable ? _onLongPressStart : null,
+            onLongPressMoveUpdate: _discDraggable
+                ? (d) => _onLongPressMoveUpdate(d, trackW)
+                : null,
+            onLongPressEnd: _discDraggable
+                ? (_) => _onLongPressEnd(trackW)
+                : null,
+            onLongPressCancel: _discDraggable
+                ? () => _onLongPressEnd(trackW)
+                : null,
+            onTap: () {
+              // 上拉展开已识别（含 up 后 sweep 阶段）不响应点击
+              if (_pullActivated) return;
+              AppHaptics.click(HapticCategory.navigation);
+              if (_morph.value > 0.5) {
+                widget.onRequestExpand(); // 收起态：点击只展开
+              } else {
+                // 展开态：点击进完整播放页 —— 采集此刻的真实几何作为展开起点。
+                // 悬浮胶囊**从不写**全局锚点（只有常驻条写），不传场景的话
+                // panelGeometryFor 只能读到常驻条留下的陈旧矩形或合成兜底，
+                // 面板起点就会与用户点的这个控件对不上。
+                //
+                // 滚动收起 navbar 只改底栏收起进度、不改视口高度，胶囊几何随之
+                // 变化后 _syncAnchorToViewport（门控是视口高度差）不会重测，
+                // 封面/文字起点（由探针 paint 写入）也停在旧位置。点击路径不
+                // 像上拉那样有 publishPlayerDragOrigin 顺带刷新，故这里主动
+                // 重测一次：先刷封面/文字起点，再登锚点，最后采集场景快照
+                // ——三者同取当前结算布局，起点才贴合用户点的这个胶囊。
+                // 必须拖过一次才恢复的 bug 即由此而来（拖拽路径会顺带刷新）。
+                PlayerCoverMorphBus.instance.remeasureMiniSources();
+                _publishAnchorRect();
+                openFullPlayer(context, scene: _captureMorphScene());
+              }
+            },
+            // 玻璃开启：表面交给 prism 玻璃（胶囊形），`_pillKey` 仍挂最外层，
+            // `panelGeometryFor` 量到的矩形与 Material 分支等价（同为 w×_disc）。
+            // 玻璃面板自身不裁剪内容（RenderProxyBox），这里用 ClipRRect 保圆角。
+            child: glassSurface
+                // 展开交接：玻璃面必须与不透明底走同一条 chrome 淡出曲线，
+                // 否则打开播放页后胶囊玻璃仍挂在半空（文字/底色已淡出）。
+                // 用 prism 的 [LiquidGlassFade] 而非普通 Opacity：玻璃面板需要
+                // 以图层方式淡出，普通透明度会破坏它的背景采样。
+                ? prism.LiquidGlassFade(
+                    opacity: AlwaysStoppedAnimation<double>(chrome),
+                    child: KeyedSubtree(
+                      key: _pillKey,
+                      child: prismThemed(
+                        context,
+                        prism.LiquidGlass(
+                          style: glassPillStyleOf(context),
                           borderRadius: BorderRadius.circular(radius),
-                          child: pillBody,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(radius),
+                            child: pillBody,
+                          ),
                         ),
                       ),
                     ),
+                  )
+                : Material(
+                    key: _pillKey,
+                    elevation: 0,
+                    // 底色与常驻条同源取色（复用 resolveMiniPlayerBackground），两形态切换零色差；
+                    // 壁纸档 0.2 是 2026-10-10 确认的决定，辨识度由胶囊既有投影（下方 shadow）承担。
+                    // 展开交接时 alpha 按 [chrome] 缩放（见上方 chromeBackground）。
+                    color: chromeBackground,
+                    borderRadius: BorderRadius.circular(radius),
+                    clipBehavior: Clip.antiAlias,
+                    child: pillBody,
                   ),
-                )
-              : Material(
-                  key: _pillKey,
-                  elevation: 0,
-                  // 底色与常驻条同源取色（复用 resolveMiniPlayerBackground），两形态切换零色差；
-                  // 壁纸档 0.2 是 2026-10-10 确认的决定，辨识度由胶囊既有投影（下方 shadow）承担。
-                  // 展开交接时 alpha 按 [chrome] 缩放（见上方 chromeBackground）。
-                  color: chromeBackground,
-                  borderRadius: BorderRadius.circular(radius),
-                  clipBehavior: Clip.antiAlias,
-                  child: pillBody,
-                ),
-        ),
+          ),
         ),
       ),
     );

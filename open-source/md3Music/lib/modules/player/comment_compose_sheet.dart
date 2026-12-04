@@ -64,7 +64,8 @@ class _CommentComposeBodyState extends State<_CommentComposeBody> {
   bool _sending = false;
 
   /// 当前档位：false=评论，true=弹幕。
-  late bool _danmaku = widget.startInDanmakuMode && widget.onDanmakuSent != null;
+  late bool _danmaku =
+      widget.startInDanmakuMode && widget.onDanmakuSent != null;
 
   /// 弹幕档位只在「顶层模式 + 调用方具备弹幕投递能力」时可选；
   /// 回复模式（[CommentReplyTarget] 非空）没有弹幕语义，不显示切换。

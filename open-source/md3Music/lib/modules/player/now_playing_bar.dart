@@ -44,7 +44,10 @@ class NowPlayingBar extends StatelessWidget {
       valueListenable: playerExpansion,
       builder: (context, exp, child) {
         final opacity = (1.0 - exp).clamp(0.0, 1.0);
-        return IgnorePointer(ignoring: exp > 0.5, child: Opacity(opacity: opacity, child: child));
+        return IgnorePointer(
+          ignoring: exp > 0.5,
+          child: Opacity(opacity: opacity, child: child),
+        );
       },
       child: AnimatedSize(
         duration: reduceMotion
@@ -78,9 +81,7 @@ class NowPlayingBar extends StatelessWidget {
               child: Row(
                 children: [
                   // 左：封面 + 标题/歌手（点击进完整播放页）
-                  Expanded(
-                    child: _NowPlayingInfo(song: song),
-                  ),
+                  Expanded(child: _NowPlayingInfo(song: song)),
                   // 中：传输控制 + 进度条
                   Expanded(
                     flex: 2,
@@ -153,10 +154,9 @@ class _NowPlayingInfo extends StatelessWidget {
                     song.artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: cs.onSurfaceVariant),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -270,23 +270,28 @@ class _NowPlayingControls extends StatelessWidget {
                           onChanged: maxMs > 0
                               ? (v) => player.seek(
                                   Duration(milliseconds: v.round()),
-                                  forceNotify: true)
+                                  forceNotify: true,
+                                )
                               : null,
                         )
                       : SliderTheme(
                           data: SliderTheme.of(context).copyWith(
                             trackHeight: 3,
-                            thumbShape:
-                                const RoundSliderThumbShape(enabledThumbRadius: 6),
-                            overlayShape:
-                                const RoundSliderOverlayShape(overlayRadius: 12),
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 6,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 12,
+                            ),
                           ),
                           child: Slider(
                             value: maxMs > 0 ? value : 0.0,
                             max: maxMs > 0 ? maxMs : 1.0,
                             onChanged: maxMs > 0
-                                ? (v) => player
-                                    .seek(Duration(milliseconds: v.round()), forceNotify: true)
+                                ? (v) => player.seek(
+                                    Duration(milliseconds: v.round()),
+                                    forceNotify: true,
+                                  )
                                 : null,
                           ),
                         ),
@@ -295,10 +300,9 @@ class _NowPlayingControls extends StatelessWidget {
                   width: 44,
                   child: Text(
                     _fmt(dur),
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(color: cs.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],

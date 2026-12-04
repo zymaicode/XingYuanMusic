@@ -113,10 +113,7 @@ PlayerPanelGeometry playerPanelGeometry({
   final o = resolvePlayerPanelOrigin(origin, h);
   final m = miniHeight.isFinite ? miniHeight.clamp(0.0, h - o) : 0.0;
   final top = o * (1 - p);
-  final bottom = math.min(
-    h,
-    o + m + (h - o - m) * kPlayerPanelBottomBoost * p,
-  );
+  final bottom = math.min(h, o + m + (h - o - m) * kPlayerPanelBottomBoost * p);
   return (top: top, height: bottom - top);
 }
 
@@ -341,9 +338,7 @@ Offset playerPanelContourPageOffset(PlayerPanelContour contour) {
 Color resolveMiniPlayerBackground(
   ColorScheme cs, {
   required bool useBackgroundImage,
-}) => useBackgroundImage
-    ? cs.surface.withValues(alpha: 0.2)
-    : cs.surface;
+}) => useBackgroundImage ? cs.surface.withValues(alpha: 0.2) : cs.surface;
 
 /// 展开面板的过渡态底色层。**始终不透明**，且**不参与淡入**
 /// （淡入只作用于面板里的页面内容，见 [PlayerPanelFrame] 的结构说明）。
@@ -473,16 +468,17 @@ class PlayerPanelFrame extends StatelessWidget {
       builder: (context, constraints) {
         // 屏尺寸取**实际约束**而不是 MediaQuery：裁剪窗口必须与页面盒子同处一个
         // 坐标系，两者一旦不等，窗口底部会出现一段没画东西的透明带。
-        final Size screen = constraints.hasBoundedWidth &&
-                constraints.hasBoundedHeight
+        final Size screen =
+            constraints.hasBoundedWidth && constraints.hasBoundedHeight
             ? constraints.biggest
             : MediaQuery.sizeOf(context);
         // 上报值先过可信度判定：小窗 / 分屏下只有部分角有值，直接采信会让
         // 轮廓终点非对称（真机报障「左方右圆」），见 [resolvePanelScreenRadii]。
         // 收口在本 widget 内而不是调用点：生产侧两个入口（播放页路由 / 拖拽
         // 覆盖层）都经由这里，将来新增入口也不会漏判。
-        final BorderRadius? trustedScreenRadii =
-            resolvePanelScreenRadii(screenRadii);
+        final BorderRadius? trustedScreenRadii = resolvePanelScreenRadii(
+          screenRadii,
+        );
         final g = playerPanelContour(
           progress: progress,
           originRect: originRect,

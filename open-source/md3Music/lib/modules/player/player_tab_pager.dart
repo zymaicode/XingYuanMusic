@@ -127,8 +127,9 @@ class PlayerTabPagerState extends State<PlayerTabPager>
   }
 
   /// 一页的宽度（像素）。未布局完成时返回 0，调用方需自行兜底。
-  double get viewportWidth =>
-      _pageController.hasClients ? _pageController.position.viewportDimension : 0;
+  double get viewportWidth => _pageController.hasClients
+      ? _pageController.position.viewportDimension
+      : 0;
 
   int get lastPage => widget.tabController.length - 1;
 
@@ -179,7 +180,8 @@ class PlayerTabPagerState extends State<PlayerTabPager>
   }
 
   /// 程序化切页（导航条点击、封面页点击等）。
-  void goToPage(int index, {
+  void goToPage(
+    int index, {
     Duration duration = const Duration(milliseconds: 300),
     Curve curve = Curves.ease,
   }) {

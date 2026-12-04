@@ -69,11 +69,7 @@ class SongRankingView extends StatefulWidget {
   /// 绑定 DraggableScrollableSheet 的滚动控制器（列表滚到顶后继续拖可缩放面板）。
   final ScrollController? scrollController;
 
-  const SongRankingView({
-    super.key,
-    required this.song,
-    this.scrollController,
-  });
+  const SongRankingView({super.key, required this.song, this.scrollController});
 
   @override
   State<SongRankingView> createState() => _SongRankingViewState();
@@ -109,8 +105,7 @@ class _SongRankingViewState extends State<SongRankingView> {
       _summaryLoading = true;
       _summaryError = null;
     });
-    final ranking =
-        await KugouApiClient().getSongRanking(_albumAudioId!);
+    final ranking = await KugouApiClient().getSongRanking(_albumAudioId!);
     if (!mounted) return;
     setState(() {
       _summaryLoading = false;
@@ -181,9 +176,12 @@ class _SongRankingViewState extends State<SongRankingView> {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 12),
-            Text('成绩单加载中…',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              '成绩单加载中…',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       );
@@ -193,9 +191,12 @@ class _SongRankingViewState extends State<SongRankingView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_summaryError!,
-                style: textTheme.bodyMedium
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              _summaryError!,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 8),
             TextButton(onPressed: _loadSummary, child: const Text('重试')),
           ],
@@ -206,7 +207,9 @@ class _SongRankingViewState extends State<SongRankingView> {
     final cards = summary?.info ?? const <KugouSongRankingInfo>[];
     final summaryText = (summary?.title2?.isNotEmpty ?? false)
         ? summary!.title2
-        : (summary?.title?.isNotEmpty ?? false) ? summary!.title : null;
+        : (summary?.title?.isNotEmpty ?? false)
+        ? summary!.title
+        : null;
     if (cards.isEmpty && (summaryText == null || summaryText.isEmpty)) {
       return _buildEmpty(context, '暂无成绩单数据', colorScheme, textTheme);
     }
@@ -218,17 +221,23 @@ class _SongRankingViewState extends State<SongRankingView> {
         if (summaryText != null && summaryText.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(summaryText,
-                style: textTheme.bodyMedium
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            child: Text(
+              summaryText,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
         if (cards.isEmpty)
           Padding(
             padding: const EdgeInsets.all(24),
             child: Center(
-              child: Text('暂无平台榜单数据',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: colorScheme.onSurfaceVariant)),
+              child: Text(
+                '暂无平台榜单数据',
+                style: textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
         for (var i = 0; i < cards.length; i++) _buildRankingCard(i, cards[i]),
@@ -246,12 +255,18 @@ class _SongRankingViewState extends State<SongRankingView> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.leaderboard_outlined,
-              size: 40, color: colorScheme.onSurfaceVariant),
+          Icon(
+            Icons.leaderboard_outlined,
+            size: 40,
+            color: colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
-          Text(message,
-              style: textTheme.bodySmall
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
+          Text(
+            message,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );
@@ -264,8 +279,9 @@ class _SongRankingViewState extends State<SongRankingView> {
     final textTheme = Theme.of(context).textTheme;
     final expanded = _expandedIndex == index;
 
-    final platformName =
-        (card.platformName?.isNotEmpty ?? false) ? card.platformName! : '未知平台';
+    final platformName = (card.platformName?.isNotEmpty ?? false)
+        ? card.platformName!
+        : '未知平台';
     final times = card.rankingTimes;
     final lastTime = card.lastTime;
     final rank = card.rankingNum ?? 0;
@@ -280,16 +296,19 @@ class _SongRankingViewState extends State<SongRankingView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(platformName,
-                    style: textTheme.titleSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  platformName,
+                  style: textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: 2),
                 Text(
                   '累计上榜：${times != null && times > 0 ? '$times 次' : '未知'}'
                   ' · 最近上榜：${lastTime != null && lastTime.isNotEmpty ? lastTime : '未知'}',
-                  style: textTheme.bodySmall
-                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -306,14 +325,18 @@ class _SongRankingViewState extends State<SongRankingView> {
               ),
               child: Text(
                 '第 $rank 名',
-                style: textTheme.labelMedium
-                    ?.copyWith(color: colorScheme.onPrimaryContainer),
+                style: textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onPrimaryContainer,
+                ),
               ),
             )
           else
-            Text('暂无排名',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              '暂无排名',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
           const SizedBox(width: 4),
           AnimatedRotation(
             turns: expanded ? 0.5 : 0,
@@ -368,9 +391,12 @@ class _SongRankingViewState extends State<SongRankingView> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             const SizedBox(width: 12),
-            Text('榜单明细加载中…',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              '榜单明细加载中…',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       );
@@ -379,14 +405,15 @@ class _SongRankingViewState extends State<SongRankingView> {
       if (items.isEmpty) {
         // 未登录时 filter 拉不到明细：温和提示，不强制跳登录页
         final loggedIn = context.read<KugouProvider>().isLoggedIn;
-        final hint = _filterFailed && !loggedIn
-            ? '登录后可查看完整榜单明细'
-            : '暂无更多榜单详情';
+        final hint = _filterFailed && !loggedIn ? '登录后可查看完整榜单明细' : '暂无更多榜单详情';
         body = Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(hint,
-              style: textTheme.bodySmall
-                  ?.copyWith(color: colorScheme.onSurfaceVariant)),
+          child: Text(
+            hint,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
         );
       } else {
         body = Column(
@@ -400,15 +427,18 @@ class _SongRankingViewState extends State<SongRankingView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(item.name ?? '未知榜单',
-                              style: textTheme.bodyMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis),
+                          Text(
+                            item.name ?? '未知榜单',
+                            style: textTheme.bodyMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             '累计上榜：${item.count != null && item.count! > 0 ? '${item.count} 次' : '未知'}',
-                            style: textTheme.bodySmall
-                                ?.copyWith(color: colorScheme.onSurfaceVariant),
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -432,19 +462,19 @@ class _SongRankingViewState extends State<SongRankingView> {
       }
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: body,
-    );
+    return Padding(padding: const EdgeInsets.only(bottom: 6), child: body);
   }
 
   Widget _buildLogo(String? url, ColorScheme colorScheme) {
     Widget fallback() => Container(
-          color: colorScheme.surfaceContainerHighest,
-          alignment: Alignment.center,
-          child: Icon(Icons.leaderboard_outlined,
-              size: 22, color: colorScheme.onSurfaceVariant),
-        );
+      color: colorScheme.surfaceContainerHighest,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.leaderboard_outlined,
+        size: 22,
+        color: colorScheme.onSurfaceVariant,
+      ),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: SizedBox(

@@ -143,16 +143,12 @@ class _DlnaCastViewState extends State<DlnaCastView> {
           if (dlna.devices.isEmpty && dlna.state == DlnaCastState.searching)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(
-                child: Text('正在搜索设备...\n请确保设备已连接同一 WiFi'),
-              ),
+              child: Center(child: Text('正在搜索设备...\n请确保设备已连接同一 WiFi')),
             )
           else if (dlna.devices.isEmpty)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(
-                child: Text('未发现设备\n请确保设备已连接同一 WiFi 并支持 DLNA'),
-              ),
+              child: Center(child: Text('未发现设备\n请确保设备已连接同一 WiFi 并支持 DLNA')),
             )
           else
             ConstrainedBox(
@@ -256,8 +252,10 @@ class _DlnaCastViewState extends State<DlnaCastView> {
               Card(
                 color: theme.colorScheme.errorContainer,
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
                       Icon(
@@ -298,18 +296,20 @@ class _DlnaCastViewState extends State<DlnaCastView> {
                   // 下吞四方向键，D-pad 落上去焦点无法移出；参数原样透传。
                   kTvBuild
                       ? RemoteSlider(
-                          value: positionSeconds
-                              .toDouble()
-                              .clamp(0, totalSeconds.toDouble()),
+                          value: positionSeconds.toDouble().clamp(
+                            0,
+                            totalSeconds.toDouble(),
+                          ),
                           max: totalSeconds.toDouble(),
                           onChanged: (v) {
                             dlna.seek(Duration(seconds: v.round()));
                           },
                         )
                       : Slider(
-                          value: positionSeconds
-                              .toDouble()
-                              .clamp(0, totalSeconds.toDouble()),
+                          value: positionSeconds.toDouble().clamp(
+                            0,
+                            totalSeconds.toDouble(),
+                          ),
                           max: totalSeconds.toDouble(),
                           onChanged: (v) {
                             dlna.seek(Duration(seconds: v.round()));
@@ -324,10 +324,14 @@ class _DlnaCastViewState extends State<DlnaCastView> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(_formatDuration(position),
-                          style: theme.textTheme.bodySmall),
-                      Text(_formatDuration(duration!),
-                          style: theme.textTheme.bodySmall),
+                      Text(
+                        _formatDuration(position),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      Text(
+                        _formatDuration(duration!),
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ],
                   ),
                 ),

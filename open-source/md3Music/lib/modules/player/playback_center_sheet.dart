@@ -429,8 +429,7 @@ class _UsbExclusiveTrayRowState extends State<UsbExclusiveTrayRow> {
       if (value && !_coordinator.enabled) {
         if (mounted) {
           showToast(
-            _coordinator.consumeFallbackNotice() ??
-                'USB 独占不可用，已恢复普通输出',
+            _coordinator.consumeFallbackNotice() ?? 'USB 独占不可用，已恢复普通输出',
             long: true,
           );
         } else {
@@ -452,9 +451,9 @@ class _UsbExclusiveTrayRowState extends State<UsbExclusiveTrayRow> {
       injected();
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SongInfoPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const SongInfoPage()));
   }
 
   @override
@@ -483,11 +482,7 @@ class _UsbExclusiveTrayRowState extends State<UsbExclusiveTrayRow> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.usb,
-                    size: 20,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  Icon(Icons.usb, size: 20, color: cs.onSurfaceVariant),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
@@ -566,8 +561,8 @@ class _WindowsOutputDeviceSectionState
 
   Future<void> _load() async {
     try {
-      final List<WindowsAudioOutputDevice> devices =
-          await widget.listOutputDevices();
+      final List<WindowsAudioOutputDevice> devices = await widget
+          .listOutputDevices();
       final String? selectedId = await widget.selectedOutputDeviceId();
       if (!mounted) return;
       setState(() {
@@ -656,8 +651,7 @@ class _WindowsOutputDeviceSectionState
                     ],
                   ),
                 ),
-                if (selected)
-                  Icon(Icons.check, size: 20, color: cs.primary),
+                if (selected) Icon(Icons.check, size: 20, color: cs.primary),
               ],
             ),
           ),
@@ -671,11 +665,7 @@ class _WindowsOutputDeviceSectionState
       children: [
         Row(
           children: [
-            Icon(
-              Icons.devices_other,
-              size: 20,
-              color: cs.onSurfaceVariant,
-            ),
+            Icon(Icons.devices_other, size: 20, color: cs.onSurfaceVariant),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(

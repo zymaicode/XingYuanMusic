@@ -68,7 +68,10 @@ int playlistSwipeSettleTarget({
   required double panelWidth,
 }) {
   final pagesPerSecond = panelWidth <= 0 ? 0.0 : -velocityPxPerSec / panelWidth;
-  final projected = (progress + pagesPerSecond * kPlaylistSwipeFlingProjectionSeconds)
-      .clamp(0.0, 1.0);
+  final projected =
+      (progress + pagesPerSecond * kPlaylistSwipeFlingProjectionSeconds).clamp(
+        0.0,
+        1.0,
+      );
   return projected.round().clamp(0, 1);
 }

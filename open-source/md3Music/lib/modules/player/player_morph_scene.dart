@@ -74,8 +74,8 @@ class PlayerMorphScene {
     final r = cornerRadius;
     if (r != null && r.isFinite && r >= 0) return r;
     return switch (form) {
-      PlayerBarForm.floatingCapsule || PlayerBarForm.floatingDisc =>
-        BottomChromeDimens.discDiameter / 2,
+      PlayerBarForm.floatingCapsule ||
+      PlayerBarForm.floatingDisc => BottomChromeDimens.discDiameter / 2,
       PlayerBarForm.residentBar || PlayerBarForm.unknown => 0.0,
     };
   }

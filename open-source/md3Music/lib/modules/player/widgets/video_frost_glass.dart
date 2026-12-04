@@ -151,14 +151,10 @@ class _GlassOpticsPainter extends CustomPainter {
       canvas.save();
       canvas.clipRRect(rrect);
       final Paint top = Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(0, 0),
-          Offset(0, band),
-          [
-            Colors.white.withValues(alpha: 0.42 * rim),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        );
+        ..shader = ui.Gradient.linear(Offset(0, 0), Offset(0, band), [
+          Colors.white.withValues(alpha: 0.42 * rim),
+          Colors.white.withValues(alpha: 0.0),
+        ]);
       canvas.drawRect(Rect.fromLTWH(0, 0, size.width, band), top);
       final Paint bottom = Paint()
         ..shader = ui.Gradient.linear(

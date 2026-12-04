@@ -89,9 +89,8 @@ TopBarTrailingSegment? sleepTimerTopBarSegment({
   final label = switch (mode) {
     SleepTimerMode.off => null,
     SleepTimerMode.endOfTrack => '播完本曲',
-    SleepTimerMode.countdown => remaining == null
-        ? null
-        : formatSleepTimerRemaining(remaining),
+    SleepTimerMode.countdown =>
+      remaining == null ? null : formatSleepTimerRemaining(remaining),
   };
   if (label == null) return null;
   return TopBarTrailingSegment(
@@ -157,8 +156,9 @@ void showSleepTimerSheet({
                   ),
                 );
                 final textTheme = Theme.of(rootContext).textTheme;
-                final onSurfaceVariant =
-                    Theme.of(rootContext).colorScheme.onSurfaceVariant;
+                final onSurfaceVariant = Theme.of(
+                  rootContext,
+                ).colorScheme.onSurfaceVariant;
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   // 表盘最高 300dp，加上输入行与三个 tile 在横屏/小屏会超出
@@ -171,124 +171,130 @@ void showSleepTimerSheet({
                     ),
                     child: SingleChildScrollView(
                       child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          '定时关闭',
-                          textAlign: TextAlign.center,
-                          style: textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        Center(
-                          // tv: TV 构建下圆形表盘不可拖拽，改经 DpadFocusable
-                          // 提供按键等价：左右 ±5 分钟、上下 ±1 小时（消费按键，
-                          // 防方向键把焦点移出表盘）、OK = 点击中央开始计时。
-                          // 表盘本体不拆改，触屏拖动路径原样保留。
-                          child: kTvBuild
-                              ? DpadFocusable(
-                                  autofocus: kTvBuild,
-                                  onSelect: () {
-                                    final d = Duration(minutes: minutes);
-                                    player.setSleepTimer(d);
-                                    showToast(
-                                        _sleepTimerStartMessage(d), long: true);
-                                    Navigator.pop(sheetCtx);
-                                  },
-                                  onDirection: (direction) {
-                                    switch (direction) {
-                                      case TraversalDirection.right:
-                                        setMinutes(minutes + 5);
-                                      case TraversalDirection.left:
-                                        setMinutes(minutes - 5);
-                                      case TraversalDirection.up:
-                                        setMinutes(minutes + 60);
-                                      case TraversalDirection.down:
-                                        setMinutes(minutes - 60);
-                                    }
-                                    return true;
-                                  },
-                                  child: SleepTimerDial(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '定时关闭',
+                            textAlign: TextAlign.center,
+                            style: textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          Center(
+                            // tv: TV 构建下圆形表盘不可拖拽，改经 DpadFocusable
+                            // 提供按键等价：左右 ±5 分钟、上下 ±1 小时（消费按键，
+                            // 防方向键把焦点移出表盘）、OK = 点击中央开始计时。
+                            // 表盘本体不拆改，触屏拖动路径原样保留。
+                            child: kTvBuild
+                                ? DpadFocusable(
+                                    autofocus: kTvBuild,
+                                    onSelect: () {
+                                      final d = Duration(minutes: minutes);
+                                      player.setSleepTimer(d);
+                                      showToast(
+                                        _sleepTimerStartMessage(d),
+                                        long: true,
+                                      );
+                                      Navigator.pop(sheetCtx);
+                                    },
+                                    onDirection: (direction) {
+                                      switch (direction) {
+                                        case TraversalDirection.right:
+                                          setMinutes(minutes + 5);
+                                        case TraversalDirection.left:
+                                          setMinutes(minutes - 5);
+                                        case TraversalDirection.up:
+                                          setMinutes(minutes + 60);
+                                        case TraversalDirection.down:
+                                          setMinutes(minutes - 60);
+                                      }
+                                      return true;
+                                    },
+                                    child: SleepTimerDial(
+                                      minutes: minutes,
+                                      onChanged: setMinutes,
+                                      onStart: () {
+                                        final d = Duration(minutes: minutes);
+                                        player.setSleepTimer(d);
+                                        showToast(
+                                          _sleepTimerStartMessage(d),
+                                          long: true,
+                                        );
+                                        Navigator.pop(sheetCtx);
+                                      },
+                                    ),
+                                  )
+                                : SleepTimerDial(
                                     minutes: minutes,
                                     onChanged: setMinutes,
                                     onStart: () {
                                       final d = Duration(minutes: minutes);
                                       player.setSleepTimer(d);
                                       showToast(
-                                          _sleepTimerStartMessage(d), long: true);
+                                        _sleepTimerStartMessage(d),
+                                        long: true,
+                                      );
                                       Navigator.pop(sheetCtx);
                                     },
                                   ),
-                                )
-                              : SleepTimerDial(
-                                  minutes: minutes,
-                                  onChanged: setMinutes,
-                                  onStart: () {
-                                    final d = Duration(minutes: minutes);
-                                    player.setSleepTimer(d);
-                                    showToast(_sleepTimerStartMessage(d), long: true);
-                                    Navigator.pop(sheetCtx);
-                                  },
-                                ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '已套 ${minutes ~/ 60} 圈 · 上限 $kSleepTimerMaxHours 小时 · '
-                          '点击中间开始计时',
-                          textAlign: TextAlign.center,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: onSurfaceVariant,
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        _ManualMinuteField(minutes: minutes, onChanged: setMinutes),
-                        const SizedBox(height: 4),
-                        // 「定时结束后播完当前歌曲」开关：开启后定时到点不打断
-                        // 播放，等当前正在播的这首自然播完再暂停；偏好到点后保留。
-                        AppSwitchTile(
-                          secondary: const Icon(Icons.music_note_outlined),
-                          title: const Text('定时结束后播完当前歌曲'),
-                          value: stopAfterCurrentTrack,
-                          onChanged: (next) {
-                            player.setStopAfterCurrentTrack(next);
-                            showToast(
-                              next
-                                  ? '定时结束后将播完当前歌曲再暂停'
-                                  : '已取消「定时结束后播完当前歌曲」',
-                              long: true,
-                            );
-                          },
-                        ),
-                        // 「结束后减少待机耗电」开关：开启后定时到点（含
-                        // 「播完当前歌曲」收尾）在停播落盘后继续停本地服务并
-                        // 结束任务，不驻留后台；切换即持久化并同步 Provider。
-                        AppSwitchTile(
-                          secondary: const Icon(Icons.battery_saver_outlined),
-                          title: const Text('结束后减少待机耗电'),
-                          subtitle: const Text('倒计时结束后停止后台服务并退出应用'),
-                          value: killBackground,
-                          onChanged: (next) {
-                            player.setKillBackgroundOnTimerEnd(next);
-                            SettingsRepository().setSleepTimerKillBackground(
-                              next,
-                            );
-                            showToast(
-                              next
-                                  ? '定时结束后将停止后台服务并退出应用'
-                                  : '已取消「结束后减少待机耗电」',
-                              long: true,
-                            );
-                          },
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.cancel_outlined),
-                          title: const Text('关闭定时'),
-                          onTap: () {
-                            player.setSleepTimer(null);
-                            Navigator.pop(sheetCtx);
-                          },
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          Text(
+                            '已套 ${minutes ~/ 60} 圈 · 上限 $kSleepTimerMaxHours 小时 · '
+                            '点击中间开始计时',
+                            textAlign: TextAlign.center,
+                            style: textTheme.labelMedium?.copyWith(
+                              color: onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _ManualMinuteField(
+                            minutes: minutes,
+                            onChanged: setMinutes,
+                          ),
+                          const SizedBox(height: 4),
+                          // 「定时结束后播完当前歌曲」开关：开启后定时到点不打断
+                          // 播放，等当前正在播的这首自然播完再暂停；偏好到点后保留。
+                          AppSwitchTile(
+                            secondary: const Icon(Icons.music_note_outlined),
+                            title: const Text('定时结束后播完当前歌曲'),
+                            value: stopAfterCurrentTrack,
+                            onChanged: (next) {
+                              player.setStopAfterCurrentTrack(next);
+                              showToast(
+                                next ? '定时结束后将播完当前歌曲再暂停' : '已取消「定时结束后播完当前歌曲」',
+                                long: true,
+                              );
+                            },
+                          ),
+                          // 「结束后减少待机耗电」开关：开启后定时到点（含
+                          // 「播完当前歌曲」收尾）在停播落盘后继续停本地服务并
+                          // 结束任务，不驻留后台；切换即持久化并同步 Provider。
+                          AppSwitchTile(
+                            secondary: const Icon(Icons.battery_saver_outlined),
+                            title: const Text('结束后减少待机耗电'),
+                            subtitle: const Text('倒计时结束后停止后台服务并退出应用'),
+                            value: killBackground,
+                            onChanged: (next) {
+                              player.setKillBackgroundOnTimerEnd(next);
+                              SettingsRepository().setSleepTimerKillBackground(
+                                next,
+                              );
+                              showToast(
+                                next ? '定时结束后将停止后台服务并退出应用' : '已取消「结束后减少待机耗电」',
+                                long: true,
+                              );
+                            },
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.cancel_outlined),
+                            title: const Text('关闭定时'),
+                            onTap: () {
+                              player.setSleepTimer(null);
+                              Navigator.pop(sheetCtx);
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   ),

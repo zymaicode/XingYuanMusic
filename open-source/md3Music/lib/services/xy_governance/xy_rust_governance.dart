@@ -17,42 +17,67 @@ class XyRustGovernance {
 
   late final Pointer<Utf8> Function() _qfVersion = _lib
       .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-    'qf_version',
-  );
+        'qf_version',
+      );
 
-  late final void Function(Pointer<Utf8>) _qfFree = _lib.lookupFunction<
-      Void Function(Pointer<Utf8>),
-      void Function(Pointer<Utf8>)>('qf_free_string');
+  late final void Function(Pointer<Utf8>) _qfFree = _lib
+      .lookupFunction<
+        Void Function(Pointer<Utf8>),
+        void Function(Pointer<Utf8>)
+      >('qf_free_string');
 
   late final Pointer<Utf8> Function(Pointer<Utf8>) _qfQualityFallback = _lib
-      .lookupFunction<Pointer<Utf8> Function(Pointer<Utf8>),
-          Pointer<Utf8> Function(Pointer<Utf8>)>('qf_quality_fallback');
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Utf8>),
+        Pointer<Utf8> Function(Pointer<Utf8>)
+      >('qf_quality_fallback');
 
   late final Pointer<Utf8> Function(double, double, double, double, double)
-      _qfOrderPlatforms = _lib.lookupFunction<
-          Pointer<Utf8> Function(
-              Double, Double, Double, Double, Double),
-          Pointer<Utf8> Function(double, double, double, double,
-              double)>('qf_order_platforms');
+  _qfOrderPlatforms = _lib
+      .lookupFunction<
+        Pointer<Utf8> Function(Double, Double, Double, Double, Double),
+        Pointer<Utf8> Function(double, double, double, double, double)
+      >('qf_order_platforms');
 
   late final Pointer<Utf8> Function(Pointer<Utf8>) _qfNormalizedName = _lib
-      .lookupFunction<Pointer<Utf8> Function(Pointer<Utf8>),
-          Pointer<Utf8> Function(Pointer<Utf8>)>('qf_normalized_name');
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Utf8>),
+        Pointer<Utf8> Function(Pointer<Utf8>)
+      >('qf_normalized_name');
 
   late final int Function(
-      Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, Pointer<Utf8>, int)
-      _qfAccepts = _lib.lookupFunction<
-          Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Int64, Pointer<Utf8>,
-              Pointer<Utf8>, Int64),
-          int Function(Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>,
-              Pointer<Utf8>, int)>('qf_accepts');
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    int,
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    int,
+  )
+  _qfAccepts = _lib
+      .lookupFunction<
+        Int32 Function(
+          Pointer<Utf8>,
+          Pointer<Utf8>,
+          Int64,
+          Pointer<Utf8>,
+          Pointer<Utf8>,
+          Int64,
+        ),
+        int Function(
+          Pointer<Utf8>,
+          Pointer<Utf8>,
+          int,
+          Pointer<Utf8>,
+          Pointer<Utf8>,
+          int,
+        )
+      >('qf_accepts');
 
-  late final double Function(int, int, int, int, int, int, int)
-      _qfHealthScore = _lib.lookupFunction<
-          Double Function(Int64, Int64, Int64, Int64, Int32, Int32, Int64),
-          double Function(int, int, int, int, int, int, int)>(
-    'qf_health_score',
-  );
+  late final double Function(int, int, int, int, int, int, int) _qfHealthScore =
+      _lib.lookupFunction<
+        Double Function(Int64, Int64, Int64, Int64, Int32, Int32, Int64),
+        double Function(int, int, int, int, int, int, int)
+      >('qf_health_score');
 
   // ---------- 加载 ----------
 
@@ -73,7 +98,8 @@ class XyRustGovernance {
     try {
       if (Platform.isAndroid) return DynamicLibrary.open('libxy_governance.so');
       if (Platform.isWindows) return DynamicLibrary.open('xy_governance.dll');
-      if (Platform.isMacOS) return DynamicLibrary.open('libxy_governance.dylib');
+      if (Platform.isMacOS)
+        return DynamicLibrary.open('libxy_governance.dylib');
       if (Platform.isLinux) return DynamicLibrary.open('libxy_governance.so');
     } catch (_) {
       return null;

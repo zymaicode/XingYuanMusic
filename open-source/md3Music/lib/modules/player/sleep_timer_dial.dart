@@ -218,6 +218,7 @@ const double _kTickOuter = 0.72;
 const double _kTickInnerMajor = 0.64;
 const double _kTickInnerMinor = 0.68;
 const double _kLabelRadius = 0.9067;
+
 /// 中央形状的外接半径。
 ///
 /// 从 0.3733 收到 0.34：圆的误触面积按平方缩减，0 小时（圆）再叠一层
@@ -273,7 +274,11 @@ class _SleepTimerDialPainter extends CustomPainter {
       ..color = accent
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(c + Offset.fromDirection(angle, r * 0.09), c + outer, handPaint);
+    canvas.drawLine(
+      c + Offset.fromDirection(angle, r * 0.09),
+      c + outer,
+      handPaint,
+    );
     canvas.drawCircle(c + outer, r * _kKnobRadius, Paint()..color = accent);
   }
 
@@ -321,7 +326,12 @@ class _SleepTimerDialPainter extends CustomPainter {
         c + Offset.fromDirection(a, r * _kTickOuter),
         isMajor ? major : minor,
       );
-      if (isMajor) _paintLabel(canvas, c + Offset.fromDirection(a, r * _kLabelRadius), '$i');
+      if (isMajor)
+        _paintLabel(
+          canvas,
+          c + Offset.fromDirection(a, r * _kLabelRadius),
+          '$i',
+        );
     }
   }
 
@@ -338,7 +348,10 @@ class _SleepTimerDialPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout(),
     );
-    painter.paint(canvas, center - Offset(painter.width / 2, painter.height / 2));
+    painter.paint(
+      canvas,
+      center - Offset(painter.width / 2, painter.height / 2),
+    );
   }
 
   @override

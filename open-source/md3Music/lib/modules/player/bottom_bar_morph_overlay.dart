@@ -45,8 +45,10 @@ const double kMorphResidentBarHeight = 50.0;
 const double kMorphResidentSideInset = 4.0;
 const double kMorphResidentCoverSize = BottomChromeDimens.miniPlayerCoverSize;
 const double kMorphResidentCoverRadius = AppRadius.cover;
+
 /// 常驻条封面顶端（条内局部坐标）= 进度条 2 + 内容行上内边距 2。
 const double kMorphResidentCoverTop = 4.0;
+
 /// 常驻条内容行起笔（屏幕坐标）= 左内缩 + 封面 + 8dp 间隙。
 const double kMorphResidentTextLeft =
     kMorphResidentSideInset + kMorphResidentCoverSize + 8.0;
@@ -54,14 +56,17 @@ const double kMorphResidentRowRight = 4.0;
 
 /// 胶囊宿主的左右内缩。别名到 core 的唯一定义（宽屏同排布局也读它）。
 const double kMorphCapsuleSideInset = BottomChromeDimens.capsuleSideInset;
+
 /// 圆盘端（collapse=1）的条宽 = [BottomChromeDimens.discDiameter]（64），由
 /// `resolveCapsuleBodyRect` 按收缩进度插值，不再单列常量。
 /// 圆盘端**可见封面**边长 = 56（`secondary_mini_player.dart` 收起态 `coverVisible`
 /// 的终点，`lerp(58, 56, _morph)`）。
 const double kMorphDiscCoverSize = 56.0;
+
 /// 圆盘端可见封面在 64 盒内的左上偏移 = (64 − 56) / 2 = 4。
 const double kMorphDiscCoverInset =
     (BottomChromeDimens.discDiameter - kMorphDiscCoverSize) / 2;
+
 /// 胶囊端**可见封面**边长 = `secondary_mini_player.dart` 的 `_kCoverDecode`（58）。
 ///
 /// 展开态胶囊的封面就按 58 画：封面容器恒 64×64、封面圆在容器内居中，四周留
@@ -70,9 +75,11 @@ const double kMorphDiscCoverInset =
 /// （会诊 D2 实测「浮层 56@left0 vs 真身 58@left3」），交棒瞬间封面"跳一下"。
 const double kMorphCapsuleCoverSize = 58.0;
 const double kMorphCapsuleCoverRadius = kMorphCapsuleCoverSize / 2;
+
 /// 胶囊端可见封面在胶囊盒内的左上偏移 = (64 − 58) / 2 = 3。
 const double kMorphCapsuleCoverInset =
     (BottomChromeDimens.discDiameter - kMorphCapsuleCoverSize) / 2;
+
 /// 胶囊文字行起笔（胶囊内坐标）= 封面容器 64 + 2dp 视觉间隙。
 const double kMorphCapsuleTextLeft = 66.0;
 const double kMorphCapsuleRowRight = 10.0;
@@ -294,12 +301,17 @@ Rect resolveCapsuleBodyRect({
   }
   // 胶囊真身所在的内容区：横屏 rail 布局时从 rail+分隔线右缘起，竖屏即全屏。
   final double areaLeft = leadingReserve.clamp(0.0, screenSize.width);
-  final double areaWidth =
-      (screenSize.width - areaLeft).clamp(0.0, screenSize.width);
+  final double areaWidth = (screenSize.width - areaLeft).clamp(
+    0.0,
+    screenSize.width,
+  );
   // 轨道宽 = 内容区减去两侧 16 内缩；Pad 布局再限宽（与真身
   // `trackW = min(constraints.maxWidth, discTrackMaxWidth)` 同式，
   // maxTrackWidth <= 0 = 不限宽）。
-  double trackW = (areaWidth - kMorphCapsuleSideInset * 2).clamp(0.0, areaWidth);
+  double trackW = (areaWidth - kMorphCapsuleSideInset * 2).clamp(
+    0.0,
+    areaWidth,
+  );
   if (maxTrackWidth > 0) trackW = math.min(trackW, maxTrackWidth);
   final double width = lerpDouble(
     trackW,
@@ -324,7 +336,8 @@ Rect resolveCapsuleBodyRect({
     SecondaryPlayerDockSide.center => maxDx / 2,
     SecondaryPlayerDockSide.right => maxDx,
   };
-  final double bottomReserve = safeBottom + (navVisibleAtSettle ? navBarHeight : 0.0);
+  final double bottomReserve =
+      safeBottom + (navVisibleAtSettle ? navBarHeight : 0.0);
   // 底距下限与真身同源：Dock 不在场时真身**容器**落在 `safeBottom`，可见本体再
   // 由卡片内边距抬高 `kGlassCapsuleRestGap`（见 `resolveGlassCapsuleSlot`）。
   // 本函数算的是**可见本体**矩形，故这里要显式加上那 12dp。
@@ -728,7 +741,11 @@ class PlayerBarText extends StatelessWidget {
 /// （完整播放页与通知栏均有等价入口，需求口径）。默认 true，既有调用点
 /// （常驻条 / 交叉过渡浮层）逐像素不变。
 class PlayerBarTransport extends StatelessWidget {
-  const PlayerBarTransport({super.key, required this.player, this.showNext = true});
+  const PlayerBarTransport({
+    super.key,
+    required this.player,
+    this.showNext = true,
+  });
 
   final PlayerProvider player;
   final bool showNext;
@@ -857,7 +874,9 @@ Future<void> toggleDesktopLyricFromBar(BuildContext context) async {
   final colorScheme = Theme.of(context).colorScheme;
   return (
     title: textTheme.bodyMedium,
-    subtitle: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+    subtitle: textTheme.bodySmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    ),
   );
 }
 
@@ -918,7 +937,6 @@ class _MorphBarLayerState extends State<_MorphBarLayer> {
   /// 已起算时钟的飞行序号（见 [BottomBarMorphRegistry.flightSerial]）。
   /// 初值 -1：挂载首帧必定起算一次。
   int _flightSerial = -1;
-
 
   /// 可见形变进度的**唯一驱动通道**（O2）。
   ///
@@ -1104,10 +1122,11 @@ class _MorphBarLayerState extends State<_MorphBarLayer> {
     // Dock 项数取当前可见 tab 数（决定 Dock 的自然宽）；一次性读数即可 ——
     // 本层本就逐帧重建，tab 配置变化后下一次重建自然取到新值。
     final int dockCount =
-        Provider.of<TabConfigProvider?>(context, listen: false)
-                ?.visibleTabs
-                .length ??
-            kDockFullWidthCount;
+        Provider.of<TabConfigProvider?>(
+          context,
+          listen: false,
+        )?.visibleTabs.length ??
+        kDockFullWidthCount;
     final double widthLimit = glassRowCapsuleWidthLimit(
       padLayout: isPadLayout(context),
     );
@@ -1154,12 +1173,11 @@ class _MorphBarLayerState extends State<_MorphBarLayer> {
     // 两端进度轨道色不同（plan §2 修正段）：常驻条 = surfaceContainerHighest
     // （调用点显式覆盖值），胶囊 = onSurfaceVariant@0.16。按 formT 插值后再交给
     // 同一个 painter（active 两形态同为 primary）。
-    final trackColor =
-        Color.lerp(
-          colorScheme.surfaceContainerHighest,
-          colorScheme.onSurfaceVariant.withValues(alpha: 0.16),
-          layout.t,
-        )!;
+    final trackColor = Color.lerp(
+      colorScheme.surfaceContainerHighest,
+      colorScheme.onSurfaceVariant.withValues(alpha: 0.16),
+      layout.t,
+    )!;
 
     // 进度取**真身同一条通道**（常驻条的 `positionNotifier`，见 mini_player 的
     // 进度 ValueListenableBuilder）：生产里 `_updatePosition` 把 `_position` 与
@@ -1169,8 +1187,8 @@ class _MorphBarLayerState extends State<_MorphBarLayer> {
     // 每帧现取即可（AGENTS §10 口径）。
     final position = player.positionNotifier.value;
     final duration = player.duration;
-    final double playbackProgress = (duration != null &&
-            duration.inMilliseconds > 0)
+    final double playbackProgress =
+        (duration != null && duration.inMilliseconds > 0)
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
 
@@ -1252,33 +1270,33 @@ class _MorphBarLayerState extends State<_MorphBarLayer> {
                       child: Opacity(
                         opacity: layout.rowOpacity.clamp(0.0, 1.0),
                         child: Row(
-                        children: [
-                          Expanded(
-                            child: PlayerBarText(
-                              key: const ValueKey('morph-bar-text'),
-                              song: song,
-                              titleStyle: titleStyle,
-                              subtitleStyle: subtitleStyle,
-                              // 行级对齐连续插值：两端逐值等于常驻条「两行贴左」
-                              // 与胶囊「每行居中」，中途不再有对齐突变。
-                              // **不传 `textAlign`**：那是离散枚举，按 t 硬切会
-                              // 在中段留一条可见台阶（旧写法 `t < 0.5 ? start :
-                              // center`，实测长标题 5.5px）；`lineAlignment`
-                              // 配合 `longestLine` 之后，行盒收缩到行宽，摆位
-                              // 全由这条连续的 `Align` 承担，两端与真身逐值等价。
-                              lineAlignment: Alignment.lerp(
-                                Alignment.centerLeft,
-                                Alignment.center,
-                                layout.t,
+                          children: [
+                            Expanded(
+                              child: PlayerBarText(
+                                key: const ValueKey('morph-bar-text'),
+                                song: song,
+                                titleStyle: titleStyle,
+                                subtitleStyle: subtitleStyle,
+                                // 行级对齐连续插值：两端逐值等于常驻条「两行贴左」
+                                // 与胶囊「每行居中」，中途不再有对齐突变。
+                                // **不传 `textAlign`**：那是离散枚举，按 t 硬切会
+                                // 在中段留一条可见台阶（旧写法 `t < 0.5 ? start :
+                                // center`，实测长标题 5.5px）；`lineAlignment`
+                                // 配合 `longestLine` 之后，行盒收缩到行宽，摆位
+                                // 全由这条连续的 `Align` 承担，两端与真身逐值等价。
+                                lineAlignment: Alignment.lerp(
+                                  Alignment.centerLeft,
+                                  Alignment.center,
+                                  layout.t,
+                                ),
                               ),
                             ),
-                          ),
-                          PlayerBarLyricButton(
-                            opacity: layout.lyricOpacity,
-                            widthFactor: layout.lyricWidthFactor,
-                          ),
-                          _transportFor(player),
-                        ],
+                            PlayerBarLyricButton(
+                              opacity: layout.lyricOpacity,
+                              widthFactor: layout.lyricWidthFactor,
+                            ),
+                            _transportFor(player),
+                          ],
                         ),
                       ),
                     ),

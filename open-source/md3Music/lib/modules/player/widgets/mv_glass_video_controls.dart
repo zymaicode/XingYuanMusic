@@ -150,7 +150,8 @@ class _MvGlassVideoControlsState extends State<MvGlassVideoControls> {
   }
 
   void _playPause() {
-    final bool isFinished = _latestValue.position >= _latestValue.duration &&
+    final bool isFinished =
+        _latestValue.position >= _latestValue.duration &&
         _latestValue.duration.inSeconds > 0;
     setState(() {
       if (_latestValue.isPlaying) {
@@ -249,9 +250,11 @@ class _MvGlassVideoControlsState extends State<MvGlassVideoControls> {
 
   /// 中央三钮:毛玻璃圆钮压在视频上(±10s 44dp / 播放暂停 56dp)。
   Widget _buildGlassHitArea() {
-    final bool isFinished = _latestValue.position >= _latestValue.duration &&
+    final bool isFinished =
+        _latestValue.position >= _latestValue.duration &&
         _latestValue.duration.inSeconds > 0;
-    final bool show = widget.showPlayButton && !_dragging && !_notifier.hideStuff;
+    final bool show =
+        widget.showPlayButton && !_dragging && !_notifier.hideStuff;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;

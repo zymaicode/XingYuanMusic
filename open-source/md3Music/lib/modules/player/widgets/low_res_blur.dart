@@ -48,11 +48,7 @@ const double kLowResBlurMinSigma = 30.0;
 /// 两步都规避 Impeller decal 暗晕：第 1 步源矩形裁剪铺满画布、第 2 步 blur
 /// 显式 `TileMode.clamp`（图层外透明黑卷进卷积核会在四边形成暗晕，同
 /// _buildCrossfadeBlurredBackground 的既有坑）。
-ui.Image? buildLowResBlurProxy(
-  ui.Image? src,
-  double sigma,
-  Size boxLogical,
-) {
+ui.Image? buildLowResBlurProxy(ui.Image? src, double sigma, Size boxLogical) {
   if (src == null) return null;
   if (sigma <= 0.0 || src.width <= 0 || src.height <= 0) return null;
   if (!boxLogical.width.isFinite ||
@@ -72,10 +68,20 @@ ui.Image? buildLowResBlurProxy(
   final ui.Rect source;
   if (srcAspect > dstAspect) {
     final cw = src.height * dstAspect;
-    source = ui.Rect.fromLTWH((src.width - cw) / 2, 0, cw, src.height.toDouble());
+    source = ui.Rect.fromLTWH(
+      (src.width - cw) / 2,
+      0,
+      cw,
+      src.height.toDouble(),
+    );
   } else {
     final ch = src.width / dstAspect;
-    source = ui.Rect.fromLTWH(0, (src.height - ch) / 2, src.width.toDouble(), ch);
+    source = ui.Rect.fromLTWH(
+      0,
+      (src.height - ch) / 2,
+      src.width.toDouble(),
+      ch,
+    );
   }
 
   ui.Image? cropped;
@@ -133,12 +139,7 @@ class LowResBlurPainter extends CustomPainter {
     final a = (alpha.clamp(0.0, 1.0) * 255).round();
     canvas.drawImageRect(
       image,
-      ui.Rect.fromLTWH(
-        0,
-        0,
-        image.width.toDouble(),
-        image.height.toDouble(),
-      ),
+      ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       ui.Offset.zero & size,
       ui.Paint()
         ..isAntiAlias = true

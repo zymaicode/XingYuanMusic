@@ -100,11 +100,13 @@ class XyScheduler {
     }
 
     final int batchSize = _computeBatchSize(usable);
-    log('动态批次大小: ' +
-        batchSize.toString() +
-        '（候选 ' +
-        usable.length.toString() +
-        ' 个）');
+    log(
+      '动态批次大小: ' +
+          batchSize.toString() +
+          '（候选 ' +
+          usable.length.toString() +
+          ' 个）',
+    );
 
     // 按批处理
     for (var i = 0; i < usable.length; i += batchSize) {

@@ -19,7 +19,7 @@ import 'full_player_route.dart' show playerExpansion;
 /// - 轮播 tick 只更新 [currentUrl] → 仅封面 widget 自己重绘，不牵连整页。
 class ArtistPhotoController extends ChangeNotifier {
   ArtistPhotoController({ArtistPhotoService? service})
-      : _service = service ?? ArtistPhotoService.instance;
+    : _service = service ?? ArtistPhotoService.instance;
 
   final ArtistPhotoService _service;
   final ValueNotifier<String?> _currentUrl = ValueNotifier<String?>(null);
@@ -171,8 +171,10 @@ const Color _photoMaskOpaque = Color(0xFFFFFFFF);
 ({double top, double bottom}) _photoFeatherStops(double height) {
   final h = math.max(height, 1.0);
   final topDp = math.min(kAmPhotoFeatherTopHeight, h * kAmPhotoFeatherTopRatio);
-  final bottomDp =
-      math.min(kAmPhotoFeatherBottomHeight, h * kAmPhotoFeatherBottomRatio);
+  final bottomDp = math.min(
+    kAmPhotoFeatherBottomHeight,
+    h * kAmPhotoFeatherBottomRatio,
+  );
   return (
     top: math.min(topDp / h, 0.45),
     bottom: math.max(1 - bottomDp / h, 0.55),
@@ -204,8 +206,7 @@ LinearGradient amPhotoEdgeFade({
   final (:top, :bottom) = _photoFeatherStops(height);
   final invBottom = 1 - bottom;
   final points = <double, double>{};
-  void put(double y, double a) =>
-      points[(y * 1e6).roundToDouble() / 1e6] = a;
+  void put(double y, double a) => points[(y * 1e6).roundToDouble() / 1e6] = a;
   for (var i = 0; i <= samples; i++) {
     final f = math.min(i / samples, zoneScale);
     final a = _smoothStep(f / zoneScale) * innerAlpha;
@@ -228,18 +229,15 @@ LinearGradient amPhotoEdgeFade({
 /// 主淡出遮罩（套在整幅封面之外）：上下缘 alpha 平滑收到 0，
 /// 写真（含模糊带与清晰主体）整体消融进页面背景；中部完全不透明。
 @visibleForTesting
-LinearGradient amPhotoMasterFade(double height) => amPhotoEdgeFade(
-  height: height,
-);
+LinearGradient amPhotoMasterFade(double height) =>
+    amPhotoEdgeFade(height: height);
 
 /// 清晰层遮罩：上下缘透明（露出统一模糊的底）、向中部 smoothstep 升满。
 /// 在羽化带 80% 处升满，剩余由主淡出罩收尾——两罩不同时处于半透明，
 /// 杜绝叠加条带。
 @visibleForTesting
-LinearGradient amPhotoSharpMask(double height) => amPhotoEdgeFade(
-  height: height,
-  zoneScale: 0.8,
-);
+LinearGradient amPhotoSharpMask(double height) =>
+    amPhotoEdgeFade(height: height, zoneScale: 0.8);
 
 /// 羽化方向。
 enum AmPhotoFeather {
@@ -273,6 +271,7 @@ LinearGradient _photoEdgeFadeH({
     final t = (xPx / w).clamp(0.0, 1.0);
     points[(t * 1e6).roundToDouble() / 1e6] = a;
   }
+
   for (var i = 0; i <= samples; i++) {
     final f = math.min(i / samples, zoneScale);
     put(band * f, innerAlpha * _smoothStep(f / zoneScale));
@@ -293,16 +292,12 @@ LinearGradient _photoEdgeFadeH({
 
 /// 横向主淡出罩：左右外缘 smoothstep 收 0，中间内容区保持不透明。
 @visibleForTesting
-LinearGradient amPhotoRightFade(double width) => _photoEdgeFadeH(
-  width: width,
-);
+LinearGradient amPhotoRightFade(double width) => _photoEdgeFadeH(width: width);
 
 /// 横向清晰罩：两侧羽化带内 80% 处已完成过渡（与主罩错开，防止条带）。
 @visibleForTesting
-LinearGradient amPhotoSharpMaskRight(double width) => _photoEdgeFadeH(
-  width: width,
-  zoneScale: 0.8,
-);
+LinearGradient amPhotoSharpMaskRight(double width) =>
+    _photoEdgeFadeH(width: width, zoneScale: 0.8);
 
 /// AM 写真封面：单张图以 [BoxFit.cover] 填满容器。
 ///
@@ -348,19 +343,19 @@ class AmArtistPhotoCover extends StatelessWidget {
 
   static Widget _photo(String url, String role, int cacheWidth) =>
       CachedNetworkImage(
-    // 同 Stack 两枚图必须不同 key：重复 ValueKey(url) 在转场位移的
-    // 重建期会元素复用错乱（真机白线闪烁根因之一）。
-    key: ValueKey('$url#$role'),
-    imageUrl: url,
-    fit: BoxFit.cover,
-    width: double.infinity,
-    height: double.infinity,
-    // P0-A: 同 Stack 两枚写真各按显示物理宽解码，避免两枚全分辨率位图并存。
-    memCacheWidth: cacheWidth,
-    // 单下划线通配符（Dart 3），避免 unnecessary_underscores lint
-    placeholder: (_, _) => const SizedBox.shrink(),
-    errorWidget: (_, _, _) => const SizedBox.shrink(),
-  );
+        // 同 Stack 两枚图必须不同 key：重复 ValueKey(url) 在转场位移的
+        // 重建期会元素复用错乱（真机白线闪烁根因之一）。
+        key: ValueKey('$url#$role'),
+        imageUrl: url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        // P0-A: 同 Stack 两枚写真各按显示物理宽解码，避免两枚全分辨率位图并存。
+        memCacheWidth: cacheWidth,
+        // 单下划线通配符（Dart 3），避免 unnecessary_underscores lint
+        placeholder: (_, _) => const SizedBox.shrink(),
+        errorWidget: (_, _, _) => const SizedBox.shrink(),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -394,9 +389,8 @@ class AmArtistPhotoCover extends StatelessWidget {
                   final cacheWidth = physicalWidth > 1920
                       ? 1920
                       : (physicalWidth < 1 ? 1 : physicalWidth);
-                  Rect photoShaderRect(Rect rect) => Rect.fromLTWH(
-                    rect.left, rect.top, w, rect.height,
-                  );
+                  Rect photoShaderRect(Rect rect) =>
+                      Rect.fromLTWH(rect.left, rect.top, w, rect.height);
                   Widget photoLayer(String role) => photoWidthFraction == 1.0
                       ? _photo(url, role, cacheWidth)
                       : Align(
@@ -426,10 +420,12 @@ class AmArtistPhotoCover extends StatelessWidget {
                       sharpKey: const Key('amArtistPhotoSharpMask'),
                     ),
                     AmPhotoFeather.rightEdge => (
-                      masterShader: (Rect rect) =>
-                          amPhotoRightFade(w).createShader(photoShaderRect(rect)),
-                      sharpShader: (Rect rect) =>
-                          amPhotoSharpMaskRight(w).createShader(photoShaderRect(rect)),
+                      masterShader: (Rect rect) => amPhotoRightFade(
+                        w,
+                      ).createShader(photoShaderRect(rect)),
+                      sharpShader: (Rect rect) => amPhotoSharpMaskRight(
+                        w,
+                      ).createShader(photoShaderRect(rect)),
                       blurRef: w,
                       masterKey: const Key('amArtistPhotoRightFade'),
                       sharpKey: const Key('amArtistPhotoSharpRight'),

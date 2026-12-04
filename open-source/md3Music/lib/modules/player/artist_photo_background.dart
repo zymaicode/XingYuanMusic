@@ -70,8 +70,9 @@ class _ArtistPhotoBackgroundState extends State<ArtistPhotoBackground> {
 
     // 走 ArtistPhotoService（与 AM 播放页共用）：本地服务器未就绪 / 请求失败 /
     // 响应非法时返回空列表，不抛异常。
-    final urls = await (widget.service ?? ArtistPhotoService.instance)
-        .load(hash: widget.hash);
+    final urls = await (widget.service ?? ArtistPhotoService.instance).load(
+      hash: widget.hash,
+    );
 
     if (!mounted) return;
     setState(() {
@@ -135,7 +136,9 @@ class _ArtistPhotoBackgroundState extends State<ArtistPhotoBackground> {
         ),
         // 半透明遮罩，透明度由设置页控制（值越大遮罩越浓，写真越淡）
         Container(
-          color: Theme.of(context).colorScheme.surface.withValues(alpha: opacity),
+          color: Theme.of(
+            context,
+          ).colorScheme.surface.withValues(alpha: opacity),
         ),
       ],
     );

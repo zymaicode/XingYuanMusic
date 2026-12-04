@@ -76,11 +76,12 @@ class _EdgeFadeMaskState extends State<EdgeFadeMask> {
     // 两带在中线相接，不会越界。
     final ratio =
         (edgeFadeWidth(
-          w,
-          minFade: widget.minFade,
-          maxFade: widget.maxFade,
-          fadeRatio: widget.fadeRatio,
-        ) / w)
+                  w,
+                  minFade: widget.minFade,
+                  maxFade: widget.maxFade,
+                  fadeRatio: widget.fadeRatio,
+                ) /
+                w)
             .clamp(0.0, 0.5);
     _shader = LinearGradient(
       begin: Alignment.centerLeft,

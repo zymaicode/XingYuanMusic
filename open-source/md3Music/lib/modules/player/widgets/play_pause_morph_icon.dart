@@ -207,7 +207,10 @@ class _PlayPauseMorphPainter extends CustomPainter {
     if (right != null) {
       canvas.drawRRect(
         right,
-        fill..color = color.withValues(alpha: playPauseRightBarProgress(progress)),
+        fill
+          ..color = color.withValues(
+            alpha: playPauseRightBarProgress(progress),
+          ),
       );
     }
     canvas.restore();

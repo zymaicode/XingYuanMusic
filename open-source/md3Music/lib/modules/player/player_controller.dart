@@ -7,10 +7,7 @@ import '../../providers/player_provider.dart';
 class PlayerController extends StatelessWidget {
   final Widget child;
 
-  const PlayerController({
-    super.key,
-    required this.child,
-  });
+  const PlayerController({super.key, required this.child});
 
   static PlayerProvider of(BuildContext context) {
     return context.read<PlayerProvider>();
@@ -24,7 +21,11 @@ class PlayerController extends StatelessWidget {
     context.read<PlayerProvider>().playSong(song);
   }
 
-  static void playPlaylist(BuildContext context, List<Song> songs, int startIndex) {
+  static void playPlaylist(
+    BuildContext context,
+    List<Song> songs,
+    int startIndex,
+  ) {
     context.read<PlayerProvider>().playPlaylist(songs, startIndex);
   }
 

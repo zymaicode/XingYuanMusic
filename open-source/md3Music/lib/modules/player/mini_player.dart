@@ -89,8 +89,9 @@ MiniPlayerCornerClearance resolveMiniPlayerCornerClearanceFrom({
 }) {
   final bottom = math.max(viewPaddingBottom, kMiniPlayerMinBottomClearance);
   final radius = _bottomCornerRadius(cornerRadii);
-  final eaten =
-      radius <= 0 ? 0.0 : _cornerEatenWidth(radius: radius, height: bottom);
+  final eaten = radius <= 0
+      ? 0.0
+      : _cornerEatenWidth(radius: radius, height: bottom);
   final horizontal = math.min(
     math.max(kMiniPlayerBaseSideInset, eaten.ceilToDouble()),
     kMiniPlayerMaxHorizontalClearance,
@@ -142,8 +143,9 @@ double _cornerEatenWidth({required double radius, required double height}) {
   return radius - math.sqrt(radius * radius - inner * inner);
 }
 
-final ValueNotifier<bool> miniPlayerSwipeSwitchEnabled =
-    ValueNotifier<bool>(true);
+final ValueNotifier<bool> miniPlayerSwipeSwitchEnabled = ValueNotifier<bool>(
+  true,
+);
 
 /// 底部常驻迷你播放条。
 ///
@@ -161,8 +163,7 @@ class MiniPlayer extends StatefulWidget {
   State<MiniPlayer> createState() => _MiniPlayerState();
 }
 
-class _MiniPlayerState extends State<MiniPlayer>
-    with TickerProviderStateMixin {
+class _MiniPlayerState extends State<MiniPlayer> with TickerProviderStateMixin {
   // 拖动期间内容水平偏移（px），实时跟随手指
   double _dragOffset = 0.0;
   // 切歌方向：1=下一首(向左滑)，-1=上一首(向右滑)；驱动 AnimatedSwitcher 进出场方向
@@ -203,8 +204,9 @@ class _MiniPlayerState extends State<MiniPlayer>
   ///
   /// 只在 TV 构建创建：非 TV 构建 [_tvSwipeAreaFocus] 原样返回 child，
   /// 建了节点也不挂树。
-  late final FocusNode? _tvSwipeFocusNode =
-      kTvBuild ? FocusNode(debugLabel: 'mini_player_swipe_area') : null;
+  late final FocusNode? _tvSwipeFocusNode = kTvBuild
+      ? FocusNode(debugLabel: 'mini_player_swipe_area')
+      : null;
 
   @override
   void initState() {
@@ -238,7 +240,8 @@ class _MiniPlayerState extends State<MiniPlayer>
 
   /// 读取本地「MiniPlayer 滑动切歌」设置并同步到全局开关
   Future<void> _loadSwipeSwitchSetting() async {
-    final enabled = await SettingsRepository().getMiniPlayerSwipeSwitchEnabled();
+    final enabled = await SettingsRepository()
+        .getMiniPlayerSwipeSwitchEnabled();
     miniPlayerSwipeSwitchEnabled.value = enabled;
   }
 
@@ -449,15 +452,16 @@ class _MiniPlayerState extends State<MiniPlayer>
   /// 把 [_dragOffset] 从当前值动画回 0，实现松手回弹。
   void _animateSnapBack() {
     final start = _dragOffset;
-    _snapAnim = Tween<double>(begin: start, end: 0.0).animate(
-      CurvedAnimation(parent: _snapController, curve: Curves.easeOut),
-    )..addListener(() {
-        if (mounted) {
-          setState(() {
-            _dragOffset = _snapAnim!.value;
-          });
-        }
-      });
+    _snapAnim =
+        Tween<double>(begin: start, end: 0.0).animate(
+          CurvedAnimation(parent: _snapController, curve: Curves.easeOut),
+        )..addListener(() {
+          if (mounted) {
+            setState(() {
+              _dragOffset = _snapAnim!.value;
+            });
+          }
+        });
     _snapController.forward(from: 0.0);
   }
 
@@ -669,10 +673,7 @@ class _MiniPlayerState extends State<MiniPlayer>
         final bool standDown = barFormRealBarStandsDown(false);
         return Offstage(
           offstage: standDown,
-          child: TickerMode(
-            enabled: !standDown,
-            child: child!,
-          ),
+          child: TickerMode(enabled: !standDown, child: child!),
         );
       },
     );
@@ -706,7 +707,9 @@ class _MiniPlayerState extends State<MiniPlayer>
 
     final colorScheme = Theme.of(context).colorScheme;
     // 公开版偏好：启用自定义背景时，MiniPlayer 用半透明背景透出背景图
-    final useBackgroundImage = context.watch<ThemeProvider>().useBackgroundImage;
+    final useBackgroundImage = context
+        .watch<ThemeProvider>()
+        .useBackgroundImage;
 
     // 仅在本实例观察到 null→有歌 的转变时播放入场动画；
     // 页面切换重建（_hadSong 初始 true）不触发
@@ -743,7 +746,8 @@ class _MiniPlayerState extends State<MiniPlayer>
     // - 终态净空按 aspect 读 MediaQuery（`viewPaddingOf` + `displayCornerRadiiOf`）：
     //   同期 `_withAnimatedBottomInset` 每帧都在改 `padding.bottom`，全量
     //   `MediaQuery.of` 依赖等于第二个逐帧重建源。
-    final collapse = BottomChromeScope.collapseStateOf(context).animation ??
+    final collapse =
+        BottomChromeScope.collapseStateOf(context).animation ??
         const AlwaysStoppedAnimation<double>(1.0);
     final alone = resolveMiniPlayerCornerClearanceFrom(
       viewPaddingBottom: MediaQuery.viewPaddingOf(context).bottom,
@@ -867,9 +871,7 @@ class _MiniPlayerState extends State<MiniPlayer>
                     child: IgnorePointer(
                       child: Opacity(
                         opacity: (1.0 - t).clamp(0.0, 1.0),
-                        child: ColoredBox(
-                          color: background,
-                        ),
+                        child: ColoredBox(color: background),
                       ),
                     ),
                   ),
@@ -983,40 +985,40 @@ class _MiniPlayerState extends State<MiniPlayer>
     // 进度只对变化敏感：用 ValueListenableBuilder 只订阅 position 通道，
     // 封面/标题/按钮等静态内容不再随 200ms 进度刷新重建。
     Widget buildProgressLine() => ValueListenableBuilder<Duration>(
-          valueListenable: playerProvider.positionNotifier,
-          builder: (context, position, _) {
-            final duration = playerProvider.duration ?? Duration.zero;
-            final progress = duration.inMilliseconds > 0
-                ? position.inMilliseconds / duration.inMilliseconds
-                : 0.0;
-            // 常驻条走同一 painter 的 formT=0 端点（顶置直线），与悬浮胶囊的
-            // 内缘包边共用一套几何，交叉过渡期间只变形、不换画法。
-            // 盒子高取直线描边宽 → 中心线落在盒中线、描边带正好铺满。
-            // formT=0 逐项复刻旧的 M3ELinearProgressIndicator(value:, minHeight: 2,
-            // backgroundColor: surfaceContainerHighest, color: primary)：轨道色取
-            // **surfaceContainerHighest**（不是胶囊那套 onSurfaceVariant@0.16），
-            // 端帽 StrokeCap.round、gapSize 4dp、轨道末端 4dp stop 点都照 M3E 默认值
-            // （后者在描边宽 2 时与轨道的圆端帽重合，只把轨道最右 2dp 画成进度色）。
-            return SizedBox(
-              width: double.infinity,
-              height: progressStroke,
-              child: CustomPaint(
-                key: const ValueKey('mini-player-progress'),
-                painter: PlayerBarProgressPainter(
-                  progress: progress.clamp(0.0, 1.0),
-                  formT: 0.0,
-                  trackColor: colorScheme.surfaceContainerHighest,
-                  activeColor: colorScheme.primary,
-                  cornerRadius: 0.0,
-                  gapSize: kPlayerBarProgressLineGap,
-                  strokeCap: StrokeCap.round,
-                  stopIndicatorSize: kPlayerBarProgressLineStopSize,
-                  lineStroke: progressStroke,
-                ),
-              ),
-            );
-          },
+      valueListenable: playerProvider.positionNotifier,
+      builder: (context, position, _) {
+        final duration = playerProvider.duration ?? Duration.zero;
+        final progress = duration.inMilliseconds > 0
+            ? position.inMilliseconds / duration.inMilliseconds
+            : 0.0;
+        // 常驻条走同一 painter 的 formT=0 端点（顶置直线），与悬浮胶囊的
+        // 内缘包边共用一套几何，交叉过渡期间只变形、不换画法。
+        // 盒子高取直线描边宽 → 中心线落在盒中线、描边带正好铺满。
+        // formT=0 逐项复刻旧的 M3ELinearProgressIndicator(value:, minHeight: 2,
+        // backgroundColor: surfaceContainerHighest, color: primary)：轨道色取
+        // **surfaceContainerHighest**（不是胶囊那套 onSurfaceVariant@0.16），
+        // 端帽 StrokeCap.round、gapSize 4dp、轨道末端 4dp stop 点都照 M3E 默认值
+        // （后者在描边宽 2 时与轨道的圆端帽重合，只把轨道最右 2dp 画成进度色）。
+        return SizedBox(
+          width: double.infinity,
+          height: progressStroke,
+          child: CustomPaint(
+            key: const ValueKey('mini-player-progress'),
+            painter: PlayerBarProgressPainter(
+              progress: progress.clamp(0.0, 1.0),
+              formT: 0.0,
+              trackColor: colorScheme.surfaceContainerHighest,
+              activeColor: colorScheme.primary,
+              cornerRadius: 0.0,
+              gapSize: kPlayerBarProgressLineGap,
+              strokeCap: StrokeCap.round,
+              stopIndicatorSize: kPlayerBarProgressLineStopSize,
+              lineStroke: progressStroke,
+            ),
+          ),
         );
+      },
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1043,138 +1045,142 @@ class _MiniPlayerState extends State<MiniPlayer>
                   // 右侧 IconButton 保持原生焦点，互不干扰。
                   child: _tvSwipeAreaFocus(
                     ClipRect(
-                    // 裁剪溢出，防止滑动时侵入右侧按钮区
-                    child: AnimatedSwitcher(
-                      // 系统「移除动画」：切歌换 0ms 瞬时切换（不播 300ms 进出场
-                      // 补间；AnimatedSwitcher 仍有一次布局切换，可接受）。
-                      duration: _reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 300),
-                      switchInCurve: M3ExpressiveMotion.expressiveEasing,
-                      switchOutCurve: M3ExpressiveMotion.switcherExitCurve,
-                      transitionBuilder: (child, animation) {
-                        // 初次出现不播放淡入：内容直接显示（显现交给入场 morph），
-                        // 避免启动期 ticker 不稳使淡入卡在半透明导致封面/标题/歌手发灰。
-                        // 本 SDK 的 AnimatedSwitcher 无 animateFirstChild 参数，用实例标志实现。
-                        if (!_contentShownOnce) {
-                          _contentShownOnce = true;
-                          return child;
-                        }
-                        // isEntering 判定：新 child 的 key == 当前歌曲 id
-                        final isEntering =
-                            child.key == ValueKey(currentSong.id);
-                        // 进入：沿切歌方向滑入（向左滑切下一首 → 新内容从右边进入）
-                        // 离场：朝切歌方向的反方向滑出（旧内容向左边退出）
-                        final dir = isEntering
-                            ? _switchDirection
-                            : -_switchDirection;
-                        return SlideTransition(
-                          position: Tween<Offset>(
-                            begin: Offset(dir * 0.5, 0),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: KeyedSubtree(
-                        key: ValueKey(currentSong.id),
-                        child: Transform.translate(
-                          // 拖动期间跟随手指；切歌触发后立即归 0 由 AnimatedSwitcher 接管
-                          offset: Offset(_dragOffset, 0),
-                          child: Row(
-                            children: [
-                              // 封面形变的起点探针：把 44×44 封面在屏幕上的
-                              // 矩形上报给 PlayerCoverMorphBus，供形变层从迷你条
-                              // 位置起飞。
-                              //
-                              // 为什么紧贴封面、放在 AnimatedSwitcher **里面**：
-                              // 探针量的是自己那个盒子。只有贴住封面才量得到真正的
-                              // 44×44；放到 AnimatedSwitcher 外面（那层 Expanded）
-                              // 量到的是整条滑动区（宽约 60% 屏宽），起点会持续
-                              // 偏到屏幕中央去，是 100% 复现的错。
-                              // 里面会有「新旧两份并存」的问题（见下方回调），
-                              // 那是可解的瞬时问题；外面是不可解的常态错误。
-                              CoverGeometryProbe(
-                                // 迷你端探针：注册「不经 paint 重测」的入口（见
-                                // [CoverGeometryProbe.isMiniSource] 的成因说明）。
-                                isMiniSource: true,
-                                onRect: (rect, _) {
-                                  // 切歌过渡期 AnimatedSwitcher 里新旧两份封面同时
-                                  // 存在、两份都带探针，而「后画的赢」——正在滑出的
-                                  // 旧封面会盖在当前封面之上最后绘制，若直接上报，
-                                  // 形变起点会横向偏出去最多半个滑动区。
-                                  // 闭包里的 currentSong 是**构建当时**的快照，与
-                                  // `_coverSongId`（当前构建的封面）不同即为正在
-                                  // 离场的那份，直接丢弃。只认当前封面，形变起点
-                                  // 在切歌的 300ms 内也保持准确。
-                                  if (currentSong.id != _coverSongId) return;
-                                  PlayerCoverMorphBus.instance
-                                      .publishMini(rect);
-                                },
-                                child: ValueListenableBuilder<double>(
-                                  // 形变层一接管就**立即**让位，不再做淡出。
-                                  // 判据与形变层、播放页槽位三方同源
-                                  // （PlayerCoverMorphBus.layerWillDraw）：
-                                  // 一旦形变层真的在画，就说明它已经画在了
-                                  // 本封面此刻的位置上（p≈0 时两者重合），
-                                  // 淡出只会拖成一个看得见的残影。
-                                  // 若形变层没接管（例如车机面板 / 减弱动画），
-                                  // 本封面保持显示，行为与改动前一致。
-                                  // 必须自己订阅：外层 _buildContent 只构建一次
-                                  // （被 build 里的 ValueListenableBuilder 当
-                                  // child 复用），不随 playerExpansion 重建。
-                                  // child 形式保证 ClipRRect 子树只构造一次、
-                                  // 逐帧只被重新挂载，不重建 SmartArtworkImage。
-                                  valueListenable: playerExpansion,
-                                  builder: (context, expansion, cover) => Opacity(
-                                    opacity: expansion > 0.0 &&
-                                            PlayerCoverMorphBus
-                                                .instance.coverLayerWillDraw
-                                        ? 0.0
-                                        : 1.0,
-                                    child: cover,
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: AppRadius.coverAll,
-                                    child: SizedBox(
-                                      width: BottomChromeDimens
-                                          .miniPlayerCoverSize,
-                                      height: BottomChromeDimens
-                                          .miniPlayerCoverSize,
-                                      child: SmartArtworkImage(
-                                        artworkUri: currentSong.artworkUri,
-                                        fallbackFilePath:
-                                            currentSong.localPath,
-                                        songId: currentSong.id,
-                                        size: BottomChromeDimens
+                      // 裁剪溢出，防止滑动时侵入右侧按钮区
+                      child: AnimatedSwitcher(
+                        // 系统「移除动画」：切歌换 0ms 瞬时切换（不播 300ms 进出场
+                        // 补间；AnimatedSwitcher 仍有一次布局切换，可接受）。
+                        duration: _reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
+                        switchInCurve: M3ExpressiveMotion.expressiveEasing,
+                        switchOutCurve: M3ExpressiveMotion.switcherExitCurve,
+                        transitionBuilder: (child, animation) {
+                          // 初次出现不播放淡入：内容直接显示（显现交给入场 morph），
+                          // 避免启动期 ticker 不稳使淡入卡在半透明导致封面/标题/歌手发灰。
+                          // 本 SDK 的 AnimatedSwitcher 无 animateFirstChild 参数，用实例标志实现。
+                          if (!_contentShownOnce) {
+                            _contentShownOnce = true;
+                            return child;
+                          }
+                          // isEntering 判定：新 child 的 key == 当前歌曲 id
+                          final isEntering =
+                              child.key == ValueKey(currentSong.id);
+                          // 进入：沿切歌方向滑入（向左滑切下一首 → 新内容从右边进入）
+                          // 离场：朝切歌方向的反方向滑出（旧内容向左边退出）
+                          final dir = isEntering
+                              ? _switchDirection
+                              : -_switchDirection;
+                          return SlideTransition(
+                            position: Tween<Offset>(
+                              begin: Offset(dir * 0.5, 0),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey(currentSong.id),
+                          child: Transform.translate(
+                            // 拖动期间跟随手指；切歌触发后立即归 0 由 AnimatedSwitcher 接管
+                            offset: Offset(_dragOffset, 0),
+                            child: Row(
+                              children: [
+                                // 封面形变的起点探针：把 44×44 封面在屏幕上的
+                                // 矩形上报给 PlayerCoverMorphBus，供形变层从迷你条
+                                // 位置起飞。
+                                //
+                                // 为什么紧贴封面、放在 AnimatedSwitcher **里面**：
+                                // 探针量的是自己那个盒子。只有贴住封面才量得到真正的
+                                // 44×44；放到 AnimatedSwitcher 外面（那层 Expanded）
+                                // 量到的是整条滑动区（宽约 60% 屏宽），起点会持续
+                                // 偏到屏幕中央去，是 100% 复现的错。
+                                // 里面会有「新旧两份并存」的问题（见下方回调），
+                                // 那是可解的瞬时问题；外面是不可解的常态错误。
+                                CoverGeometryProbe(
+                                  // 迷你端探针：注册「不经 paint 重测」的入口（见
+                                  // [CoverGeometryProbe.isMiniSource] 的成因说明）。
+                                  isMiniSource: true,
+                                  onRect: (rect, _) {
+                                    // 切歌过渡期 AnimatedSwitcher 里新旧两份封面同时
+                                    // 存在、两份都带探针，而「后画的赢」——正在滑出的
+                                    // 旧封面会盖在当前封面之上最后绘制，若直接上报，
+                                    // 形变起点会横向偏出去最多半个滑动区。
+                                    // 闭包里的 currentSong 是**构建当时**的快照，与
+                                    // `_coverSongId`（当前构建的封面）不同即为正在
+                                    // 离场的那份，直接丢弃。只认当前封面，形变起点
+                                    // 在切歌的 300ms 内也保持准确。
+                                    if (currentSong.id != _coverSongId) return;
+                                    PlayerCoverMorphBus.instance.publishMini(
+                                      rect,
+                                    );
+                                  },
+                                  child: ValueListenableBuilder<double>(
+                                    // 形变层一接管就**立即**让位，不再做淡出。
+                                    // 判据与形变层、播放页槽位三方同源
+                                    // （PlayerCoverMorphBus.layerWillDraw）：
+                                    // 一旦形变层真的在画，就说明它已经画在了
+                                    // 本封面此刻的位置上（p≈0 时两者重合），
+                                    // 淡出只会拖成一个看得见的残影。
+                                    // 若形变层没接管（例如车机面板 / 减弱动画），
+                                    // 本封面保持显示，行为与改动前一致。
+                                    // 必须自己订阅：外层 _buildContent 只构建一次
+                                    // （被 build 里的 ValueListenableBuilder 当
+                                    // child 复用），不随 playerExpansion 重建。
+                                    // child 形式保证 ClipRRect 子树只构造一次、
+                                    // 逐帧只被重新挂载，不重建 SmartArtworkImage。
+                                    valueListenable: playerExpansion,
+                                    builder: (context, expansion, cover) =>
+                                        Opacity(
+                                          opacity:
+                                              expansion > 0.0 &&
+                                                  PlayerCoverMorphBus
+                                                      .instance
+                                                      .coverLayerWillDraw
+                                              ? 0.0
+                                              : 1.0,
+                                          child: cover,
+                                        ),
+                                    child: ClipRRect(
+                                      borderRadius: AppRadius.coverAll,
+                                      child: SizedBox(
+                                        width: BottomChromeDimens
                                             .miniPlayerCoverSize,
-                                        borderRadius: AppRadius.cover,
+                                        height: BottomChromeDimens
+                                            .miniPlayerCoverSize,
+                                        child: SmartArtworkImage(
+                                          artworkUri: currentSong.artworkUri,
+                                          fallbackFilePath:
+                                              currentSong.localPath,
+                                          songId: currentSong.id,
+                                          size: BottomChromeDimens
+                                              .miniPlayerCoverSize,
+                                          borderRadius: AppRadius.cover,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                // 歌曲名 + 歌手也参与连贯形变：探针上报本块的
-                                // 屏幕矩形作为飞行起点，形变层接管后立即让位
-                                // （判据与封面同源，两者同一时刻一起交棒）。
-                                // 文字块与悬浮胶囊、交叉过渡浮层共用
-                                // [PlayerBarText]（同一文案只留一个实现）。
-                                child: PlayerBarText(
-                                  song: currentSong,
-                                  titleStyle: miniTitleStyle,
-                                  subtitleStyle: miniSubtitleStyle,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  // 歌曲名 + 歌手也参与连贯形变：探针上报本块的
+                                  // 屏幕矩形作为飞行起点，形变层接管后立即让位
+                                  // （判据与封面同源，两者同一时刻一起交棒）。
+                                  // 文字块与悬浮胶囊、交叉过渡浮层共用
+                                  // [PlayerBarText]（同一文案只留一个实现）。
+                                  child: PlayerBarText(
+                                    song: currentSong,
+                                    titleStyle: miniTitleStyle,
+                                    subtitleStyle: miniSubtitleStyle,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     ),
                   ),
                 ),

@@ -1056,9 +1056,11 @@ class _MvPlayerPageState extends State<MvPlayerPage> {
                 opacity: _danmakuOpacity,
                 speedScale: SettingsRepository.mvDanmakuSpeed.value,
                 overrideColor: _mvColorOf(
-                    SettingsRepository.mvDanmakuColor.value),
-                randomColor:
-                    _mvIsRandomColor(SettingsRepository.mvDanmakuColor.value),
+                  SettingsRepository.mvDanmakuColor.value,
+                ),
+                randomColor: _mvIsRandomColor(
+                  SettingsRepository.mvDanmakuColor.value,
+                ),
                 onControllerCreated: (c) => _danmakuController = c,
               ),
             ),
@@ -1157,11 +1159,13 @@ class _MvPlayerPageState extends State<MvPlayerPage> {
         // MvGlassVideoControls 的玻璃关回落是显式平台分派，不受此覆盖误导。
         // chewie 内 platform 只有这一处分支与 AdaptiveControls 分派（已绕开）。
         ? _glassOn
-            ? Theme(
-                data: Theme.of(context).copyWith(platform: TargetPlatform.iOS),
-                child: Chewie(controller: _chewieController!),
-              )
-            : Chewie(controller: _chewieController!)
+              ? Theme(
+                  data: Theme.of(
+                    context,
+                  ).copyWith(platform: TargetPlatform.iOS),
+                  child: Chewie(controller: _chewieController!),
+                )
+              : Chewie(controller: _chewieController!)
         : const Center(
             child: M3ECircularProgressIndicator(color: Colors.white),
           );
@@ -1510,7 +1514,9 @@ class _MvPlayerPageState extends State<MvPlayerPage> {
             onPressed: _toggleDanmaku,
           ),
           _glassOverlayTile(
-            icon: _isFullscreen.value ? Icons.fullscreen_exit : Icons.fullscreen,
+            icon: _isFullscreen.value
+                ? Icons.fullscreen_exit
+                : Icons.fullscreen,
             tooltip: _isFullscreen.value ? '退出全屏' : '全屏',
             onPressed: _toggleFullscreen,
           ),

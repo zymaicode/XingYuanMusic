@@ -51,9 +51,10 @@ class PlaylistSwipeDriver {
   /// 吸附动画时长：距离越短动画越短，避免短距离回弹被固定时长拖成慢动作。
   static Duration settleDuration(double from, double to) {
     final distance = (to - from).abs().clamp(0.0, 1.0);
-    final ms = (_baseSettleMs + _perPageSettleMs * distance)
-        .round()
-        .clamp(_minSettleMs, _maxSettleMs);
+    final ms = (_baseSettleMs + _perPageSettleMs * distance).round().clamp(
+      _minSettleMs,
+      _maxSettleMs,
+    );
     return Duration(milliseconds: ms);
   }
 
@@ -73,10 +74,7 @@ class PlaylistSwipeDriver {
   ///
   /// [velocityPxPerSec] 为水平速度（逻辑像素/秒，向左为负），[panelWidth]
   /// 为面板（一页）的宽度，两者由面板提供——只有它知道自己的尺寸。
-  void settle({
-    required double velocityPxPerSec,
-    required double panelWidth,
-  }) {
+  void settle({required double velocityPxPerSec, required double panelWidth}) {
     final from = (_base + _progress).clamp(0.0, 1.0);
     final to = playlistSwipeSettleTarget(
       progress: from,
@@ -84,10 +82,6 @@ class PlaylistSwipeDriver {
       panelWidth: panelWidth,
     ).toDouble();
     _progress = 0;
-    animateToPage(
-      to,
-      settleDuration(from, to),
-      _kPlaylistSwipeSettleCurve,
-    );
+    animateToPage(to, settleDuration(from, to), _kPlaylistSwipeSettleCurve);
   }
 }

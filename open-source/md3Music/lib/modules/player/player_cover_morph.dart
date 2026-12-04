@@ -264,8 +264,7 @@ Rect coverMorphSettledRect({
   required Rect measured,
   required Offset pageOffset,
   required double pageToScreen,
-}) =>
-    measured.shift(-pageOffset * pageToScreen);
+}) => measured.shift(-pageOffset * pageToScreen);
 
 /// 封面形变的全局登记簿（多写一读）。
 ///
@@ -442,6 +441,7 @@ class PlayerCoverMorphBus {
 
   /// 迷你条「标题 + 歌手」文字块在屏幕上的矩形。
   Rect? miniTextRect;
+
   /// 播放页标题块「页面归位」后的屏幕矩形。
   Rect? settledTextRect;
 
@@ -646,7 +646,8 @@ class PlayerCoverMorphBus {
     final align = (lineAlign.x.isFinite && lineAlign.y.isFinite)
         ? lineAlign
         : Alignment.centerLeft;
-    final changed = miniTextRect != rect ||
+    final changed =
+        miniTextRect != rect ||
         miniTitleText != title ||
         miniSubtitleText != subtitle ||
         miniTitleStyle != titleStyle ||
@@ -684,7 +685,8 @@ class PlayerCoverMorphBus {
       pageOffset: pageOffset,
       pageToScreen: scale,
     );
-    final changed = settledTextRect != settled ||
+    final changed =
+        settledTextRect != settled ||
         fullTitleText != title ||
         fullSubtitleText != subtitle ||
         fullTitleStyle != titleStyle ||
@@ -1443,10 +1445,7 @@ class _CoverMorphPhaseProbeBox extends SingleChildRenderObjectWidget {
       _RenderCoverMorphPhaseProbe(layoutKey, paintKey);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    RenderObject renderObject,
-  ) {
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
     // 形参写 RenderObject 再转型（与 CoverGeometryProbe 同一写法）：直接写私有
     // 类型会撞 library_private_types_in_public_api。
     (renderObject as _RenderCoverMorphPhaseProbe)
@@ -1466,15 +1465,11 @@ class _RenderCoverMorphPhaseProbe extends RenderProxyBox {
   set paintKey(String value) => _paintKey = value;
 
   @override
-  void performLayout() =>
-      coverMorphHot<void>(_layoutKey, super.performLayout);
+  void performLayout() => coverMorphHot<void>(_layoutKey, super.performLayout);
 
   @override
   void paint(PaintingContext context, Offset offset) =>
-      coverMorphHot<void>(
-        _paintKey,
-        () => super.paint(context, offset),
-      );
+      coverMorphHot<void>(_paintKey, () => super.paint(context, offset));
 }
 
 /// 最坏帧在日志里保留几个：够定位又是哪条线程，且不至于把一行拉太长。

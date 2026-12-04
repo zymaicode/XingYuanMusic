@@ -5,7 +5,8 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:provider/provider.dart';
 
 import '../../core/fx/waves/distortion_wave.dart';
@@ -137,10 +138,7 @@ class DragReleaseAnimator {
   bool get isRunning => _controller.isAnimating;
 
   /// 把 [playerExpansion] 从当前值动画回 0，结束后回调 [onDone]。
-  void settleBack({
-    required bool reduceMotion,
-    VoidCallback? onDone,
-  }) {
+  void settleBack({required bool reduceMotion, VoidCallback? onDone}) {
     final double start = playerExpansion.value;
     _onDone = onDone;
     _controller.stop();
@@ -154,14 +152,15 @@ class DragReleaseAnimator {
       _finish();
       return;
     }
-    _animation = Tween<double>(begin: start, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: M3ExpressiveMotion.panelCollapseEasing,
-      ),
-    )..addListener(() {
-        playerExpansion.value = _animation!.value;
-      });
+    _animation =
+        Tween<double>(begin: start, end: 0.0).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: M3ExpressiveMotion.panelCollapseEasing,
+          ),
+        )..addListener(() {
+          playerExpansion.value = _animation!.value;
+        });
     _controller.forward(from: 0.0).whenCompleteOrCancel(_finish);
   }
 
@@ -265,11 +264,13 @@ set playerDragOriginLeft(double value) => PlayerPanelSignal.anchorLeft = value;
 
 /// 迷你条**宽度**（设计像素）。`<= 0` / 未登记 = 通栏（回退整屏宽）。
 double get playerDragOriginWidth => PlayerPanelSignal.anchorWidth;
-set playerDragOriginWidth(double value) => PlayerPanelSignal.anchorWidth = value;
+set playerDragOriginWidth(double value) =>
+    PlayerPanelSignal.anchorWidth = value;
 
 /// 迷你条**外轮廓圆角**（dp）：胶囊 / 圆盘 32，常驻条 0。
 double get playerDragOriginRadius => PlayerPanelSignal.anchorRadius;
-set playerDragOriginRadius(double value) => PlayerPanelSignal.anchorRadius = value;
+set playerDragOriginRadius(double value) =>
+    PlayerPanelSignal.anchorRadius = value;
 
 /// 锚点未登记（`origin == 0`，理论上不可达的退化路径）时兜底的条高（dp）。
 const double kPlayerFallbackMiniBarHeight = PlayerPanelSignal.fallbackBarHeight;
@@ -339,9 +340,7 @@ Rect playerPanelAnchorRect(Size screenSize) {
   final double bottom = (anchorBottom - anchorTop) > 0
       ? anchorBottom.clamp(top, h)
       : math.min(h, top + kPlayerFallbackMiniBarHeight);
-  final double width = anchorWidth > 0
-      ? anchorWidth.clamp(0.0, w)
-      : w;
+  final double width = anchorWidth > 0 ? anchorWidth.clamp(0.0, w) : w;
   final double left = anchorWidth > 0
       ? anchorLeft.clamp(0.0, math.max(0.0, w - width))
       : 0.0;
@@ -398,8 +397,9 @@ void unregisterPlayerLyricsCommand(PlayerLyricsCommandHandler handler) =>
     _lyricsCommandHandlers.remove(handler);
 
 void sendDockPlayerLyricsCommand() {
-  for (final handler
-      in List<PlayerLyricsCommandHandler>.of(_lyricsCommandHandlers)) {
+  for (final handler in List<PlayerLyricsCommandHandler>.of(
+    _lyricsCommandHandlers,
+  )) {
     // v32：单实例异常不阻断后续实例（现状都是 postFrame+pager 空守卫，
     // 实害低，这里固化"注册者不得打进命令语义"的兜底）。
     try {
@@ -455,7 +455,9 @@ void openFullPlayer(
     }
     return;
   }
-  navigator.push(fullPlayerRoute(context, scene: scene, waveSource: waveSource));
+  navigator.push(
+    fullPlayerRoute(context, scene: scene, waveSource: waveSource),
+  );
 }
 
 /// 创建并返回可拖拽的 FullPlayer 路由。
@@ -578,8 +580,10 @@ class DraggablePlayerRoute<T> extends PageRoute<T> {
   /// Windows AM 点击入口使用固定布局合成，不参与迷你条到全屏的轮廓形变。
   /// 显式拖拽或顶栏下拉接管时仍走原来的跟手路径。
   final bool lightweightDesktopEntry;
-  bool get usesLightweightDesktopEntry => lightweightDesktopEntry &&
-      defaultTargetPlatform == TargetPlatform.windows && !isDragMode &&
+  bool get usesLightweightDesktopEntry =>
+      lightweightDesktopEntry &&
+      defaultTargetPlatform == TargetPlatform.windows &&
+      !isDragMode &&
       topBarDragTotal == null;
 
   /// 进栈那一刻的底部形态快照（含展开起点矩形），见 [PlayerMorphScene]。
@@ -610,11 +614,14 @@ class DraggablePlayerRoute<T> extends PageRoute<T> {
   final DistortionWaveStyle? waveStyle;
 
   /// 这一次进栈用不用波：只有入口给了起点、且不是拖拽 / 顶栏下拉接管时才算。
-  bool get usesWaveEntry => waveSource != null && !isDragMode && topBarDragTotal == null;
+  bool get usesWaveEntry =>
+      waveSource != null && !isDragMode && topBarDragTotal == null;
 
   Duration get _waveDuration {
     final style = waveStyle ?? DistortionWaveStyle.screenCenter;
-    return Duration(microseconds: (style.duration * Duration.microsecondsPerSecond).round());
+    return Duration(
+      microseconds: (style.duration * Duration.microsecondsPerSecond).round(),
+    );
   }
 
   /// 上面那一页（波要带走的那一屏）。
@@ -659,10 +666,12 @@ class DraggablePlayerRoute<T> extends PageRoute<T> {
       return (top: s.panelTop, height: s.panelHeight);
     }
     final anchorCurrent = playerPanelAnchorCurrent(screenHeight);
-    final top = (snapshotCurrent ? dragOriginTop : null) ??
+    final top =
+        (snapshotCurrent ? dragOriginTop : null) ??
         (anchorCurrent ? playerDragOriginTop : 0.0);
     if (top > 0) {
-      final bottom = (snapshotCurrent ? dragOriginBottom : null) ??
+      final bottom =
+          (snapshotCurrent ? dragOriginBottom : null) ??
           (anchorCurrent ? playerDragOriginBottom : 0.0);
       final h = bottom - top;
       return (
@@ -841,7 +850,8 @@ class DraggablePlayerRoute<T> extends PageRoute<T> {
   AnimationController createAnimationController() {
     // 定档：入口给了起点、不是拖拽 / 顶栏下拉接管、着色器已就绪、系统没要求减少
     // 动画 —— 四条同时成立才走波。之后 [buildTransitions] 只看这个字段。
-    _waveEntry = usesWaveEntry &&
+    _waveEntry =
+        usesWaveEntry &&
         (WavePrograms.ready != null || debugAssumeProgramsReady) &&
         !_reduceMotion;
     // 这条日志是「到底有没有走波」的唯一直接证据：没有任何波日志时，先看它。
@@ -979,13 +989,16 @@ class DraggablePlayerRoute<T> extends PageRoute<T> {
               : _easedPosition(animation.value);
           if (progress != playerExpansion.value) {
             scheduleMicrotask(() {
-              if (identical(activePlayerRoute, this)) playerExpansion.value = progress;
+              if (identical(activePlayerRoute, this))
+                playerExpansion.value = progress;
             });
           }
           final offset = Offset(0, 16 * (1 - progress));
           PlayerCoverMorphBus.instance.pageOffset = offset;
-          return Opacity(opacity: progress, child: Transform.translate(
-            offset: offset, child: content));
+          return Opacity(
+            opacity: progress,
+            child: Transform.translate(offset: offset, child: content),
+          );
         },
       );
     }
@@ -1134,19 +1147,20 @@ class DraggablePlayerRoute<T> extends PageRoute<T> {
   static bool debugAssumeProgramsReady = false;
 
   @override
-  Duration get transitionDuration =>
-      _waveEntry ? _waveDuration :
-      usesLightweightDesktopEntry ? const Duration(milliseconds: 180) :
-      defaultTargetPlatform == TargetPlatform.windows && !isDragMode
-          ? const Duration(milliseconds: 220)
-          : kPlayerExpandDuration;
+  Duration get transitionDuration => _waveEntry
+      ? _waveDuration
+      : usesLightweightDesktopEntry
+      ? const Duration(milliseconds: 180)
+      : defaultTargetPlatform == TargetPlatform.windows && !isDragMode
+      ? const Duration(milliseconds: 220)
+      : kPlayerExpandDuration;
 
   @override
-  Duration get reverseTransitionDuration =>
-      usesLightweightDesktopEntry ? const Duration(milliseconds: 360) :
-      defaultTargetPlatform == TargetPlatform.windows && !isDragMode
-          ? const Duration(milliseconds: 380)
-          : kPlayerCollapseDuration;
+  Duration get reverseTransitionDuration => usesLightweightDesktopEntry
+      ? const Duration(milliseconds: 360)
+      : defaultTargetPlatform == TargetPlatform.windows && !isDragMode
+      ? const Duration(milliseconds: 380)
+      : kPlayerCollapseDuration;
 
   @override
   bool didPop(T? result) {
@@ -1171,7 +1185,11 @@ class DraggablePlayerRoute<T> extends PageRoute<T> {
 /// 之后整段只有这张图 + 播放页本身，不逐帧截屏 —— 播放页里是视频/封面的活内容，
 /// 每帧截它既贵又不可靠。
 class _PlayerWaveEntry extends StatefulWidget {
-  const _PlayerWaveEntry({required this.route, required this.animation, required this.child});
+  const _PlayerWaveEntry({
+    required this.route,
+    required this.animation,
+    required this.child,
+  });
 
   final DraggablePlayerRoute<dynamic> route;
   final Animation<double> animation;
@@ -1190,7 +1208,8 @@ class _PlayerWaveEntryState extends State<_PlayerWaveEntry> {
   /// 截不到（下面那一页有光栅化不了的东西）：整段退成淡入淡出。
   var _cannotCapture = false;
 
-  DistortionWaveStyle get _style => widget.route.waveStyle ?? DistortionWaveStyle.screenCenter;
+  DistortionWaveStyle get _style =>
+      widget.route.waveStyle ?? DistortionWaveStyle.screenCenter;
 
   /// 抓帧试过了没有。**这句话不能省**：没试过时画空盒子（露出下面真实的页面），
   /// 试过之后不管有没有图都得继续画 —— 否则「演完把图释放掉」那一下会让 build
@@ -1256,9 +1275,12 @@ class _PlayerWaveEntryState extends State<_PlayerWaveEntry> {
       final previous = widget.route._previous;
       if (previous is! PageRoute) return 'previous route is not a PageRoute';
       final page = previous.subtreeContext?.findRenderObject();
-      if (page is! RenderRepaintBoundary) return 'no repaint boundary (${page.runtimeType})';
+      if (page is! RenderRepaintBoundary)
+        return 'no repaint boundary (${page.runtimeType})';
       if (!page.hasSize) return 'boundary has no size';
-      final image = page.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
+      final image = page.toImageSync(
+        pixelRatio: MediaQuery.devicePixelRatioOf(context),
+      );
       if (!mounted) {
         image.dispose();
         return 'unmounted while capturing';

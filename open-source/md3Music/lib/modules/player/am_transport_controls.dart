@@ -145,9 +145,7 @@ class _AMTransportControlsState extends State<AMTransportControls> {
             // tv: 播放键用本组件自持的节点（非 TV 构建传 null，IconButton 自建）。
             focusNode: _tvPlayFocusNode,
             onPressed: widget.onPlayPause,
-            style: IconButton.styleFrom(
-              foregroundColor: widget.playIconColor,
-            ),
+            style: IconButton.styleFrom(foregroundColor: widget.playIconColor),
             icon: PlayPauseMorphIcon(
               isPlaying: widget.isPlaying,
               size: widget.playIconSize,

@@ -32,9 +32,7 @@ class PlayerDragOverlay extends StatelessWidget {
         // 内容随 playerExpansion 更新位置/透明度。
         return Overlay(
           initialEntries: [
-            OverlayEntry(
-              builder: (context) => const _DragPositionedContent(),
-            ),
+            OverlayEntry(builder: (context) => const _DragPositionedContent()),
           ],
         );
       },

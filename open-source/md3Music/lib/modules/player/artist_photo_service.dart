@@ -16,7 +16,7 @@ Future<String> _defaultFetcher(Uri uri) async => (await http.get(uri)).body;
 /// 共用同一份「拉取 + 解析」，避免两处各写一份后漂移。
 class ArtistPhotoService {
   ArtistPhotoService({ArtistPhotoFetcher? fetcher})
-      : _fetcher = fetcher ?? _defaultFetcher;
+    : _fetcher = fetcher ?? _defaultFetcher;
 
   final ArtistPhotoFetcher _fetcher;
 
@@ -81,7 +81,8 @@ class ArtistPhotoService {
     if (decoded['status'] != 1) return urls;
     final data = decoded['data'];
     if (data is! List) return urls;
-    final filter = (artistId ?? '').trim().isNotEmpty ||
+    final filter =
+        (artistId ?? '').trim().isNotEmpty ||
         (artistName ?? '').trim().isNotEmpty;
     for (final group in data) {
       final items = group is List ? group : <Object?>[group];
@@ -178,7 +179,12 @@ class ArtistPhotoService {
     /// 与 `kugou_models.dart` 解析 `Singers` 同源）；条目顶层的裸 `id`/`name`
     /// 语义不明，不能拿来比对歌手。
     void collect(Map m, {required bool authorScope}) {
-      for (final k in const ['author_id', 'authorid', 'singer_id', 'singerid']) {
+      for (final k in const [
+        'author_id',
+        'authorid',
+        'singer_id',
+        'singerid',
+      ]) {
         checkId(m[k]);
       }
       for (final k in const ['author_name', 'authorname', 'singer_name']) {

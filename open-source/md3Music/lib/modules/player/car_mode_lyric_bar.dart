@@ -32,6 +32,7 @@ import 'package:provider/provider.dart';
 import '../../core/services/desktop_lyric_service.dart'
     show parseLyricOffMainThread;
 import '../../core/utils/local_lyric_loader.dart';
+import '../../services/xy_bridge/xy_lyric_bridge.dart'; // [XY] 落雪歌词
 import '../../data/models/song.dart';
 import '../../data/repositories/song_match_repository.dart';
 import '../../providers/kugou_provider.dart';
@@ -175,13 +176,24 @@ class _CarModeLyricBarState extends State<CarModeLyricBar> {
         final matchedHash = (matchInfo != null && matchInfo.isMatched)
             ? matchInfo.hash
             : null;
-        final lyric = await _kugou?.getLyric(
-          matchedHash ?? (song.isOnline ? song.id : ''),
-          songName: searchName,
-          fmt: 'lrc',
+        // [XY] 歌词优先走落雪源（酷狗 API 保留用于其他功能）
+        final xyLrc = await XyLyricBridge.instance.fetchLrc(
+          name: song.title,
+          artist: song.artist != '未知艺术家' ? song.artist : '',
         );
-        text = lyric?.displayLyric;
-        translation = lyric?.translatedContent;
+        if (xyLrc != null && xyLrc.isNotEmpty) {
+          text = xyLrc;
+          translation = null;
+        } else {
+          // 回退：落雪拿不到时才用酷狗
+          final lyric = await _kugou?.getLyric(
+            matchedHash ?? (song.isOnline ? song.id : ''),
+            songName: searchName,
+            fmt: 'lrc',
+          );
+          text = lyric?.displayLyric;
+          translation = lyric?.translatedContent;
+        }
       }
       if (text == null || text.isEmpty) {
         if (mounted && token == _fetchToken) {

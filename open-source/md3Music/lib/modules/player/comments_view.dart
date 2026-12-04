@@ -396,7 +396,10 @@ class _CommentsViewState extends State<CommentsView> {
     if (result == null || _childrenId.isEmpty) return;
 
     // 「最热」主列表独立拉取：两个数据源各自缓存，切换排序零请求零等待
-    final hot = await KugouApiClient().getToplikedComments(_childrenId, page: 1);
+    final hot = await KugouApiClient().getToplikedComments(
+      _childrenId,
+      page: 1,
+    );
     if (mounted && hot != null) {
       setState(() {
         _toplikedList
@@ -415,8 +418,10 @@ class _CommentsViewState extends State<CommentsView> {
     setState(() => _isLoadingMore = true);
 
     if (_sortMode == CommentSortMode.hottest) {
-      final result = await KugouApiClient()
-          .getToplikedComments(_childrenId, page: _toplikedPage + 1);
+      final result = await KugouApiClient().getToplikedComments(
+        _childrenId,
+        page: _toplikedPage + 1,
+      );
       if (mounted) {
         setState(() {
           _isLoadingMore = false;
@@ -523,7 +528,8 @@ class _CommentsViewState extends State<CommentsView> {
         // 不足一页即到底（翻过末页时上游连 list 字段都不返回）。
         // 只按 total 判断是不够的：被删除或风控过滤的回复取不到，
         // 那样「加载更多回复」会永远停不下来。
-        state.hasMore = replies.length >= _floorPageSize &&
+        state.hasMore =
+            replies.length >= _floorPageSize &&
             (state.total <= 0 || state.replies.length < state.total);
         if (state.hasMore) state.page++;
         if (state.replies.isEmpty) {
@@ -559,8 +565,7 @@ class _CommentsViewState extends State<CommentsView> {
     final double? recorded = wasExpanded
         ? _commentTopInViewport(comment.id)
         : null;
-    final double? beforeOffset =
-        wasExpanded && _scrollController.hasClients
+    final double? beforeOffset = wasExpanded && _scrollController.hasClients
         ? _scrollController.offset
         : null;
     final int seq = wasExpanded ? ++_collapseScrollSeq : _collapseScrollSeq;
@@ -648,10 +653,10 @@ class _CommentsViewState extends State<CommentsView> {
       filled: false,
     );
     if (go != true || !mounted) return;
-    await Navigator.of(context,
+    await Navigator.of(
+      context,
       rootNavigator: true,
-    ).push(
-      MaterialPageRoute(builder: (_) => const LoginPage()));
+    ).push(MaterialPageRoute(builder: (_) => const LoginPage()));
     if (mounted) setState(() {});
   }
 
@@ -755,8 +760,10 @@ class _CommentsViewState extends State<CommentsView> {
     // 评论项顶部已在视口内则不滚动
     if (recorded >= 0) return;
     // 评论项顶部在滚动内容中的位置（收起前后不变）
-    final target = (beforeOffset + recorded)
-        .clamp(0.0, controller.position.maxScrollExtent);
+    final target = (beforeOffset + recorded).clamp(
+      0.0,
+      controller.position.maxScrollExtent,
+    );
     // 滚动 + 校准：一次滚动可能因列表高度收缩没完全到位，滚动后再测量校准
     for (int attempt = 0; attempt < 3; attempt++) {
       if (seq != _collapseScrollSeq) return;
@@ -836,9 +843,7 @@ class _CommentsViewState extends State<CommentsView> {
           showComposeButton: _showComposeButton,
           onCompose: () => widget.onReplyComment?.call(null),
         ),
-        Expanded(
-          child: _buildBody(),
-        ),
+        Expanded(child: _buildBody()),
       ],
     );
   }
@@ -918,9 +923,9 @@ class _CommentsViewState extends State<CommentsView> {
               const SizedBox(height: 4),
               Text(
                 '在歌曲菜单「匹配在线信息」后可查看评论',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: secondaryTextColor,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: secondaryTextColor),
               ),
             ],
           ],
@@ -944,7 +949,9 @@ class _CommentsViewState extends State<CommentsView> {
     final baseRegular = _sortMode == CommentSortMode.hottest
         ? _activeList.where((c) => !c.isStar).toList()
         : sortCommentsForDisplay(
-            _activeList.where((c) => !c.isStar).toList(), _sortMode);
+            _activeList.where((c) => !c.isStar).toList(),
+            _sortMode,
+          );
     final regularComments = mine
         ? baseRegular.where((c) => isOwnComment(c, ownUserid)).toList()
         : (singer ? const <KugouComment>[] : baseRegular);
@@ -977,9 +984,9 @@ class _CommentsViewState extends State<CommentsView> {
               const SizedBox(height: 12),
               Text(
                 loggedIn ? '暂无你的评论' : '登录后可查看自己的评论',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: secondaryTextColor,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: secondaryTextColor),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1007,9 +1014,9 @@ class _CommentsViewState extends State<CommentsView> {
               const SizedBox(height: 12),
               Text(
                 '暂无歌手评论',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: secondaryTextColor,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: secondaryTextColor),
               ),
             ],
           ),
@@ -1040,7 +1047,10 @@ class _CommentsViewState extends State<CommentsView> {
               child: ShaderMask(
                 shaderCallback: (Rect bounds) {
                   const double fadeHeight = 24.0;
-                  final double fadeRatio = (fadeHeight / bounds.height).clamp(0.0, 0.5);
+                  final double fadeRatio = (fadeHeight / bounds.height).clamp(
+                    0.0,
+                    0.5,
+                  );
                   return LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
@@ -1057,48 +1067,54 @@ class _CommentsViewState extends State<CommentsView> {
                 child: Md3PullToRefresh(
                   onRefresh: () => _fetchComments(silent: true),
                   child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8,
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
-                  itemCount: displayItems.length + (_activeHasMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == displayItems.length) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: _isLoadingMore
-                              ? M3ELoadingIndicator(
-                                  constraints: BoxConstraints.tightFor(width: 24, height: 24,
+                    itemCount: displayItems.length + (_activeHasMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == displayItems.length) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: _isLoadingMore
+                                ? M3ELoadingIndicator(
+                                    constraints: BoxConstraints.tightFor(
+                                      width: 24,
+                                      height: 24,
                                     ),
-                                  color: indicatorColor,
+                                    color: indicatorColor,
                                   )
-                              : TextButton(
-                                  onPressed: _loadMore,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: primaryTextColor,
+                                : TextButton(
+                                    onPressed: _loadMore,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: primaryTextColor,
+                                    ),
+                                    child: const Text('加载更多'),
                                   ),
-                                  child: const Text('加载更多'),
-                                ),
-                        ),
-                      );
-                    }
-
-                    final item = displayItems[index];
-                    if (item.isHeader) {
-                      return _buildSectionHeader(item.headerTitle!, primaryTextColor,
+                          ),
                         );
-                    }
-                    return _buildCommentItem(
-                      item.comment!,
-                      primaryTextColor,
-                      secondaryTextColor,
-                      usernameColor,
-                      commentFontSize,
-                      replyFontSize,
-                    );
-                  },
-                ),
+                      }
+
+                      final item = displayItems[index];
+                      if (item.isHeader) {
+                        return _buildSectionHeader(
+                          item.headerTitle!,
+                          primaryTextColor,
+                        );
+                      }
+                      return _buildCommentItem(
+                        item.comment!,
+                        primaryTextColor,
+                        secondaryTextColor,
+                        usernameColor,
+                        commentFontSize,
+                        replyFontSize,
+                      );
+                    },
                   ),
+                ),
               ),
             ),
             // 输入框内联在列表下方并常驻（showComposer=false 时整块不存在）
@@ -1256,11 +1272,10 @@ class _CommentsViewState extends State<CommentsView> {
           Flexible(
             child: Text(
               comment.username,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(
-                    color: usernameColor,
-                    fontWeight: FontWeight.w500,
-                  ),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: usernameColor,
+                fontWeight: FontWeight.w500,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1345,8 +1360,9 @@ class _CommentsViewState extends State<CommentsView> {
                     floorState?.expanded == true
                         ? '收起回复'
                         : '查看${comment.replyCount}条回复',
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: usernameColor),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: usernameColor),
                   ),
                 ],
               ),
@@ -1356,21 +1372,20 @@ class _CommentsViewState extends State<CommentsView> {
             const SizedBox(width: 16),
           if (widget.showComposer || widget.onReplyComment != null)
             GestureDetector(
-            onTap: () => _beginReply(CommentReplyTarget(top: comment)),
-            child: Row(
-              children: [
-                Icon(Icons.reply, size: 14, color: usernameColor),
-                const SizedBox(width: 4),
-                Text(
-                  '回复',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: usernameColor),
-                ),
-              ],
+              onTap: () => _beginReply(CommentReplyTarget(top: comment)),
+              child: Row(
+                children: [
+                  Icon(Icons.reply, size: 14, color: usernameColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    '回复',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: usernameColor),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     ];
@@ -1401,9 +1416,7 @@ class _CommentsViewState extends State<CommentsView> {
                 children: [
                   _buildFloorCollapseHandle(
                     onTap: () => _toggleFloor(comment),
-                    lineColor: secondaryTextColor.withValues(
-                      alpha: 0.28,
-                    ),
+                    lineColor: secondaryTextColor.withValues(alpha: 0.28),
                     iconColor: usernameColor,
                   ),
                   const SizedBox(width: 8),
@@ -1620,8 +1633,9 @@ class _CommentsViewState extends State<CommentsView> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Center(
                 child: M3ELoadingIndicator(
-                    constraints: BoxConstraints.tightFor(width: 16, height: 16),
-                    color: usernameColor),
+                  constraints: BoxConstraints.tightFor(width: 16, height: 16),
+                  color: usernameColor,
+                ),
               ),
             ),
           // 空状态
@@ -1650,9 +1664,8 @@ class _CommentsViewState extends State<CommentsView> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
                           state.message.contains('失败') ? '加载失败，点击重试' : '加载更多回复',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.labelSmall?.copyWith(color: usernameColor),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: usernameColor),
                         ),
                       ),
                     )
@@ -1662,9 +1675,8 @@ class _CommentsViewState extends State<CommentsView> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
                           state.message.contains('失败') ? '加载失败，点击重试' : '加载更多回复',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.labelSmall?.copyWith(color: usernameColor),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: usernameColor),
                         ),
                       ),
                     ),
@@ -1712,8 +1724,7 @@ class _CommentsViewState extends State<CommentsView> {
       padding: EdgeInsets.only(
         top: 6,
         bottom: 6,
-        left:
-            node.depth.clamp(0, _maxReplyIndentDepth) * _replyIndentPerDepth,
+        left: node.depth.clamp(0, _maxReplyIndentDepth) * _replyIndentPerDepth,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1770,7 +1781,8 @@ class _CommentsViewState extends State<CommentsView> {
                 const SizedBox(height: 2),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => _beginReply(CommentReplyTarget(top: top, reply: reply)),
+                  onTap: () =>
+                      _beginReply(CommentReplyTarget(top: top, reply: reply)),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

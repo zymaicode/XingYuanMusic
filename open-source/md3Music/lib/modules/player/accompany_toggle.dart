@@ -215,9 +215,7 @@ class _AccompanyToggleState extends State<AccompanyToggle> {
         : colorScheme.surfaceContainerHighest.withValues(alpha: 0.92);
     final fillColor = widget.amStyle ? Colors.white : colorScheme.primary;
     final iconOutside = widget.amStyle
-        ? (widget.active
-              ? Colors.white
-              : Colors.white.withValues(alpha: 0.45))
+        ? (widget.active ? Colors.white : Colors.white.withValues(alpha: 0.45))
         : (widget.active
               ? colorScheme.primary
               : colorScheme.onSurfaceVariant.withValues(alpha: 0.45));
@@ -232,7 +230,9 @@ class _AccompanyToggleState extends State<AccompanyToggle> {
         alignment: Alignment.bottomCenter,
         child: Semantics(
           label: widget.adjustable ? '伴唱音量' : '伴唱',
-          value: widget.adjustable ? '${(_dragMix * 100).round()}%' : (widget.active ? '已开启' : '已关闭'),
+          value: widget.adjustable
+              ? '${(_dragMix * 100).round()}%'
+              : (widget.active ? '已开启' : '已关闭'),
           slider: true,
           child: GestureDetector(
             key: const ValueKey('accompany-mix-track'),
@@ -245,9 +245,15 @@ class _AccompanyToggleState extends State<AccompanyToggle> {
             onLongPressCancel: widget.adjustable ? _collapse : null,
             // 展开后不必再长按：直接按住胶囊上下拖即可调整（折叠态不接管，
             // 避免在图标上误滑就改值）。
-            onVerticalDragStart: widget.adjustable ? _onVerticalDragStart : null,
-            onVerticalDragUpdate: widget.adjustable ? _onVerticalDragUpdate : null,
-            onVerticalDragEnd: widget.adjustable ? (_) => _onVerticalDragEnd() : null,
+            onVerticalDragStart: widget.adjustable
+                ? _onVerticalDragStart
+                : null,
+            onVerticalDragUpdate: widget.adjustable
+                ? _onVerticalDragUpdate
+                : null,
+            onVerticalDragEnd: widget.adjustable
+                ? (_) => _onVerticalDragEnd()
+                : null,
             onVerticalDragCancel: widget.adjustable ? _onVerticalDragEnd : null,
             child: Padding(
               padding: EdgeInsets.symmetric(
@@ -363,7 +369,8 @@ Widget buildAccompanyToggle({
           final player = context.read<PlayerProvider>();
           final song = player.currentSong;
           final onDevice = source == AccompanySource.onDevice;
-          final usable = !zenMode &&
+          final usable =
+              !zenMode &&
               song != null &&
               switch (source) {
                 // 端侧分离作用在当前播放的那条轨道上，与来源无关；

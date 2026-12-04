@@ -18,16 +18,21 @@ import '../../core/utils/lyric_wrap_plan.dart';
 
 class LyricsView extends StatefulWidget {
   final String lyrics;
+
   /// 已解析的结构化歌词，仅用于补充翻译/罗马音副行。
   final List<LyricLine>? parsedLyrics;
+
   /// 静态初始位置（未提供 [positionListenable] 时使用）
   final Duration position;
+
   /// 播放位置 listenable：提供后内部订阅，仅当前行变化时重建歌词，
   /// 不再由外层每 ~200ms 因 position 通知强制重建整棵歌词（性能优化）。
   final ValueListenable<Duration>? positionListenable;
+
   /// 对 [positionListenable] 的位置做二次校正（如在线歌词时间偏移），可为 null。
   final Duration Function(Duration)? adaptPosition;
   final ValueChanged<Duration> onSeek;
+
   /// 是否启用双击跳转（开启后单击不跳转，双击才跳转）
   final bool doubleTapToJump;
 
@@ -53,6 +58,7 @@ class LyricsViewState extends State<LyricsView> {
   bool _hasRoma = false;
   int _currentLineIndex = -1;
   bool _forceScroll = false;
+
   /// 内部生效的当前位置：由 [LyricsView.position] 或 [positionListenable] 提供
   Duration _effPosition = Duration.zero;
 
@@ -68,6 +74,7 @@ class LyricsViewState extends State<LyricsView> {
   // 长歌词行（如英文整句）换行后行高自适应缓存：
   // 每行高度按实际换行数测量，滚动用累计偏移；避免每帧 TextPainter 重测。
   bool _layoutDirty = true;
+
   /// 只需按当前「副行显示范围」重排行高（文本测量结果未变）。
   ///
   /// 与 [_layoutDirty] 分开是为了避免每次切行都重跑 N 次 `TextPainter.layout`：
@@ -201,10 +208,8 @@ class LyricsViewState extends State<LyricsView> {
     if (widget.positionListenable == null) {
       _effPosition = widget.position;
     }
-    final metadataChanged = !identical(
-          oldWidget.parsedLyrics,
-          widget.parsedLyrics,
-        ) &&
+    final metadataChanged =
+        !identical(oldWidget.parsedLyrics, widget.parsedLyrics) &&
         !listEquals(oldWidget.parsedLyrics, widget.parsedLyrics);
     if (oldWidget.lyrics != widget.lyrics || metadataChanged) {
       _parseLyrics();
@@ -327,7 +332,8 @@ class LyricsViewState extends State<LyricsView> {
             _parsedLyrics.add(
               _LyricLine(
                 timestamp: Duration(
-                  milliseconds: minutes * 60000 + seconds * 1000 + millis - offsetMs,
+                  milliseconds:
+                      minutes * 60000 + seconds * 1000 + millis - offsetMs,
                 ),
                 text: text,
               ),
@@ -350,7 +356,8 @@ class LyricsViewState extends State<LyricsView> {
         _parsedLyrics.add(
           _LyricLine(
             timestamp: Duration(
-              milliseconds: minutes * 60000 + seconds * 1000 + millis - offsetMs,
+              milliseconds:
+                  minutes * 60000 + seconds * 1000 + millis - offsetMs,
             ),
             text: text,
           ),
@@ -452,8 +459,8 @@ class LyricsViewState extends State<LyricsView> {
       var bestDelta = 501;
       for (var i = 0; i < metadata.length; i++) {
         if (used.contains(i)) continue;
-        final delta =
-            (metadata[i].startTime - line.timestamp.inMilliseconds).abs();
+        final delta = (metadata[i].startTime - line.timestamp.inMilliseconds)
+            .abs();
         if (delta <= 500 && delta < bestDelta) {
           bestIndex = i;
           bestDelta = delta;
@@ -514,8 +521,10 @@ class LyricsViewState extends State<LyricsView> {
     // 行高自适应后各行高度不同，用累计偏移定位当前行顶部
     final targetOffset =
         _topPadding + _lineTopOffsets[index] - viewportHeight * 0.4;
-    final clampedOffset =
-        targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent);
+    final clampedOffset = targetOffset.clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
 
     if (jump) {
       _scrollController.jumpTo(clampedOffset);
@@ -565,10 +574,12 @@ class LyricsViewState extends State<LyricsView> {
     final bool balanced = _prefs.lineBalance;
     // Windows 使用内置字体（单档 Medium 500）时，请求字重高于 500 一律回落，
     // 避免假粗体合成（见 WindowsDefaultFont.bundledAwareFontWeight）。
-    final FontWeight clampedWeight =
-        WindowsDefaultFont.bundledAwareFontWeight(_prefs.fontWeight);
-    final FontWeight clampedOther =
-        WindowsDefaultFont.bundledAwareFontWeight(_prefs.otherFontWeight);
+    final FontWeight clampedWeight = WindowsDefaultFont.bundledAwareFontWeight(
+      _prefs.fontWeight,
+    );
+    final FontWeight clampedOther = WindowsDefaultFont.bundledAwareFontWeight(
+      _prefs.otherFontWeight,
+    );
     final TextStyle mainStyle = TextStyle(
       fontSize: fontSize,
       height: wrapHeight,
@@ -856,8 +867,9 @@ class LyricsViewState extends State<LyricsView> {
                 // tv: 焦点行沿用本页既有的「当前行 / 非当前行」配色体系
                 // （见下方 AnimatedDefaultTextStyle 的 isCurrent 分支），
                 // 不新增第二套视觉。
-                final int? tvFocusedIndex =
-                    kTvBuild ? _tvFocus?.focusedIndex : null;
+                final int? tvFocusedIndex = kTvBuild
+                    ? _tvFocus?.focusedIndex
+                    : null;
                 final isCurrent =
                     index == _currentLineIndex || index == tvFocusedIndex;
                 final line = _parsedLyrics[index];
@@ -891,17 +903,19 @@ class LyricsViewState extends State<LyricsView> {
                             fontSize: isCurrent ? fontSize : otherFontSize,
                             fontWeight: isCurrent
                                 ? WindowsDefaultFont.bundledAwareFontWeight(
-                                    prefs.fontWeight)
+                                    prefs.fontWeight,
+                                  )
                                 : WindowsDefaultFont.bundledAwareFontWeight(
-                                    prefs.otherFontWeight),
+                                    prefs.otherFontWeight,
+                                  ),
                             fontFamily: fontFamily,
                             color: lyricTextColor == null
                                 ? (isCurrent
-                                    ? colorScheme.primary
-                                    : defaultInactiveColor)
+                                      ? colorScheme.primary
+                                      : defaultInactiveColor)
                                 : (isCurrent
-                                    ? lyricTextColor
-                                    : lyricTextColor.withValues(alpha: 0.7)),
+                                      ? lyricTextColor
+                                      : lyricTextColor.withValues(alpha: 0.7)),
                             // 与 _ensureLayout 的测量保持一致（换行内部行距）
                             height: _wrapLineHeight,
                           ),
@@ -929,12 +943,17 @@ class LyricsViewState extends State<LyricsView> {
                                 height: _auxiliaryLineHeight,
                                 fontWeight:
                                     WindowsDefaultFont.bundledAwareFontWeight(
-                                  prefs.otherFontWeight),
+                                      prefs.otherFontWeight,
+                                    ),
                                 fontFamily: fontFamily,
                                 color: lyricTextColor == null
                                     ? (isCurrent
-                                        ? colorScheme.primary.withValues(alpha: 0.7)
-                                        : defaultInactiveColor.withValues(alpha: 0.7))
+                                          ? colorScheme.primary.withValues(
+                                              alpha: 0.7,
+                                            )
+                                          : defaultInactiveColor.withValues(
+                                              alpha: 0.7,
+                                            ))
                                     : lyricTextColor.withValues(
                                         alpha: isCurrent ? 0.7 : 0.5,
                                       ),

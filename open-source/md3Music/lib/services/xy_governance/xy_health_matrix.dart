@@ -31,8 +31,10 @@ class XyHealthMatrix {
   static bool _rustTried = false;
 
   /// 运行时 kill switch：--dart-define=XY_RUST_GOV=false 可关闭
-  static const bool _rustEnabled =
-      bool.fromEnvironment('XY_RUST_GOV', defaultValue: true);
+  static const bool _rustEnabled = bool.fromEnvironment(
+    'XY_RUST_GOV',
+    defaultValue: true,
+  );
 
   /// 获取 Rust 实例（首次调用时尝试加载）。
   static XyRustGovernance? get rust {
@@ -40,9 +42,11 @@ class XyHealthMatrix {
     if (!_rustTried) {
       _rustTried = true;
       _rust = XyRustGovernance.load();
-      debugPrint(_rust != null
-          ? '[XyGov] Rust 治理层已加载 v' + _rust!.version
-          : '[XyGov] Rust 未加载，使用 Dart 实现');
+      debugPrint(
+        _rust != null
+            ? '[XyGov] Rust 治理层已加载 v' + _rust!.version
+            : '[XyGov] Rust 未加载，使用 Dart 实现',
+      );
     }
     return _rust;
   }

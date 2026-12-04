@@ -179,8 +179,10 @@ class _MvDanmakuInputBarState extends State<MvDanmakuInputBar> {
                 counterText: '',
                 hintText: widget.sending ? '发送中…' : '发条弹幕…',
                 border: const OutlineInputBorder(),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
             ),
           ),
