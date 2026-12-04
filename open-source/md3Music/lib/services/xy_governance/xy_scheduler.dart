@@ -6,6 +6,7 @@ import '../lin/lin_runtime.dart';
 import 'xy_candidate_pool.dart';
 import 'xy_governance_store.dart';
 import 'xy_health_matrix.dart';
+import 'xy_url_probe.dart';
 
 /// [XY] 智能调度器
 ///
@@ -145,6 +146,38 @@ class XyScheduler {
                 (r['data']?['url'] as String?);
 
             if (ok && url != null && url.isNotEmpty) {
+              // [XY] 内容级探测：改为异步后台执行（性能优化）
+              //
+              // 同步探测会让每次取址多花 2.5 秒（实测 529ms -> 3034ms）。
+              // 用户不该为「健康度准确性」买单。
+              //
+              // 改为：先返回 URL 给播放器（用户零等待），
+              //      后台探测，失败则修正健康度（下次不会被优先选中）。
+              //
+              // 代价：死链要等一次播放失败才会被降权（延迟一个播放周期）。
+              // 收益：用户感知零成本。
+              unawaited(() async {
+                try {
+                  final probed = await XyUrlProbe.instance.probe(url);
+                  if (probed == false) {
+                    _health.recordFail(
+                      cand.source,
+                      cand.platform,
+                      reason: 'url_dead',
+                    );
+                    XyGovernanceStore.instance.markDirty();
+                    log(
+                      '  DEAD ' +
+                          cand.source +
+                          '/' +
+                          cand.platform +
+                          ' (后台探测失败，已降权)',
+                    );
+                  }
+                } catch (_) {
+                  // 后台任务异常不影响主流程
+                }
+              }());
               _health.recordOk(cand.source, cand.platform, latencyMs: elapsed);
               XyGovernanceStore.instance.markDirty();
               log(
