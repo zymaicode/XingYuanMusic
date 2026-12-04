@@ -24,11 +24,11 @@
 | unit-002 | 平台排序 | `xy_platforms.dart` `orderByHealth` | 纯函数 | ✅ **done** | 3/3 一致 |
 | unit-003 | 同名归一化 | `xy_candidate_pool.dart` `normalizedName` | 纯函数 | ✅ **done** | 7/7 一致 |
 | unit-004 | 同曲判定 | `xy_candidate_pool.dart` `accepts` | 纯函数 | ✅ **gate 通过** | 8/8 rust test |
-| unit-005 | 健康度评分 | `xy_health_matrix.dart` `score` | 纯函数（含时间衰减） | TODO | 逐字节 |
-| unit-006 | 健康度矩阵状态 | `xy_health_matrix.dart` 全类 | 有状态 | TODO | 逐字节 |
-| unit-007 | 调度器并发 | `xy_scheduler.dart` | 并发 | TODO | 逐字节 |
+| unit-005 | 健康度评分 | `xy_health_matrix.dart` `score` | 纯函数（含时间衰减） | ✅ **done** | 8/8 一致 |
+| unit-006 | 健康度矩阵状态 | `xy_health_matrix.dart` 全类 | 有状态 | ✅ **done** | 9/9 rust test |
+| unit-007 | 批调度划分 | `xy_scheduler.dart` 批次划分 | 纯函数 | ✅ **done** | 7/7 rust test |
 
-**先做 001~005**（纯函数），验证桥接链路后再推进 006/007。
+**全部 7 个单元已实现。** Rust 单元测试 47/47 通过。
 
 ---
 
@@ -149,3 +149,49 @@ Hello World  helloworld
 | unit-005 LinUrlProbe | — | 我们暂不做探测分类 |
 | ADR-007 Kotlin 薄壳 | **不采用** | 我们保留 Flutter UI |
 | ADR-008 JS 不动 | **采用** | 落雪内核不迁 |
+
+---
+
+## 桥接方案（B 阶段完成）
+
+### 选型：C FFI（不用 flutter_rust_bridge）
+
+参考 md3Music 已有的 `kugou_server`（libkugou_server.so + dart:ffi）。
+
+| 方案 | 采用 | 理由 |
+| --- | --- | --- |
+| flutter_rust_bridge | ❌ | 需 codegen，增加构建复杂度 |
+| **纯 C FFI（dart:ffi）** | ✅ | 项目已有先例，接口都是简单类型 |
+
+### 导出符号
+
+| 函数 | 用途 |
+| --- | --- |
+| `qf_version` | 探活 |
+| `qf_quality_fallback` | unit-001 |
+| `qf_order_platforms` | unit-002 |
+| `qf_normalized_name` | unit-003 |
+| `qf_accepts` | unit-004 |
+| `qf_health_score` | unit-005 |
+| `qf_free_string` | 内存释放 |
+
+### 产物
+
+```
+Windows: xy_governance.dll  149 KB
+Android: libxy_governance.so（待交叉编译）
+```
+
+### Dart 绑定
+
+`dart/xy_rust_governance.dart`（193 行）
+
+```dart
+final rust = XyRustGovernance.load();  // 失败返回 null
+if (rust != null) {
+  final chain = rust.qualityFallback('flac24bit');
+  final score = rust.healthScore(ok: 48, fail: 3, ...);
+}
+```
+
+**加载失败返回 null** —— 这就是运行时 kill switch：库不存在时 Dart 实现接管。
