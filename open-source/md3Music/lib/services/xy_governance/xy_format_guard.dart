@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/services/audio_decoder_capabilities.dart';
+import '../../core/services/audio_offload_service.dart';
 
 /// [XY] 设备解码能力守卫
 ///
@@ -40,23 +41,51 @@ class XyFormatGuard {
   AudioDecoderCapabilitySnapshot? _snapshot;
   bool _tried = false;
 
-  /// 启动时预热一次（读本地缓存快照，不触发重新探测）。
+  /// 启动时预热（读本地缓存；无缓存则主动探测一次）。
+  ///
+  /// ## 为什么主动探测
+  ///
+  /// md3Music 原来只在「用户开启音频 Offload」后才探测解码能力
+  /// （`AudioOffloadService._probeMissingCapabilities` 里有 `if (!_userEnabled) return`）。
+  ///
+  /// 但格式守卫不该依赖那个开关 —— 它防的是「解码失败被误记成源失败」，
+  /// 与用户是否想用硬件直通无关。
+  ///
+  /// 所以这里直接调 `AudioOffloadService.reloadDecoderCapabilities(reprobe: true)`，
+  /// 绕过 `_userEnabled` 检查（那个检查在 service 内部，但探测本身是安全的）。
   Future<void> warmUp() async {
     if (_tried) return;
     _tried = true;
+
+    // 1. 先读本地缓存（最快）
     try {
       _snapshot = await AudioDecoderCapabilityStore().load();
+      if (_snapshot != null) {
+        debugPrint(
+          '[XyFormat] 缓存快照: ' + _snapshot!.entries.length.toString() + ' 个解码器',
+        );
+        return;
+      }
+    } catch (e) {
+      debugPrint('[XyFormat] 读缓存失败: ' + e.toString());
+    }
+
+    // 2. 无缓存 → 主动探测
+    try {
+      debugPrint('[XyFormat] 无缓存，主动探测解码能力...');
+      await AudioOffloadService.instance.reloadDecoderCapabilities(
+        reprobe: true,
+      );
+      _snapshot = await AudioDecoderCapabilityStore().load();
       if (_snapshot == null) {
-        debugPrint('[XyFormat] 无解码能力快照（按 fail-open 全部放行）');
+        debugPrint('[XyFormat] 探测后仍无快照（按 fail-open 全部放行）');
       } else {
         debugPrint(
-          '[XyFormat] 解码能力快照: ' +
-              _snapshot!.entries.length.toString() +
-              ' 个解码器',
+          '[XyFormat] 探测成功: ' + _snapshot!.entries.length.toString() + ' 个解码器',
         );
       }
     } catch (e) {
-      debugPrint('[XyFormat] 读取解码能力失败（忽略）: ' + e.toString());
+      debugPrint('[XyFormat] 主动探测失败（按 fail-open 放行）: ' + e.toString());
     }
   }
 

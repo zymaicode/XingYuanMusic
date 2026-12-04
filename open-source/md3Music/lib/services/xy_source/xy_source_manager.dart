@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../xy_governance/xy_source_validator.dart';
 import 'xy_source_updater.dart';
 
 /// [XY] 音源脚本管理器
@@ -55,6 +56,17 @@ class XySourceManager {
     try {
       final text = await rootBundle.loadString('$_assetPrefix$name.js');
       if (text.isNotEmpty) {
+        // [XY] 加载前校验脚本合法性
+        final validation = XySourceValidator.validate(text);
+        if (!validation.ok) {
+          debugPrint(
+            '[XySource] ' + name + ' 校验失败: ' + validation.errors.join('; '),
+          );
+          return null;
+        }
+        debugPrint(
+          '[XySource] ' + name + ' 校验通过（' + (validation.name ?? name) + '）',
+        );
         _loaded[name] = text;
         debugPrint('[XySource] $name 来自 asset（${text.length} 字符）');
         return text;

@@ -26,6 +26,7 @@
 | [ERR-0003](errors/ERR-0003-rust-lazy-load-timing.md) | Rust 加载依赖业务数据 | 中 | 惰性加载不能依赖数据路径 |
 | [ERR-0004](errors/ERR-0004-android-strip-symbols.md) | strip 剥掉 FFI 符号 | 高 | 用 `--strip-debug` 不是 `--strip-unneeded` |
 | [ERR-0005](errors/ERR-0005-process-log-confusion.md) | 新旧进程日志混淆 | 低 | 排查前先确认 PID 和前台包 |
+| [ERR-0006](errors/ERR-0006-validator-too-strict.md) | 校验规则误杀混淆脚本 | 高 | 混淆是常态，校验要宽松 |
 
 ---
 
