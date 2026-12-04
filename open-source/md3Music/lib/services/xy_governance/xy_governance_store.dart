@@ -48,6 +48,9 @@ class XyGovernanceStore {
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
+
+    // [XY] 主动探活 Rust（不依赖业务数据积累）
+    XyHealthMatrix.warmUp();
     try {
       final f = await _file();
       if (!await f.exists()) {

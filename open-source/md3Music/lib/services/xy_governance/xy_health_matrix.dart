@@ -51,6 +51,22 @@ class XyHealthMatrix {
     return _rust;
   }
 
+  /// 主动探活 Rust（启动时调用一次）。
+  ///
+  /// ## 为什么需要这个
+  ///
+  /// 原来只在 score() 里惰性加载，但 score() 在无数据时提前返回 0.5，
+  /// **从不触碰 Rust**。首次装 App 或清空健康度后，Rust 永远不加载，
+  /// 直到用户播放足够多首歌才有数据。
+  ///
+  /// 这是真实的架构缺陷 —— Rust 加载时机不该依赖业务数据积累。
+  static void warmUp() {
+    final r = rust;
+    if (r != null) {
+      debugPrint('[XyGov] Rust 探活完成，评分将走 Rust');
+    }
+  }
+
   /// 格子键：'源|平台'，如 'fish|kg'
   final Map<String, _Cell> _cells = <String, _Cell>{};
 
