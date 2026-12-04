@@ -71,7 +71,7 @@ class XyScheduler {
     //
     // 策略：按健康度分 4 个一批，一批内并发，首个成功者胜出。
     // 批次串行保证「健康度高的先有机会」，批内并发保证速度。
-    const int batchSize = 4;
+    // batchSize 在 usable 构建后计算
     final usable = <XyCandidate>[];
     for (final cand in ranked) {
       if (_health.isPoisoned(cand.source)) {
@@ -98,6 +98,13 @@ class XyScheduler {
         failure: '无可用候选',
       );
     }
+
+    final int batchSize = _computeBatchSize(usable);
+    log('动态批次大小: ' +
+        batchSize.toString() +
+        '（候选 ' +
+        usable.length.toString() +
+        ' 个）');
 
     // 按批处理
     for (var i = 0; i < usable.length; i += batchSize) {
@@ -214,6 +221,46 @@ class XyScheduler {
       attemptLog: attemptLog,
       failure: '所有候选均失败',
     );
+  }
+
+  /// [XY] 动态批大小（C 阶段优化）
+  ///
+  /// ## 为什么要动态
+  ///
+  /// 固定 4 有几个问题：
+  ///
+  /// | 场景 | 固定 4 的问题 |
+  /// | --- | --- |
+  /// | 只有 2 个候选 | 批大小 4 无意义，1 批就够 |
+  /// | 有 19 个候选 | 要 5 批串行，最坏 5×25s |
+  /// | 全是低分源 | 大量并发只是浪费，反正都慢 |
+  /// | 有高分源 | 应该小批快试，别等慢的 |
+  ///
+  /// ## 策略
+  ///
+  /// ```
+  /// 候选数 <= 2        -> 全部并发（无意义分批）
+  /// 有强源（分 >= 0.8）-> 批 3（快速试强源）
+  /// 中等待（0.5~0.8）   -> 批 5（平衡）
+  /// 全弱（< 0.5）       -> 批 8（要么都慢，不如多试）
+  /// 候选数 <= 8        -> 全部并发（不值得分批）
+  /// ```
+  int _computeBatchSize(List<XyCandidate> usable) {
+    final n = usable.length;
+    if (n <= 2) return n; // 全并发
+    if (n <= 8) return n; // 不值得分批
+
+    // 取前 4 个的平均分作为「这批候选的质量画像」
+    final top = usable.take(4).toList();
+    var sum = 0.0;
+    for (final c in top) {
+      sum += _health.score(c.source, c.platform);
+    }
+    final avg = sum / top.length;
+
+    if (avg >= 0.8) return 3; // 有强源，小批快试
+    if (avg >= 0.5) return 5; // 中等，平衡
+    return 8; // 全弱，多试几个
   }
 
   /// 健康度快照（调试用）。

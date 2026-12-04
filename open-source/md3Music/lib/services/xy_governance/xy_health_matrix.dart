@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'xy_rust_governance.dart';
+
 /// [XY] 音源健康度矩阵
 ///
 /// ## 为什么是「矩阵」而不是「每源一个分」
@@ -21,6 +23,29 @@ import 'package:flutter/foundation.dart';
 class XyHealthMatrix {
   XyHealthMatrix._();
   static final XyHealthMatrix instance = XyHealthMatrix._();
+
+  /// [XY] Rust 治理层实例（null 表示未加载，回退 Dart 实现）
+  ///
+  /// 惰性加载、只尝试一次、失败静默降级。
+  static XyRustGovernance? _rust;
+  static bool _rustTried = false;
+
+  /// 运行时 kill switch：--dart-define=XY_RUST_GOV=false 可关闭
+  static const bool _rustEnabled =
+      bool.fromEnvironment('XY_RUST_GOV', defaultValue: true);
+
+  /// 获取 Rust 实例（首次调用时尝试加载）。
+  static XyRustGovernance? get rust {
+    if (!_rustEnabled) return null;
+    if (!_rustTried) {
+      _rustTried = true;
+      _rust = XyRustGovernance.load();
+      debugPrint(_rust != null
+          ? '[XyGov] Rust 治理层已加载 v' + _rust!.version
+          : '[XyGov] Rust 未加载，使用 Dart 实现');
+    }
+    return _rust;
+  }
 
   /// 格子键：'源|平台'，如 'fish|kg'
   final Map<String, _Cell> _cells = <String, _Cell>{};
@@ -114,8 +139,29 @@ class XyHealthMatrix {
   double score(String source, String platform) {
     if (isPoisoned(source)) return 0;
     if (isCooling(source, platform)) return 0;
+
     final c = _cells[_key(source, platform)];
     if (c == null || c.total == 0) return 0.5;
+
+    // [XY] 优先走 Rust（纯函数，无状态；失败则回退 Dart）
+    //
+    // 时间戳必须由 Dart 侧传，两边同一时刻才能逐字节一致（ADR-003）。
+    final r = XyHealthMatrix.rust;
+    if (r != null) {
+      try {
+        return r.healthScore(
+          ok: c.ok,
+          fail: c.fail,
+          avgLatencyMs: c.avgLatencyMs,
+          lastFailMs: c.lastFail?.millisecondsSinceEpoch,
+          isPoisoned: false, // 已在上面提前返回
+          isCooling: false, // 已在上面提前返回
+          nowMs: DateTime.now().millisecondsSinceEpoch,
+        );
+      } catch (e) {
+        debugPrint('[XyGov] Rust 评分失败，回退 Dart: ' + e.toString());
+      }
+    }
 
     // 成功率（权重 0.7）
     final successRate = c.ok / c.total;

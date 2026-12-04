@@ -15,4 +15,6 @@ serde_json = "1"
 [profile.release]
 lto = true
 codegen-units = 1
-strip = true
+# [XY] 不 strip：保留 #[no_mangle] 导出符号供 dart:ffi 查找
+strip = false
+panic = "abort"
