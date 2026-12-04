@@ -778,20 +778,43 @@ class KugouProvider extends ChangeNotifier {
         }
       } else {
         // [XY] 歌曲搜索走落雪源（多源聚合 + 去重）；失败回落酷狗
+        // [XY] 流式搜索：每批结果立即显示，不用等全部完成
+        //
+        // 实测：24 组并发 5.8s 全部完成，但第一批约 1.2s 就有结果。
+        // 流式返回让用户 1.2s 看到内容，而不是盯着空列表等 5.8s。
+        var streamed = false;
         final xySongs = await XySearchBridge.instance.searchSongs(
           keywords,
           limit: 30,
           onLog: (s) {
             if (kDebugMode) debugPrint(s);
           },
+          onPartial: (partial) {
+            if (partial.isEmpty) return;
+            // 首批到达：立刻替换列表
+            _searchResults = KugouSearchResult(
+              songs: partial,
+              total: partial.length,
+            );
+            if (!streamed) {
+              streamed = true;
+              if (kDebugMode) {
+                debugPrint(
+                  '[XySearch] 流式首批 ' + partial.length.toString() + ' 条已显示',
+                );
+              }
+            }
+            notifyListeners();
+          },
         );
         if (xySongs != null && xySongs.isNotEmpty) {
+          // 最终结果（通常与最后一次流式回调相同）
           _searchResults = KugouSearchResult(
             songs: xySongs,
             total: xySongs.length,
           );
-        } else {
-          // 回退酷狗
+        } else if (!streamed) {
+          // 落雪完全失败且没有流式结果 → 回退酷狗
           final result = await _apiClient.search(
             keywords,
             type: type,

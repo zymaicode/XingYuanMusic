@@ -39,6 +39,20 @@ class XySearchBridge {
     String keywords, {
     int limit = 30,
     void Function(String)? onLog,
+
+    /// [XY] 每完成一批即回调（流式返回，先到的先显示）。
+    ///
+    /// ## 为什么需要
+    ///
+    /// 24 组并发搜索耗时 5.8s。用户看着空列表等 5.8s 体验很差。
+    /// 分批返回后，第一批（4 组）约 1.2s 就能出结果，用户立刻看到内容。
+    ///
+    /// ## 语义
+    ///
+    /// - 每次回调的是**当前累计**的完整列表（已去重），不是增量
+    /// - 调用方直接替换 UI 列表即可，不用自己合并
+    /// - 最终仍返回完整列表（可能与最后一次回调相同）
+    void Function(List<KugouSongDetail> partial)? onPartial,
   }) async {
     final bridge = XyPlaybackBridge.instance;
     if (!await bridge.ensureReady()) {
@@ -139,6 +153,11 @@ class XySearchBridge {
             collected.add(song);
           }
         }
+      }
+
+      // [XY] 流式返回：本批结果立即给调用方
+      if (collected.isNotEmpty) {
+        onPartial?.call(List<KugouSongDetail>.from(collected));
       }
     }
 
