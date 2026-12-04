@@ -6,23 +6,47 @@ import '../xy_governance/xy_platforms.dart';
 import 'xy_playback_bridge.dart';
 import 'xy_search_bridge.dart';
 
-/// [XY] 歌单桥接层
+/// [XY] 歌单桥接层 —— **当前未启用（能力储备）**
 ///
-/// ## 能力边界（实测）
+/// ## 状态：已实现但未接入
+///
+/// 本模块**未被任何地方调用**。原因不是遗漏，是架构不兼容。
+///
+/// ### 为什么不接入
+///
+/// md3Music 的 `Playlist` 模型字段全部对应**酷狗体系**：
+///
+/// ```
+/// listCreateUserid / listCreateListid / listCreateGid /
+/// subscribedListId / totalVer / isPri / sort
+/// ```
+///
+/// 而落雪的 `getPlaylist(platform, id)` 需要**自己平台的歌单 ID**
+/// （kw/tx/wy/mg 各自），与酷狗 ID 完全不通用。
+///
+/// 三条路都不通：
+///
+/// | 方案 | 问题 |
+/// | --- | --- |
+/// | 用落雪歌单替换 | 用户收藏全部失效 |
+/// | 双体系并存 | UI 要改造（违反零改动） |
+/// | 歌名反查 | 匹配率低，且不是用户收藏的那个 |
+///
+/// ### 保留的意义
+///
+/// 如果将来要支持「跨平台歌单搜索」（用户主动搜歌单，而非解析自己的收藏），
+/// 本模块可以直接用。届时只需在 UI 加一个入口，不需重写。
+///
+/// ### 能力边界（实测）
 ///
 /// | 能力 | 落雪支持 | 说明 |
 /// | --- | --- | --- |
-/// | 搜索歌曲 | ✅ | 走 user_api 脚本，已接入 |
-/// | 取播放地址 | ✅ | 走 user_api 脚本，已接入 |
-/// | 取歌词 | ✅ | 走 user_api 脚本，已接入 |
-/// | **解析歌单** | ✅ | 走 bundle 的 getPlaylist |
-/// | **搜索歌单** | ✅ | 走 bundle 的 searchPlaylist |
-/// | **榜单** | ❌ | bundle 未暴露 getLeaderboard，不可用 |
-///
-/// 榜单不可用是上游限制，不是我们的遗漏。
+/// | 解析歌单 | ✅ | bundle getPlaylist |
+/// | 搜索歌单 | ✅ | bundle searchPlaylist |
+/// | 榜单 | ❌ | bundle 未暴露 getLeaderboard |
 ///
 /// ## 可逆性
-/// 删除本文件 + 移除调用点 = 回到纯酷狗歌单。
+/// 删除本文件 = 移除未启用代码。无其他文件依赖它（已验证）。
 class XyPlaylistBridge {
   XyPlaylistBridge._();
   static final XyPlaylistBridge instance = XyPlaylistBridge._();
