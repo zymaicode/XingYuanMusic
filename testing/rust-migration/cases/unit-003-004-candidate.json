@@ -1,0 +1,120 @@
+{
+  "unit": "unit-003/004",
+  "name": "normalizedName + accepts",
+  "normalizeCases": [
+    {
+      "input": "晴天",
+      "expected": "晴天"
+    },
+    {
+      "input": "晴天 (Live)",
+      "expected": "晴天"
+    },
+    {
+      "input": "晴天（Live）",
+      "expected": "晴天"
+    },
+    {
+      "input": "晴天 [Live]",
+      "expected": "晴天"
+    },
+    {
+      "input": "晴天【Live】",
+      "expected": "晴天"
+    },
+    {
+      "input": "Hello World",
+      "expected": "helloworld"
+    },
+    {
+      "input": "  Spaces  ",
+      "expected": "spaces"
+    }
+  ],
+  "acceptsCases": [
+    {
+      "a": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 269
+      },
+      "b": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 270
+      },
+      "expected": true,
+      "note": "时长差1s"
+    },
+    {
+      "a": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 269
+      },
+      "b": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 272
+      },
+      "expected": false,
+      "note": "时长差3s > 2s"
+    },
+    {
+      "a": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 269
+      },
+      "b": {
+        "name": "晴天",
+        "singer": "蔡依林",
+        "dur": 269
+      },
+      "expected": false,
+      "note": "歌手无交集"
+    },
+    {
+      "a": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 269
+      },
+      "b": {
+        "name": "晴天",
+        "singer": "周杰伦/蔡依林",
+        "dur": 269
+      },
+      "expected": true,
+      "note": "歌手有交集"
+    },
+    {
+      "a": {
+        "name": "晴天 (Live)",
+        "singer": "周杰伦",
+        "dur": 269
+      },
+      "b": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 269
+      },
+      "expected": true,
+      "note": "归一化后同名"
+    },
+    {
+      "a": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": 269
+      },
+      "b": {
+        "name": "晴天",
+        "singer": "周杰伦",
+        "dur": null
+      },
+      "expected": true,
+      "note": "一方无时长则跳过检查"
+    }
+  ]
+}

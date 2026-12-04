@@ -59,10 +59,52 @@ class XyGovernanceStore {
       final json = jsonDecode(text);
       if (json is Map<String, dynamic>) {
         _matrix.restore(json);
+        // [XY] 校验历史毒源标记：如果有成功记录却仍被标记毒源，说明是旧逻辑残留，自动解除
+        _selfHealPoisoned();
         debugPrint('[XyGov] 已恢复健康度');
       }
     } catch (e) {
       debugPrint('[XyGov] 加载失败（忽略）: ' + e.toString());
+    }
+  }
+
+  /// 自愈：清理不合理的毒源标记。
+  ///
+  /// 判定依据：如果某源有任何 (源×平台) 组合存在成功记录（ok > 0），
+  /// 却仍在 poisoned 集合里，说明是旧版永久毒化逻辑的残留 —— 解除。
+  ///
+  /// 正常情况：永久毒化只应在源完全不可用时出现，不该有成功记录。
+  void _selfHealPoisoned() {
+    try {
+      final json = _matrix.export();
+      final poisoned = (json['poisoned'] as List?) ?? [];
+      if (poisoned.isEmpty) return;
+
+      final cells = json['cells'] as Map? ?? {};
+      final healed = <String>[];
+      for (final src in poisoned) {
+        final name = src.toString();
+        var hasSuccess = false;
+        for (final key in cells.keys) {
+          if (key.toString().startsWith(name + '|')) {
+            final c = cells[key] as Map?;
+            if (((c?['ok'] as num?)?.toInt() ?? 0) > 0) {
+              hasSuccess = true;
+              break;
+            }
+          }
+        }
+        if (hasSuccess) {
+          _matrix.clearPoison(name);
+          healed.add(name);
+        }
+      }
+      if (healed.isNotEmpty) {
+        debugPrint('[XyGov] 自愈：解除误标记的毒源 ' + healed.join(', '));
+        unawaited(flush());
+      }
+    } catch (e) {
+      debugPrint('[XyGov] 自愈失败: ' + e.toString());
     }
   }
 

@@ -31,3 +31,6 @@ Thumbs.db
 
 # 截图
 _screenshot_*.png
+
+# Rust 构建产物
+testing/rust-migration/rust/target/

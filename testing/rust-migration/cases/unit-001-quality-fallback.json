@@ -1,0 +1,62 @@
+{
+  "unit": "unit-001",
+  "name": "qualityFallback",
+  "cases": [
+    {
+      "input": "flac24bit",
+      "expected": [
+        "flac24bit",
+        "flac",
+        "320k",
+        "128k"
+      ]
+    },
+    {
+      "input": "flac",
+      "expected": [
+        "flac",
+        "320k",
+        "128k"
+      ]
+    },
+    {
+      "input": "320k",
+      "expected": [
+        "320k",
+        "128k"
+      ]
+    },
+    {
+      "input": "128k",
+      "expected": [
+        "128k"
+      ]
+    },
+    {
+      "input": "unknown",
+      "expected": [
+        "128k"
+      ]
+    },
+    {
+      "input": "",
+      "expected": [
+        "128k"
+      ]
+    },
+    {
+      "input": "FLAC24BIT",
+      "expected": [
+        "128k"
+      ],
+      "note": "大小写敏感，不匹配则回退 128k"
+    },
+    {
+      "input": "hires",
+      "expected": [
+        "128k"
+      ],
+      "note": "降级链不含 hires，回退 128k"
+    }
+  ]
+}

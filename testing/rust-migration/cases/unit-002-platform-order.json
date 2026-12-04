@@ -1,0 +1,64 @@
+{
+  "unit": "unit-002",
+  "name": "orderByHealth",
+  "cases": [
+    {
+      "input": {
+        "source": "fish",
+        "scores": {
+          "kg": 0.9,
+          "kw": 0.5,
+          "tx": 0.7,
+          "wy": 0.3,
+          "mg": 0.1
+        }
+      },
+      "expected": [
+        "kg",
+        "tx",
+        "kw",
+        "wy",
+        "mg"
+      ]
+    },
+    {
+      "input": {
+        "source": "huibq",
+        "scores": {
+          "kg": 0.1,
+          "kw": 0.9,
+          "tx": 0.5,
+          "wy": 0.7,
+          "mg": 0.3
+        }
+      },
+      "expected": [
+        "kw",
+        "wy",
+        "tx",
+        "mg",
+        "kg"
+      ]
+    },
+    {
+      "input": {
+        "source": "x",
+        "scores": {
+          "kg": 0.5,
+          "kw": 0.5,
+          "tx": 0.5,
+          "wy": 0.5,
+          "mg": 0.5
+        }
+      },
+      "expected": [
+        "kg",
+        "kw",
+        "tx",
+        "wy",
+        "mg"
+      ],
+      "note": "同分保持原顺序（稳定排序）"
+    }
+  ]
+}
