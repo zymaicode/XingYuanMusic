@@ -34,23 +34,25 @@ OrtValueTensor createTensorFromTypedData(TypedData data, List<int> shape) {
   final dtype = data is Float32List
       ? _dtFloat32
       : data is Uint8List
-          ? _dtUint8
-          : throw ArgumentError('只支持 Float32List / Uint8List，收到 ${data.runtimeType}');
+      ? _dtUint8
+      : throw ArgumentError(
+          '只支持 Float32List / Uint8List，收到 ${data.runtimeType}',
+        );
   final elemBytes = dtype == _dtFloat32 ? 4 : 1;
   var elementCount = 1;
   for (final s in shape) {
     elementCount *= s;
   }
   if (elementCount * elemBytes != data.lengthInBytes) {
-    throw ArgumentError(
-        '形状与数据长度不符：shape=$shape bytes=${data.lengthInBytes}');
+    throw ArgumentError('形状与数据长度不符：shape=$shape bytes=${data.lengthInBytes}');
   }
   final api = OrtEnv.instance.ortApiPtr.ref;
   final bytes = elementCount * elemBytes;
   final buf = calloc<ffi.Uint8>(bytes);
   // dart:ffi 的指针只给 `asTypedList`（ByteBuffer 才有 asUint8List）。
-  buf.asTypedList(bytes).setRange(
-      0, bytes, data.buffer.asUint8List(data.offsetInBytes, bytes));
+  buf
+      .asTypedList(bytes)
+      .setRange(0, bytes, data.buffer.asUint8List(data.offsetInBytes, bytes));
 
   final shapePtr = calloc<ffi.Int64>(shape.length);
   for (var i = 0; i < shape.length; i++) {
@@ -60,29 +62,41 @@ OrtValueTensor createTensorFromTypedData(TypedData data, List<int> shape) {
   final valuePtrPtr = calloc<ffi.Pointer<bg.OrtValue>>();
   ffi.Pointer<bg.OrtMemoryInfo>? memInfo;
   try {
-    _check(api.CreateCpuMemoryInfo.asFunction<
+    _check(
+      api.CreateCpuMemoryInfo.asFunction<
         bg.OrtStatusPtr Function(
-            int, int, ffi.Pointer<ffi.Pointer<bg.OrtMemoryInfo>>)>()(
-        bg.OrtAllocatorType.OrtDeviceAllocator, bg.OrtMemType.OrtMemTypeCPU,
-        memInfoPtrPtr));
+          int,
+          int,
+          ffi.Pointer<ffi.Pointer<bg.OrtMemoryInfo>>,
+        )
+      >()(
+        bg.OrtAllocatorType.OrtDeviceAllocator,
+        bg.OrtMemType.OrtMemTypeCPU,
+        memInfoPtrPtr,
+      ),
+    );
     memInfo = memInfoPtrPtr.value;
-    _check(api.CreateTensorWithDataAsOrtValue.asFunction<
+    _check(
+      api.CreateTensorWithDataAsOrtValue.asFunction<
         bg.OrtStatusPtr Function(
-            ffi.Pointer<bg.OrtMemoryInfo>,
-            ffi.Pointer<ffi.Void>,
-            int,
-            ffi.Pointer<ffi.Int64>,
-            int,
-            int,
-            ffi.Pointer<ffi.Pointer<bg.OrtValue>>)>()(
-      memInfo,
-      buf.cast(),
-      bytes,
-      shapePtr,
-      shape.length,
-      dtype,
-      valuePtrPtr,
-    ));
+          ffi.Pointer<bg.OrtMemoryInfo>,
+          ffi.Pointer<ffi.Void>,
+          int,
+          ffi.Pointer<ffi.Int64>,
+          int,
+          int,
+          ffi.Pointer<ffi.Pointer<bg.OrtValue>>,
+        )
+      >()(
+        memInfo,
+        buf.cast(),
+        bytes,
+        shapePtr,
+        shape.length,
+        dtype,
+        valuePtrPtr,
+      ),
+    );
     // 第二个参数是「数据缓冲区」：OrtValueTensor.release() 会 calloc.free 它。
     return OrtValueTensor(valuePtrPtr.value, buf.cast());
   } catch (_) {
@@ -94,8 +108,9 @@ OrtValueTensor createTensorFromTypedData(TypedData data, List<int> shape) {
     calloc.free(valuePtrPtr);
     // MemoryInfo 在 OrtValue 建好后即可释放（ORT 不持有它的引用）。
     if (memInfo != null && memInfo != ffi.nullptr) {
-      api.ReleaseMemoryInfo
-          .asFunction<void Function(ffi.Pointer<bg.OrtMemoryInfo>)>()(memInfo);
+      api.ReleaseMemoryInfo.asFunction<
+        void Function(ffi.Pointer<bg.OrtMemoryInfo>)
+      >()(memInfo);
     }
   }
 }
@@ -104,10 +119,15 @@ OrtValueTensor createTensorFromTypedData(TypedData data, List<int> shape) {
 Float32List floatTensorView(OrtValue tensor) {
   final pp = calloc<ffi.Pointer<ffi.Float>>();
   try {
-    _check(OrtEnv.instance.ortApiPtr.ref.GetTensorMutableData.asFunction<
-        bg.OrtStatusPtr Function(
-            ffi.Pointer<bg.OrtValue>, ffi.Pointer<ffi.Pointer<ffi.Void>>)>()(
-        tensor.ptr, pp.cast()));
+    _check(
+      OrtEnv.instance.ortApiPtr.ref.GetTensorMutableData
+          .asFunction<
+            bg.OrtStatusPtr Function(
+              ffi.Pointer<bg.OrtValue>,
+              ffi.Pointer<ffi.Pointer<ffi.Void>>,
+            )
+          >()(tensor.ptr, pp.cast()),
+    );
     return pp.value.asTypedList(tensor.elementCount);
   } finally {
     calloc.free(pp);
@@ -118,10 +138,15 @@ Float32List floatTensorView(OrtValue tensor) {
 Uint8List uint8TensorView(OrtValue tensor) {
   final pp = calloc<ffi.Pointer<ffi.Uint8>>();
   try {
-    _check(OrtEnv.instance.ortApiPtr.ref.GetTensorMutableData.asFunction<
-        bg.OrtStatusPtr Function(
-            ffi.Pointer<bg.OrtValue>, ffi.Pointer<ffi.Pointer<ffi.Void>>)>()(
-        tensor.ptr, pp.cast()));
+    _check(
+      OrtEnv.instance.ortApiPtr.ref.GetTensorMutableData
+          .asFunction<
+            bg.OrtStatusPtr Function(
+              ffi.Pointer<bg.OrtValue>,
+              ffi.Pointer<ffi.Pointer<ffi.Void>>,
+            )
+          >()(tensor.ptr, pp.cast()),
+    );
     return pp.value.asTypedList(tensor.elementCount);
   } finally {
     calloc.free(pp);
@@ -135,17 +160,27 @@ List<int> _dimensionsOf(
 ) {
   final countPtr = calloc<ffi.Size>();
   try {
-    _check(api.GetDimensionsCount.asFunction<
-            bg.OrtStatusPtr Function(
-                ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
-                ffi.Pointer<ffi.Size>)>()(info, countPtr));
+    _check(
+      api.GetDimensionsCount.asFunction<
+        bg.OrtStatusPtr Function(
+          ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
+          ffi.Pointer<ffi.Size>,
+        )
+      >()(info, countPtr),
+    );
     final dims = countPtr.value;
     if (dims == 0) return const <int>[];
     final dimBuf = calloc<ffi.Int64>(dims);
     try {
-      _check(api.GetDimensions.asFunction<
-          bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
-              ffi.Pointer<ffi.Int64>, int)>()(info, dimBuf, dims));
+      _check(
+        api.GetDimensions.asFunction<
+          bg.OrtStatusPtr Function(
+            ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
+            ffi.Pointer<ffi.Int64>,
+            int,
+          )
+        >()(info, dimBuf, dims),
+      );
       return List<int>.generate(dims, (i) => dimBuf[i]);
     } finally {
       calloc.free(dimBuf);
@@ -168,17 +203,26 @@ List<int>? sessionInputShape(OrtSession session, String inputName) {
   final sessionPtr = ffi.Pointer<bg.OrtSession>.fromAddress(session.address);
   final typeInfoPtrPtr = calloc<ffi.Pointer<bg.OrtTypeInfo>>();
   try {
-    _check(api.SessionGetInputTypeInfo.asFunction<
-            bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtSession>, int,
-                ffi.Pointer<ffi.Pointer<bg.OrtTypeInfo>>)>()(
-        sessionPtr, index, typeInfoPtrPtr));
-    final tensorInfoPtrPtr = calloc<ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>>();
+    _check(
+      api.SessionGetInputTypeInfo.asFunction<
+        bg.OrtStatusPtr Function(
+          ffi.Pointer<bg.OrtSession>,
+          int,
+          ffi.Pointer<ffi.Pointer<bg.OrtTypeInfo>>,
+        )
+      >()(sessionPtr, index, typeInfoPtrPtr),
+    );
+    final tensorInfoPtrPtr =
+        calloc<ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>>();
     try {
-      _check(api.CastTypeInfoToTensorInfo.asFunction<
-              bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtTypeInfo>,
-                  ffi.Pointer<
-                      ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>>)>()(
-          typeInfoPtrPtr.value, tensorInfoPtrPtr));
+      _check(
+        api.CastTypeInfoToTensorInfo.asFunction<
+          bg.OrtStatusPtr Function(
+            ffi.Pointer<bg.OrtTypeInfo>,
+            ffi.Pointer<ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>>,
+          )
+        >()(typeInfoPtrPtr.value, tensorInfoPtrPtr),
+      );
       final tensorInfo = tensorInfoPtrPtr.value;
       if (tensorInfo == ffi.nullptr) return null; // 非张量输入
       return _dimensionsOf(api, tensorInfo);
@@ -188,7 +232,8 @@ List<int>? sessionInputShape(OrtSession session, String inputName) {
   } finally {
     if (typeInfoPtrPtr.value != ffi.nullptr) {
       api.ReleaseTypeInfo.asFunction<
-          void Function(ffi.Pointer<bg.OrtTypeInfo>)>()(typeInfoPtrPtr.value);
+        void Function(ffi.Pointer<bg.OrtTypeInfo>)
+      >()(typeInfoPtrPtr.value);
     }
     calloc.free(typeInfoPtrPtr);
   }
@@ -200,25 +245,38 @@ extension OrtValueElementCount on OrtValue {
     final api = OrtEnv.instance.ortApiPtr.ref;
     final infoPtrPtr = calloc<ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>>();
     try {
-      _check(api.GetTensorTypeAndShape.asFunction<
-              bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtValue>,
-                  ffi.Pointer<ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>>)>()(
-          ptr, infoPtrPtr));
+      _check(
+        api.GetTensorTypeAndShape.asFunction<
+          bg.OrtStatusPtr Function(
+            ffi.Pointer<bg.OrtValue>,
+            ffi.Pointer<ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>>,
+          )
+        >()(ptr, infoPtrPtr),
+      );
       final info = infoPtrPtr.value;
       final countPtr = calloc<ffi.Size>();
       try {
-        _check(api.GetDimensionsCount.asFunction<
-                bg.OrtStatusPtr Function(
-                    ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
-                    ffi.Pointer<ffi.Size>)>()(info, countPtr));
+        _check(
+          api.GetDimensionsCount.asFunction<
+            bg.OrtStatusPtr Function(
+              ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
+              ffi.Pointer<ffi.Size>,
+            )
+          >()(info, countPtr),
+        );
         final dims = countPtr.value;
         if (dims == 0) return 0;
         final dimBuf = calloc<ffi.Int64>(dims);
         try {
-          _check(api.GetDimensions.asFunction<
+          _check(
+            api.GetDimensions.asFunction<
               bg.OrtStatusPtr Function(
-                  ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
-                  ffi.Pointer<ffi.Int64>, int)>()(info, dimBuf, dims));
+                ffi.Pointer<bg.OrtTensorTypeAndShapeInfo>,
+                ffi.Pointer<ffi.Int64>,
+                int,
+              )
+            >()(info, dimBuf, dims),
+          );
           var total = 1;
           for (var i = 0; i < dims; i++) {
             total *= dimBuf[i];
@@ -239,12 +297,15 @@ extension OrtValueElementCount on OrtValue {
 void _check(ffi.Pointer<bg.OrtStatus>? status) {
   if (status == null || status == ffi.nullptr) return;
   final api = OrtEnv.instance.ortApiPtr.ref;
-  final msg = api.GetErrorMessage.asFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<bg.OrtStatus>)>()(status)
-      .cast<Utf8>()
-      .toDartString();
-  api.ReleaseStatus
-      .asFunction<void Function(ffi.Pointer<bg.OrtStatus>)>()(status);
+  final msg =
+      api.GetErrorMessage.asFunction<
+            ffi.Pointer<ffi.Char> Function(ffi.Pointer<bg.OrtStatus>)
+          >()(status)
+          .cast<Utf8>()
+          .toDartString();
+  api.ReleaseStatus.asFunction<void Function(ffi.Pointer<bg.OrtStatus>)>()(
+    status,
+  );
   throw OrtRawException(msg);
 }
 

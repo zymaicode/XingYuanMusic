@@ -44,12 +44,13 @@ class WindowsDartDepthEngine implements DepthEngine {
   /// 工作目录可能是别处，裸名打开 dll 会失败。
   static String get _exeDir => File(Platform.resolvedExecutable).parent.path;
 
-  static String get _dllPath =>
-      dllPathOverride ?? _join(_exeDir, _runtimeDll);
+  static String get _dllPath => dllPathOverride ?? _join(_exeDir, _runtimeDll);
   static String get _modelPath =>
-      depthModelPathOverride ?? _join(_join(_exeDir, _modelDirName), _depthModelFile);
+      depthModelPathOverride ??
+      _join(_join(_exeDir, _modelDirName), _depthModelFile);
   static String get _inpaintPath =>
-      inpaintModelPathOverride ?? _join(_join(_exeDir, _modelDirName), _inpaintModelFile);
+      inpaintModelPathOverride ??
+      _join(_join(_exeDir, _modelDirName), _inpaintModelFile);
 
   static String _join(String a, String b) => '$a${Platform.pathSeparator}$b';
 
@@ -111,11 +112,13 @@ class WindowsDartDepthEngine implements DepthEngine {
     }
     try {
       await _ensureWorker();
-      final reply = await _send(DepthRequest(
-        command: DepthCommand.loadDepth,
-        dllPath: _dllPath,
-        modelPath: _modelPath,
-      ));
+      final reply = await _send(
+        DepthRequest(
+          command: DepthCommand.loadDepth,
+          dllPath: _dllPath,
+          modelPath: _modelPath,
+        ),
+      );
       if (reply.ok) {
         _modelLoaded = true;
         debugPrint('[DepthCover] +${_ms}ms Windows 深度会话已就绪');
@@ -146,12 +149,16 @@ class WindowsDartDepthEngine implements DepthEngine {
       return;
     }
     try {
-      final reply = await _send(DepthRequest(
-        command: DepthCommand.loadInpaint,
-        inpaintModelPath: _inpaintPath,
-      ));
+      final reply = await _send(
+        DepthRequest(
+          command: DepthCommand.loadInpaint,
+          inpaintModelPath: _inpaintPath,
+        ),
+      );
       _inpaintLoaded = reply.ok;
-      debugPrint('[DepthCover] +${_ms}ms loadInpaintModel → ${reply.ok} ${reply.error ?? ''}');
+      debugPrint(
+        '[DepthCover] +${_ms}ms loadInpaintModel → ${reply.ok} ${reply.error ?? ''}',
+      );
     } catch (e) {
       debugPrint('[DepthCover] loadInpaintModel failed: $e');
     }
@@ -166,16 +173,20 @@ class WindowsDartDepthEngine implements DepthEngine {
     if (!_modelLoaded) return null;
     debugPrint('[DepthCover] +${_ms}ms generateDepth 开始（$key）');
     try {
-      final reply = await _send(DepthRequest(
-        command: DepthCommand.generateDepth,
-        sourcePath: sourcePath,
-        outDir: outDir,
-      ));
+      final reply = await _send(
+        DepthRequest(
+          command: DepthCommand.generateDepth,
+          sourcePath: sourcePath,
+          outDir: outDir,
+        ),
+      );
       if (!reply.ok) {
         debugPrint('[DepthCover] Windows generateDepth 失败: ${reply.error}');
         return null;
       }
-      debugPrint('[DepthCover] +${_ms}ms generateDepth 完成（inpaint=${reply.inpaintSource}）');
+      debugPrint(
+        '[DepthCover] +${_ms}ms generateDepth 完成（inpaint=${reply.inpaintSource}）',
+      );
       final depth = reply.depthPath;
       final std = reply.depthStd;
       if (depth == null || std == null) return null;
@@ -200,11 +211,13 @@ class WindowsDartDepthEngine implements DepthEngine {
     if (!_modelLoaded) return null;
     debugPrint('[DepthCover] +${_ms}ms generateLayers 开始（$key）');
     try {
-      final reply = await _send(DepthRequest(
-        command: DepthCommand.generateLayers,
-        sourcePath: sourcePath,
-        outDir: outDir,
-      ));
+      final reply = await _send(
+        DepthRequest(
+          command: DepthCommand.generateLayers,
+          sourcePath: sourcePath,
+          outDir: outDir,
+        ),
+      );
       if (!reply.ok) {
         debugPrint('[DepthCover] Windows generate 失败: ${reply.error}');
         return null;
@@ -291,7 +304,7 @@ class WindowsDartDepthEngine implements DepthEngine {
         const Duration(seconds: 10),
         onTimeout: () => throw TimeoutException('深度推理 worker 握手超时'),
       );
-    debugPrint('[DepthCover] +${_ms}ms worker 握手完成');
+      debugPrint('[DepthCover] +${_ms}ms worker 握手完成');
     } catch (_) {
       _workerSpawn = null;
       _failAllPending('worker 握手失败');

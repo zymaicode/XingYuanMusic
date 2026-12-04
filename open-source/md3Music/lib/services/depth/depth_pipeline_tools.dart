@@ -108,10 +108,7 @@ const double _pushKeepEps = 1e-6;
 /// 好处是不要求调用方先构造 378 长度的数组。长度非完全平方数时抛错（assert）。
 int gridSide(int flatLength) {
   final side = math.sqrt(flatLength.toDouble()).round();
-  assert(
-    side * side == flatLength,
-    '深度/掩码网格长度必须是完全平方数，收到 $flatLength',
-  );
+  assert(side * side == flatLength, '深度/掩码网格长度必须是完全平方数，收到 $flatLength');
   return side;
 }
 
@@ -125,12 +122,7 @@ int gridSide(int flatLength) {
 ///     这两个顺序不能改，否则贴边（fx<0 或 fx>side-1）的取样值会不同。
 /// `fx` / `fy` 由调用方按 `(坐标 + 0.5) * 源边长 / 目标边长 - 0.5` 生成
 /// （掩码从 378 网格放大到封面分辨率的几何）。
-double sampleMaskBilinear(
-  List<double> mask,
-  int side,
-  double fx,
-  double fy,
-) {
+double sampleMaskBilinear(List<double> mask, int side, double fx, double fy) {
   var x0 = fx.toInt();
   if (x0 < 0) {
     x0 = 0;
@@ -304,7 +296,10 @@ Float64List foregroundMask(
 /// 洞向外扩 [radius] 像素，把主体过渡带（发丝 / 抗锯齿混合色）吞进洞里，
 /// 使 push-pull 的填充源只来自纯净背景 —— 消除轮廓污染环的关键一步。
 /// 边界处理照抄 Kotlin：`(x+dx).coerceIn(0, D-1)`（replicate，非环绕、非补 0）。
-Float64List dilateHole(List<double> mask, {int radius = dilateHoleDefaultRadius}) {
+Float64List dilateHole(
+  List<double> mask, {
+  int radius = dilateHoleDefaultRadius,
+}) {
   final d = gridSide(mask.length);
   final last = d - 1;
   final tmp = Float64List(mask.length);
@@ -353,10 +348,10 @@ Float64List dilateHole(List<double> mask, {int radius = dilateHoleDefaultRadius}
 /// （PullPushFiller.kt:15-20）。
 class _PpLevel {
   _PpLevel(this.w, this.h)
-      : r = Float64List(w * h),
-        g = Float64List(w * h),
-        b = Float64List(w * h),
-        wt = Float64List(w * h);
+    : r = Float64List(w * h),
+      g = Float64List(w * h),
+      b = Float64List(w * h),
+      wt = Float64List(w * h);
 
   final int w;
   final int h;
@@ -517,15 +512,18 @@ List<int> pullPushFill({
         final i10 = r1 + x0;
         final i11 = r1 + x1;
         // 与 Kotlin `pick` 逐因子同序：v*(1-tx)*(1-ty) + v*tx*(1-ty) + v*(1-tx)*ty + v*tx*ty
-        final pr = ur[i00] * itx * ity +
+        final pr =
+            ur[i00] * itx * ity +
             ur[i01] * tx * ity +
             ur[i10] * itx * ty +
             ur[i11] * tx * ty;
-        final pg = ug[i00] * itx * ity +
+        final pg =
+            ug[i00] * itx * ity +
             ug[i01] * tx * ity +
             ug[i10] * itx * ty +
             ug[i11] * tx * ty;
-        final pb = ub[i00] * itx * ity +
+        final pb =
+            ub[i00] * itx * ity +
             ub[i01] * tx * ity +
             ub[i10] * itx * ty +
             ub[i11] * tx * ty;

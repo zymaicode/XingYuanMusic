@@ -77,7 +77,9 @@ class XySourceUpdater {
   /// 目的：防止把 404 HTML / 错误页写进缓存。
   static bool _looksLikeLxScript(String text) {
     if (text.length < 200) return false;
-    return text.contains('@name') || text.contains('lx.on') || text.contains('globalThis.lx');
+    return text.contains('@name') ||
+        text.contains('lx.on') ||
+        text.contains('globalThis.lx');
   }
 
   /// 拉取全部源并更新缓存。
@@ -130,7 +132,8 @@ class XySourceUpdater {
 
   /// 单个 URL 拉取。返回 null 表示失败。
   Future<String?> _fetch(String url) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
     try {
       final req = await client.getUrl(Uri.parse(url));
       req.headers.set('User-Agent', 'Mozilla/5.0 (Linux; Android 13) XY-Music');

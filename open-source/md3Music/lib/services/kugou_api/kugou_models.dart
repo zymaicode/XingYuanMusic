@@ -34,7 +34,10 @@ Future<void> warmLoudnessCache() async {
       final lufs = item['l'];
       if (url == null || url.isEmpty || lufs is! num) continue;
       final pk = item['p'];
-      kugouUrlLoudness[url] = (lufs: lufs.toDouble(), peak: pk is num ? pk.toDouble() : null);
+      kugouUrlLoudness[url] = (
+        lufs: lufs.toDouble(),
+        peak: pk is num ? pk.toDouble() : null,
+      );
     }
   } catch (_) {}
 }
@@ -259,7 +262,9 @@ class KugouAlbumBrief {
     int? year;
     final publishTime = json['publish_time'];
     if (publishTime is num && publishTime > 0) {
-      year = DateTime.fromMillisecondsSinceEpoch(publishTime.toInt() * 1000).year;
+      year = DateTime.fromMillisecondsSinceEpoch(
+        publishTime.toInt() * 1000,
+      ).year;
     } else {
       final publishDate = _cleanName(
         json['publish_date'] ??
@@ -333,11 +338,14 @@ class KugouPlaylistBrief {
   final int type; // 0=自己创建, 1=收藏/订阅他人
   final int source; // 0=普通歌单, 2=收藏的专辑等
   final String? description;
+
   /// 是否隐私歌单（`is_pri`）。编辑保存时需原样回传（v4 modify_list），
   /// 否则会把隐私歌单擅自改成公开。
   final bool isPri;
+
   /// 歌单在列表里的排序位（`sort`）。编辑保存时原样回传，避免被 sort=0 置顶。
   final int sort;
+
   /// 歌单总版本号（`/user/playlist` 的 `total_ver`）：写接口的乐观锁。
   final int totalVer;
 
@@ -368,7 +376,8 @@ class KugouPlaylistBrief {
     // 收藏专辑的 musiclib_id / list_create_listid 指向具体发行版本；
     // specialid 在本地缓存中可能是收藏编号，不能当作专辑编号。
     final isCollectedAlbum =
-        _parseInt(json['type'] ?? 0) == 1 && _parseInt(json['source'] ?? 0) == 2;
+        _parseInt(json['type'] ?? 0) == 1 &&
+        _parseInt(json['source'] ?? 0) == 2;
     return KugouPlaylistBrief(
       id: _str(
         json['specialid'] ?? json['id'] ?? json['global_collection_id'] ?? '',
@@ -453,8 +462,10 @@ class KugouSongDetail {
   final String? albumAudioId2;
   final String? songId;
   final int? fileId;
+
   /// 歌曲在云端歌单里的顺序位，不是歌曲本身的元数据。
   final int? playlistSort;
+
   /// 私人 FM 反馈令牌（上游 rec_song_info.cur_mark）：红心/垃圾桶/播放完成等
   /// action 回报时必须原样带回，缺了服务端就无法定位这条推荐。
   final String? curMark;
@@ -521,12 +532,26 @@ class KugouSongDetail {
   /// 有 hash 家族字段或任一名称字段即认为可解析。
   static bool itemLooksLikeSong(Map<String, dynamic> json) {
     const hashKeys = [
-      'hash', 'FileHash', 'Hash128', 'SQFileHash', 'HQFileHash', 'sd_hash',
-      'hash_128', 'hash_320', 'hash_flac', 'sq_hash', 'hq_hash',
+      'hash',
+      'FileHash',
+      'Hash128',
+      'SQFileHash',
+      'HQFileHash',
+      'sd_hash',
+      'hash_128',
+      'hash_320',
+      'hash_flac',
+      'sq_hash',
+      'hq_hash',
     ];
     const nameKeys = [
-      'songname', 'SongName', 'name', 'ori_audio_name', 'FileName',
-      'filename', 'audio_name',
+      'songname',
+      'SongName',
+      'name',
+      'ori_audio_name',
+      'FileName',
+      'filename',
+      'audio_name',
     ];
     final hasHash = hashKeys.any(
       (k) => json[k] != null && json[k].toString().isNotEmpty,
@@ -660,8 +685,9 @@ class KugouSongDetail {
     // 私人 FM 反馈令牌：正常从 rec_song_info（已浅展开）/顶层取 cur_mark，
     // 兼容驼峰 curMark 与整型取值；空串按「无令牌」处理，避免把空值回报上游。
     final curMarkRaw = _strNull(json2['cur_mark'] ?? json2['curMark']);
-    final curMark =
-        (curMarkRaw == null || curMarkRaw.isEmpty) ? null : curMarkRaw;
+    final curMark = (curMarkRaw == null || curMarkRaw.isEmpty)
+        ? null
+        : curMarkRaw;
 
     return KugouSongDetail(
       hash: _str(
@@ -797,7 +823,10 @@ class KugouSongDetail {
       privilege: _parseInt(json2['privilege'] ?? 0),
       albumAudioId2: _strNull(json2['album_audio_id']),
       songId: _strNull(
-        json2['songid'] ?? json2['song_id'] ?? json2['SongId'] ?? json2['SongID'],
+        json2['songid'] ??
+            json2['song_id'] ??
+            json2['SongId'] ??
+            json2['SongID'],
       ),
       fileId: _parseInt(json2['fileid'] ?? json2['file_id']),
       playlistSort: _parseIntOrNull(json2['sort']),
@@ -849,10 +878,13 @@ class KugouPlayUrl {
   final int bitRate;
   final String quality;
   final bool isTrial;
+
   /// 音量均衡（响度归一）：集总响度（LUFS），无则 null。
   final double? volumeLufs;
+
   /// 真峰值（dBTP/dBFS），无则 null。
   final double? volumePeakDb;
+
   /// 上游响度增益（dB，仅诊断用），无则 null。
   final double? volumeGainDb;
 
@@ -870,9 +902,7 @@ class KugouPlayUrl {
   factory KugouPlayUrl.fromJson(Map<String, dynamic> json) {
     // 响度字段：读取嵌套 data 层（_extractData 已把 data 并到顶层或保留 data 层）。
     final data = json['data'];
-    final source = data is Map<String, dynamic>
-        ? {...json, ...data}
-        : json;
+    final source = data is Map<String, dynamic> ? {...json, ...data} : json;
     dynamic rawUrl = json['url'] ?? json['play_url'] ?? '';
     String url;
     if (rawUrl is List && rawUrl.isNotEmpty) {
@@ -890,7 +920,8 @@ class KugouPlayUrl {
           json['filesize'] ??
           0,
     );
-    final isTrial = (failProcess is List && failProcess.contains('buy')) ||
+    final isTrial =
+        (failProcess is List && failProcess.contains('buy')) ||
         (fileSize > 0 && fileSize < 200 * 1024);
     return KugouPlayUrl(
       url: url,
@@ -907,7 +938,7 @@ class KugouPlayUrl {
       volumeLufs: _optDouble(source['volume'] ?? source['volume_lufs']),
       volumePeakDb: _optDouble(source['volume_peak'] ?? source['volumePeak']),
       volumeGainDb: _optDouble(source['volume_gain'] ?? source['volumeGain']),
-    ).. _rememberLoudness();
+    ).._rememberLoudness();
   }
 
   /// 记录本次解析的响度到全局缓存（并持久化，跨会话供历史回放），播放链路回退使用。
@@ -1170,8 +1201,7 @@ class CommentImage {
   const CommentImage({required this.url, this.width = 0, this.height = 0});
 
   /// 宽高比；尺寸缺失或非法时回退 1.0，避免除零与布局塌陷。
-  double get aspectRatio =>
-      (width > 0 && height > 0) ? width / height : 1.0;
+  double get aspectRatio => (width > 0 && height > 0) ? width / height : 1.0;
 
   /// 解析上游 images 数组，跳过无效项（无 url / 非 Map）。
   static List<CommentImage> listFromJson(dynamic raw) {
@@ -1312,7 +1342,8 @@ class KugouComment {
       ),
       replyCount: _parseInt(json['reply_num'] ?? json['reply_count'] ?? 0),
       isHot: parseBool(json['is_hot'] ?? json['isHot'] ?? isHot),
-      isStar: parseBool(json['is_star'] ?? json['isStar'] ?? isStar) ||
+      isStar:
+          parseBool(json['is_star'] ?? json['isStar'] ?? isStar) ||
           isAuthorComment,
       parentId: _strNull(json['pid']),
       specialId: _strNull(
@@ -1474,12 +1505,12 @@ class KugouArtistAlbums {
     final list = rawData is List
         ? rawData
         : (rawData is Map
-            ? (rawData['list'] ??
-                rawData['albums'] ??
-                rawData['info'] ??
-                rawData['data'] ??
-                [])
-            : []);
+              ? (rawData['list'] ??
+                    rawData['albums'] ??
+                    rawData['info'] ??
+                    rawData['data'] ??
+                    [])
+              : []);
     final totalSource = rawData is Map ? rawData : json;
     return KugouArtistAlbums(
       albums: (list as List<dynamic>)
@@ -1487,7 +1518,10 @@ class KugouArtistAlbums {
           .map((e) => KugouAlbumBrief.fromJson(e))
           .toList(),
       total: _parseInt(
-        totalSource['total'] ?? totalSource['total_count'] ?? json['total'] ?? 0,
+        totalSource['total'] ??
+            totalSource['total_count'] ??
+            json['total'] ??
+            0,
       ),
     );
   }
@@ -1523,12 +1557,7 @@ class KugouMvBrief {
     }
 
     return KugouMvBrief(
-      videoId: _str(
-        json['video_id'] ??
-            json['id'] ??
-            json['videoid'] ??
-            '',
-      ),
+      videoId: _str(json['video_id'] ?? json['id'] ?? json['videoid'] ?? ''),
       name: _str(
         json['video_name'] ??
             json['name'] ??
@@ -1551,13 +1580,9 @@ class KugouMvBrief {
       ),
       timelengthMs: _parseInt(json['timelength'] ?? json['duration'] ?? 0),
       publishDate: textOf(
-        json['publish_date'] ??
-            json['publishtime'] ??
-            json['publish_time'],
+        json['publish_date'] ?? json['publishtime'] ?? json['publish_time'],
       ),
-      albumAudioId: textOf(
-        json['album_audio_id'] ?? json['albumaudio_id'],
-      ),
+      albumAudioId: textOf(json['album_audio_id'] ?? json['albumaudio_id']),
       // 清晰度由高到低回落；无 mkv_ 前缀的键名在同族上游里也出现过
       // （见 KugouSceneVideo.fromJson 的 sd_hash / qhd_hash）
       hash: textOf(
@@ -1588,10 +1613,10 @@ class KugouArtistVideos {
       } else if (rawData is Map) {
         list =
             rawData['list'] ??
-                rawData['info'] ??
-                rawData['videos'] ??
-                rawData['items'] ??
-                [];
+            rawData['info'] ??
+            rawData['videos'] ??
+            rawData['items'] ??
+            [];
       } else {
         list = [];
       }
@@ -1640,17 +1665,20 @@ class KugouArtistAudios {
     } else {
       list = [];
     }
-    
+
     // total 可能是根节点的 total，也可能是 data 里的 total
     int parsedTotal = 0;
     if (json['total'] != null) {
       parsedTotal = _parseInt(json['total']);
-    } else if (rawData is Map && (rawData['total'] != null || rawData['total_count'] != null)) {
+    } else if (rawData is Map &&
+        (rawData['total'] != null || rawData['total_count'] != null)) {
       parsedTotal = _parseInt(rawData['total'] ?? rawData['total_count']);
     }
 
     return KugouArtistAudios(
-      songs: list.map((e) => KugouSongDetail.fromJson(e as Map<String, dynamic>)).toList(),
+      songs: list
+          .map((e) => KugouSongDetail.fromJson(e as Map<String, dynamic>))
+          .toList(),
       total: parsedTotal,
     );
   }
@@ -1808,10 +1836,7 @@ class KugouPlaylistSongs {
   final List<KugouSongDetail> songs;
   final int total;
 
-  const KugouPlaylistSongs({
-    this.songs = const [],
-    this.total = 0,
-  });
+  const KugouPlaylistSongs({this.songs = const [], this.total = 0});
 
   factory KugouPlaylistSongs.fromJson(Map<String, dynamic> json) {
     final data = json['data'] as Map<String, dynamic>? ?? json;
@@ -2002,11 +2027,7 @@ class KugouWxQrSession {
   /// `qrcode.qrcodeurl`（后端补的 `https://open.weixin.qq.com/connect/confirm?uuid=`）。
   final String? imageUrl;
 
-  const KugouWxQrSession({
-    required this.uuid,
-    this.imageBase64,
-    this.imageUrl,
-  });
+  const KugouWxQrSession({required this.uuid, this.imageBase64, this.imageUrl});
 
   /// 解析失败（无 uuid）时返回 null。
   static KugouWxQrSession? fromJson(Map<String, dynamic>? json) {
@@ -2200,7 +2221,6 @@ class QqScanResult {
 }
 
 class KugouQuality {
-
   static const String standard = '128';
   static const String high = '320';
   static const String lossless = 'flac';
@@ -2277,7 +2297,11 @@ class KugouUserDetail {
       signature: _firstStr(data, const ['signature', 'usersign', 'sign']),
       sex: _firstSex(data),
       birthday: _firstBirthday(data),
-      province: _firstStr(data, const ['province', 'provinceName', 'province_name']),
+      province: _firstStr(data, const [
+        'province',
+        'provinceName',
+        'province_name',
+      ]),
       city: _firstStr(data, const ['city', 'cityName', 'city_name']),
       memo: _firstStr(data, const ['memo']),
       tags: _firstTags(data),
@@ -2321,7 +2345,9 @@ class KugouUserDetail {
     final v = data['birthday'];
     if (v == null) return null;
     // 时间戳（秒或毫秒）→ yyyy-MM-dd
-    final n = v is num ? v.toInt() : (v is String ? int.tryParse(v.trim()) : null);
+    final n = v is num
+        ? v.toInt()
+        : (v is String ? int.tryParse(v.trim()) : null);
     if (n != null) {
       if (n <= 0) return null;
       final ms = n > 100000000000 ? n : n * 1000;
@@ -2598,20 +2624,16 @@ class KugouSongRanking {
   /// 各平台成就卡列表（data.info）。
   final List<KugouSongRankingInfo> info;
 
-  const KugouSongRanking({
-    this.title,
-    this.title2,
-    this.info = const [],
-  });
+  const KugouSongRanking({this.title, this.title2, this.info = const []});
 
   factory KugouSongRanking.fromJson(Map<String, dynamic> json) {
     final data = json['data'] as Map<String, dynamic>? ?? json;
     final rawInfo = data['info'];
     final info = rawInfo is List
         ? rawInfo
-            .whereType<Map<String, dynamic>>()
-            .map(KugouSongRankingInfo.fromJson)
-            .toList()
+              .whereType<Map<String, dynamic>>()
+              .map(KugouSongRankingInfo.fromJson)
+              .toList()
         : const <KugouSongRankingInfo>[];
     return KugouSongRanking(
       // 实测响应只有 title1（"已上榜 4/17"）与 title2（平台总述），无 title 字段
@@ -2653,8 +2675,9 @@ class KugouSongRankingInfo {
       platform: _parseIntOrNull(json['platform']),
       platformName: _strNull(json['platform_name'] ?? json['platformName']),
       rankingNum: _parseIntOrNull(json['ranking_num'] ?? json['rankingNum']),
-      rankingTimes:
-          _parseIntOrNull(json['ranking_times'] ?? json['rankingTimes']),
+      rankingTimes: _parseIntOrNull(
+        json['ranking_times'] ?? json['rankingTimes'],
+      ),
       lastTime: _strNull(json['last_time'] ?? json['lastTime']),
       // 实测响应字段为 platform_logo；其余为旧口径/ camelCase 兜底
       logoPic: _strNull(
@@ -2777,7 +2800,9 @@ class KugouAccompany {
       extName: _strNull(data['extname'] ?? data['extName']),
       fileSize: _parseIntOrNull(data['filesize'] ?? data['fileSize']),
       remark: _strNull(data['remark']),
-      songId: _strNull(data['songid'] ?? data['accompanySongId'] ?? data['songId']),
+      songId: _strNull(
+        data['songid'] ?? data['accompanySongId'] ?? data['songId'],
+      ),
     );
   }
 }
@@ -2795,8 +2820,9 @@ class KugouAudioKtvTotal {
   factory KugouAudioKtvTotal.fromJson(Map<String, dynamic> json) {
     final data = json['data'] as Map<String, dynamic>? ?? json;
     return KugouAudioKtvTotal(
-      totalOpusNum:
-          _parseIntOrNull(data['totalOpusNum'] ?? data['total_opus_num']),
+      totalOpusNum: _parseIntOrNull(
+        data['totalOpusNum'] ?? data['total_opus_num'],
+      ),
     );
   }
 }
@@ -2996,7 +3022,10 @@ class KugouSceneVideo {
         json['pic'],
       ]),
       hash: _strNull(
-        json['sd_hash'] ?? json['qhd_hash'] ?? json['hash'] ?? json['video_hash'],
+        json['sd_hash'] ??
+            json['qhd_hash'] ??
+            json['hash'] ??
+            json['video_hash'],
       ),
       authorName: _strNull(
         (authorInfo is Map<String, dynamic> ? authorInfo['user_name'] : null) ??
@@ -3111,9 +3140,7 @@ class KugouSheetInfo {
       jumpUrl: _strNull(json['jump_url']),
       instruments: _parseInt(json['instruments'] ?? 0),
       opernLevel: _parseInt(json['opern_level'] ?? 0),
-      opernTypeName: _strNull(
-        json['opern_type_name'] ?? json['opern_name'],
-      ),
+      opernTypeName: _strNull(json['opern_type_name'] ?? json['opern_name']),
       opernDrawTypeName: _strNull(json['opern_draw_type_name']),
       originalTune: _strNull(json['original_tune']),
       opernAuthor: _strNull(json['opern_author']),
@@ -3180,6 +3207,7 @@ class KugouLongAudioAlbum {
   final String? coverUrl;
   final String? author;
   final int audioCount;
+
   /// 专辑简介（详情页展示，可空）。
   final String? intro;
 
@@ -3203,14 +3231,9 @@ class KugouLongAudioAlbum {
             '',
       ),
       coverUrl: _resolveArtworkUri(
-        json['sizable_cover'] ??
-            json['img'] ??
-            json['imgurl'] ??
-            json['cover'],
+        json['sizable_cover'] ?? json['img'] ?? json['imgurl'] ?? json['cover'],
       ),
-      author: _strNull(
-        json['author'] ?? json['author_name'] ?? json['singer'],
-      ),
+      author: _strNull(json['author'] ?? json['author_name'] ?? json['singer']),
       audioCount: _parseInt(
         json['audio_count'] ??
             json['audiocount'] ??
@@ -3233,6 +3256,7 @@ class KugouLongAudioAudio {
   final String? artworkUri;
   final String? albumAudioId;
   final String? albumId;
+
   /// 是否限免可播：fail_process_128（默认 128k 播放音质）为 0；字段缺失时兜底 fail_process。
   /// 非 0（酷狗惯例 4）= 需购买/仅试听（付费章节）。
   final bool canPlay;
@@ -3315,20 +3339,14 @@ class KugouLoginAccount {
   final String? nickname;
   final String? avatar;
 
-  const KugouLoginAccount({
-    required this.userid,
-    this.nickname,
-    this.avatar,
-  });
+  const KugouLoginAccount({required this.userid, this.nickname, this.avatar});
 
   factory KugouLoginAccount.fromJson(Map<String, dynamic> json) {
     return KugouLoginAccount(
       userid: _str(
         json['userid'] ?? json['userId'] ?? json['id'] ?? json['user_id'],
       ),
-      nickname: _strNull(
-        json['nickname'] ?? json['user_name'] ?? json['name'],
-      ),
+      nickname: _strNull(json['nickname'] ?? json['user_name'] ?? json['name']),
       avatar: _resolveArtworkUri(
         json['avatar'] ?? json['pic'] ?? json['img'] ?? json['imgurl'],
       ),
@@ -3544,8 +3562,10 @@ class KugouLoginDevice {
   String get locationLabel {
     final l = loc.trim();
     if (l.isEmpty) return '';
-    final parts =
-        l.split(RegExp(r'[\s,，/]+')).where((s) => s.isNotEmpty).toList();
+    final parts = l
+        .split(RegExp(r'[\s,，/]+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
     return parts.isEmpty ? l : parts.last;
   }
 
@@ -3560,8 +3580,7 @@ class KugouLoginDevice {
     final ms = int.tryParse(raw);
     if (ms != null) {
       final normalized = raw.length <= 10 ? ms * 1000 : ms;
-      time =
-          DateTime.fromMillisecondsSinceEpoch(normalized);
+      time = DateTime.fromMillisecondsSinceEpoch(normalized);
     } else {
       time = DateTime.tryParse(raw);
     }
@@ -3590,7 +3609,8 @@ class KugouLoginDeviceSnapshot {
     // 业务成功判定与 KugouApiClient.isBizOk 同口径：error_code 0/缺失 且 status 1/缺失。
     final errorCode = json['error_code'];
     final status = json['status'];
-    final ok = (errorCode == null || errorCode == 0 || errorCode == '0') &&
+    final ok =
+        (errorCode == null || errorCode == 0 || errorCode == '0') &&
         (status == null || status == 1 || status == '1');
     final local = json['local_device'];
     final localMap = local is Map
@@ -3686,8 +3706,8 @@ class KugouBlacklistEntry {
     final createdAt = parsed.$3 != 0
         ? parsed.$3
         : (outerT is num
-            ? outerT.toInt()
-            : int.tryParse('${outerT ?? ''}') ?? 0);
+              ? outerT.toInt()
+              : int.tryParse('${outerT ?? ''}') ?? 0);
     return KugouBlacklistEntry(
       label: isSong ? 'song' : 'singer',
       key: (isSong ? json['song_k'] : json['singer_k'])?.toString() ?? '',
@@ -3703,8 +3723,9 @@ class KugouBlacklistEntry {
   /// 标记时间展示：`yyyy-MM-dd`；无时间（0）返回空串。
   String get createdAtText {
     if (createdAtSec <= 0) return '';
-    return DateFormat('yyyy-MM-dd')
-        .format(DateTime.fromMillisecondsSinceEpoch(createdAtSec * 1000));
+    return DateFormat(
+      'yyyy-MM-dd',
+    ).format(DateTime.fromMillisecondsSinceEpoch(createdAtSec * 1000));
   }
 }
 
@@ -3731,7 +3752,8 @@ class KugouBlacklistSnapshot {
     // 业务成功判定与 KugouApiClient.isBizOk 同口径：error_code 0/缺失 且 status 1/缺失。
     final errorCode = json['error_code'];
     final status = json['status'];
-    final ok = (errorCode == null || errorCode == 0 || errorCode == '0') &&
+    final ok =
+        (errorCode == null || errorCode == 0 || errorCode == '0') &&
         (status == null || status == 1 || status == '1');
     final data = json['data'];
     final dataMap = data is Map ? Map<String, dynamic>.from(data) : const {};
@@ -3783,7 +3805,14 @@ List<dynamic>? _findListenItemArray(Map<String, dynamic> json) {
     json,
   ];
   for (final scope in scopes) {
-    for (final key in const ['lists', 'info', 'list', 'songs', 'data', 'items']) {
+    for (final key in const [
+      'lists',
+      'info',
+      'list',
+      'songs',
+      'data',
+      'items',
+    ]) {
       final v = scope[key];
       if (v is List) return v;
     }
@@ -3828,11 +3857,15 @@ int? _listenItemPlayCount(Map<String, dynamic> item) {
 
 /// 播放时间候选字段 → 归一化为秒级时间戳（≤10 位视为秒，>10 位视为毫秒）。
 int _listenItemTimestampSec(Map<String, dynamic> item) {
-  for (final key in const ['timestamp', 'time', 'ot', 'play_time', 'last_time']) {
+  for (final key in const [
+    'timestamp',
+    'time',
+    'ot',
+    'play_time',
+    'last_time',
+  ]) {
     final v = item[key];
-    final n = v is num
-        ? v.toInt()
-        : int.tryParse('${v ?? ''}');
+    final n = v is num ? v.toInt() : int.tryParse('${v ?? ''}');
     if (n == null || n <= 0) continue;
     return n <= 9999999999 ? n : n ~/ 1000;
   }
@@ -3869,7 +3902,8 @@ class KugouListenRanking {
   }) {
     final errorCode = json['error_code'];
     final status = json['status'];
-    final ok = (errorCode == null || errorCode == 0 || errorCode == '0') &&
+    final ok =
+        (errorCode == null || errorCode == 0 || errorCode == '0') &&
         (status == null || status == 1 || status == '1');
     final rawList = _findListenItemArray(json) ?? const [];
     final songs = <KugouRankedSong>[];
@@ -3880,10 +3914,7 @@ class KugouListenRanking {
         final song = KugouSongDetail.fromJson(songMap).toSong();
         if (song.id.isEmpty) continue;
         songs.add(
-          KugouRankedSong(
-            song: song,
-            playCount: _listenItemPlayCount(songMap),
-          ),
+          KugouRankedSong(song: song, playCount: _listenItemPlayCount(songMap)),
         );
       } catch (_) {
         // 单条解析失败跳过，不影响整页
@@ -3936,7 +3967,8 @@ class KugouHistorySnapshot {
   factory KugouHistorySnapshot.fromJson(Map<String, dynamic> json) {
     final errorCode = json['error_code'];
     final status = json['status'];
-    final ok = (errorCode == null || errorCode == 0 || errorCode == '0') &&
+    final ok =
+        (errorCode == null || errorCode == 0 || errorCode == '0') &&
         (status == null || status == 1 || status == '1');
     final data = json['data'];
     final dataMap = data is Map
@@ -3950,8 +3982,9 @@ class KugouHistorySnapshot {
       try {
         final song = KugouSongDetail.fromJson(songMap).toSong();
         if (song.id.isEmpty) continue;
-        final itemMap =
-            item is Map ? Map<String, dynamic>.from(item) : const <String, dynamic>{};
+        final itemMap = item is Map
+            ? Map<String, dynamic>.from(item)
+            : const <String, dynamic>{};
         final ts = _listenItemTimestampSec(itemMap);
         // pc = 该曲累计播放次数（实机确认字段；服务端保持 max）
         final pc = itemMap['pc'] is num

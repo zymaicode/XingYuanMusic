@@ -220,8 +220,10 @@ class KugouEndpoints {
   // Video
   static const String videoUrl = '/video/url';
   static const String videoDetail = '/video/detail';
+
   /// MV 视频弹幕（底层为 MV 评论池，无需登录）。见 docs/2026-09-20-kugou-mv-barrage-endpoint.md
   static const String videoBarrage = '/video/barrage';
+
   /// 发送 MV 视频弹幕（需登录；底层为 MV 评论池）。**调用方不得自动重试**。
   static const String videoBarrageSend = '/video/barrage/send';
   static const String videoPrivilege = '/video/privilege';
@@ -232,6 +234,7 @@ class KugouEndpoints {
   /// 普通歌曲评论池是 `fc4be23b…`）。取数不需登录；条目无任何播放位置字段，
   /// 时间轴需前端合成。上游 `pagesize` 硬上限 50（实测请求 100 只回 50 条）。
   static const String songBarrage = '/song/barrage';
+
   /// 发送歌曲弹幕（**需登录**；底层为歌曲弹幕池）。
   /// **调用方不得自动重试**——发布成功即产生真实公开内容。
   static const String songBarrageSend = '/song/barrage/send';
@@ -287,8 +290,10 @@ class KugouEndpoints {
   static const String albumDetail = '/album/detail';
   static const String albumSongs = '/album/songs';
   static const String albumShop = '/album/shop';
+
   /// 专辑动态封面（短视频）元数据。
   static const String albumDyCover = '/album/dycover';
+
   /// 专辑动态封面媒体代理（本地回环流式转发 CDN mp4；仅接受 album_audio_id）。
   static const String dyCoverMedia = '/album/dycover/media';
   static const String artistLists = '/artist/lists';

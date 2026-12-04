@@ -161,9 +161,7 @@ class KugouApiClient {
       _serverLifecycle.markReady(generation ?? _serverLifecycle.generation);
 
   static void markServerStartFailed([int? generation]) =>
-      _serverLifecycle.markFailed(
-        generation ?? _serverLifecycle.generation,
-      );
+      _serverLifecycle.markFailed(generation ?? _serverLifecycle.generation);
 
   static int markServerStopping() => _serverLifecycle.beginStop();
 
@@ -1830,6 +1828,7 @@ class KugouApiClient {
         final partial = mergeLyricResponses(availableLrc, availableKrc);
         if (_hasLyricText(partial)) onProgress?.call(partial!);
       }
+
       // 并发双请求：Future.wait 同时发起，每个请求独立 try/catch 防止单点失败
       final results = await Future.wait([
         _fetchLyricContent(
@@ -3588,9 +3587,7 @@ class KugouApiClient {
         )
         .toList();
     if (eligible.isEmpty) return null;
-    eligible.sort(
-      (a, b) => (b.recommend ? 1 : 0) - (a.recommend ? 1 : 0),
-    );
+    eligible.sort((a, b) => (b.recommend ? 1 : 0) - (a.recommend ? 1 : 0));
     return eligible.first;
   }
 
@@ -3626,7 +3623,8 @@ class KugouApiClient {
     if (data is! Map) return const [];
     final map = data.cast<String, dynamic>();
     final entry =
-        map[hash.toLowerCase()] ?? (map.values.isNotEmpty ? map.values.first : null);
+        map[hash.toLowerCase()] ??
+        (map.values.isNotEmpty ? map.values.first : null);
     if (entry is! Map) return const [];
     final record = entry.cast<String, dynamic>();
     final urls = <String>[];
@@ -4062,8 +4060,8 @@ class KugouApiClient {
     final code = errorCode is num
         ? errorCode.toInt().toString()
         : errorCode is String
-            ? errorCode
-            : null;
+        ? errorCode
+        : null;
     if (code == '20017' || code == '20018') return true;
 
     final status = json['status'];
@@ -4260,7 +4258,11 @@ class KugouApiClient {
       'style': ?style,
       'song_lang': ?songLang,
     };
-    return _post(KugouEndpoints.userPreferenceUpdate, data: data, noCache: true);
+    return _post(
+      KugouEndpoints.userPreferenceUpdate,
+      data: data,
+      noCache: true,
+    );
   }
 
   Future<KugouUserVipDetail?> getUserVipDetail() async {
@@ -4318,25 +4320,29 @@ class KugouApiClient {
   }
 
   /// 收藏页完整同步，避免过滤掉专辑后列表不满一屏而永远触发不了滚动分页。
-  Future<Map<String, dynamic>?> getAllUserPlaylists({bool noCache = false}) =>
-      _userDataWithRetry(
-        '收藏歌单列表',
-        () => loadFavoritePages(
-          pageSize: 30,
-          listKeys: const ['info', 'list'],
-          fetch: (page) =>
-              getUserPlaylist(page: page, pagesize: 30, noCache: noCache),
-          identity: (row) => '${row['type']}:${row['source']}:'
-              '${row['global_collection_id'] ?? row['listid'] ?? row['id'] ?? jsonEncode(row)}',
-        ),
-      );
+  Future<Map<String, dynamic>?> getAllUserPlaylists({
+    bool noCache = false,
+  }) => _userDataWithRetry(
+    '收藏歌单列表',
+    () => loadFavoritePages(
+      pageSize: 30,
+      listKeys: const ['info', 'list'],
+      fetch: (page) =>
+          getUserPlaylist(page: page, pagesize: 30, noCache: noCache),
+      identity: (row) =>
+          '${row['type']}:${row['source']}:'
+          '${row['global_collection_id'] ?? row['listid'] ?? row['id'] ?? jsonEncode(row)}',
+    ),
+  );
 
   Future<Map<String, dynamic>?> getUserFollow({
     bool noCache = false,
     int? page,
     int? pagesize,
   }) async {
-    return await _get(KugouEndpoints.userFollow, noCache: noCache,
+    return await _get(
+      KugouEndpoints.userFollow,
+      noCache: noCache,
       queryParameters: {
         if (page != null) 'page': page,
         if (pagesize != null) 'pagesize': pagesize,
@@ -4344,13 +4350,15 @@ class KugouApiClient {
     );
   }
 
-  Future<Map<String, dynamic>?> getAllUserFollow({bool noCache = false}) =>
-      loadFavoritePages(
-        pageSize: 100,
-        listKeys: const ['lists', 'info', 'list', 'fans'],
-        fetch: (page) => getUserFollow(page: page, pagesize: 100, noCache: noCache),
-        identity: (row) => '${row['singerid'] ?? row['singer_id'] ?? row['userid'] ?? row['id'] ?? jsonEncode(row)}',
-      );
+  Future<Map<String, dynamic>?> getAllUserFollow({
+    bool noCache = false,
+  }) => loadFavoritePages(
+    pageSize: 100,
+    listKeys: const ['lists', 'info', 'list', 'fans'],
+    fetch: (page) => getUserFollow(page: page, pagesize: 100, noCache: noCache),
+    identity: (row) =>
+        '${row['singerid'] ?? row['singer_id'] ?? row['userid'] ?? row['id'] ?? jsonEncode(row)}',
+  );
 
   Future<Map<String, dynamic>?> getUserFollowMessage(
     String userId, {
@@ -4527,9 +4535,12 @@ class KugouApiClient {
         ..bodyBytes = body;
       final response = await client
           .send(request)
-          .timeout(const Duration(seconds: 60), onTimeout: () {
-        throw Exception('上传请求无响应（响应头超时）');
-      });
+          .timeout(
+            const Duration(seconds: 60),
+            onTimeout: () {
+              throw Exception('上传请求无响应（响应头超时）');
+            },
+          );
 
       // 非 200：错误响应是整块 JSON（授权/初始化失败等），与旧契约一致
       if (response.statusCode != 200) {
@@ -4538,7 +4549,9 @@ class KugouApiClient {
           final json = jsonDecode(text);
           if (json is Map<String, dynamic>) return json;
         } catch (_) {}
-        debugPrint('[API _postBinaryStreamed] Non-JSON error: ${response.statusCode}');
+        debugPrint(
+          '[API _postBinaryStreamed] Non-JSON error: ${response.statusCode}',
+        );
         return null;
       }
 
@@ -4550,8 +4563,7 @@ class KugouApiClient {
           // 每收到任意一行（进度/阶段/结果）都会重置该计时。
           .timeout(
             const Duration(seconds: 120),
-            onTimeout: (sink) =>
-                sink.addError(Exception('上传响应中断（120s 无进度）')),
+            onTimeout: (sink) => sink.addError(Exception('上传响应中断（120s 无进度）')),
           );
       await for (final raw in lines) {
         final line = raw.trim();
@@ -4891,6 +4903,7 @@ class KugouApiClient {
       }
       throw StateError('无法读取自建歌单，请刷新后重试');
     }
+
     return track_order.loadPlaylistTrackOrder(
       listId: listid,
       accountId: account,
@@ -4909,7 +4922,8 @@ class KugouApiClient {
     List<Song> reordered,
   ) async {
     final payload = track_order.buildPlaylistTrackOrder(
-      original.songs, reordered,
+      original.songs,
+      reordered,
     );
     if (!isLoggedIn || original.accountId != userid) {
       throw StateError('登录账号已变化，请重新打开排序');
@@ -5518,11 +5532,7 @@ class KugouApiClient {
   }) async {
     final json = await _get(
       KugouEndpoints.audioAccompany,
-      queryParameters: {
-        'hash': hash,
-        'mixId': mixId,
-        'fileName': fileName,
-      },
+      queryParameters: {'hash': hash, 'mixId': mixId, 'fileName': fileName},
     );
     if (json == null) return null;
     try {
@@ -5591,10 +5601,8 @@ class KugouApiClient {
   Future<Map<String, dynamic>?> claimDayVip(String receiveDay) async {
     return await _userDataWithRetry(
       '签到领取畅听VIP',
-      () => _post(
-        KugouEndpoints.youthDayVip,
-        data: {'receive_day': receiveDay},
-      ),
+      () =>
+          _post(KugouEndpoints.youthDayVip, data: {'receive_day': receiveDay}),
     );
   }
 

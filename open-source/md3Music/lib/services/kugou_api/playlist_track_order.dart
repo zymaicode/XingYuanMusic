@@ -5,6 +5,7 @@ import 'kugou_models.dart';
 /// 排序编辑快照；可来自已加载列表，保存前与完整云端列表核对。
 class PlaylistTrackOrder {
   final String listId;
+
   /// 已加载列表可能没有版本号；保存时先核对云端完整顺序再取最新版本。
   final int? version;
   final List<Song> songs;

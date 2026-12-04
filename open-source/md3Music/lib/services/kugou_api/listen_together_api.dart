@@ -73,10 +73,14 @@ int _asInt(Object? v) {
 Map<String, dynamic>? ensureSuccess(Object? payload) {
   if (payload is! Map) return null;
   final rec = Map<String, dynamic>.from(payload);
-  final code = _asInt(rec['error_code'] ?? rec['errcode'] ?? rec['err_code'] ?? 0);
+  final code = _asInt(
+    rec['error_code'] ?? rec['errcode'] ?? rec['err_code'] ?? 0,
+  );
   final status = _asInt(rec['status'] ?? 1);
   if (status != 0 && code == 0) return rec;
-  final msg = (rec['error_msg'] ?? rec['error'] ?? rec['msg'] ?? '').toString().trim();
+  final msg = (rec['error_msg'] ?? rec['error'] ?? rec['msg'] ?? '')
+      .toString()
+      .trim();
   throw ListenTogetherApiError(
     msg.isNotEmpty ? msg : listenTogetherErrorMessage(code),
     code,
@@ -143,17 +147,22 @@ class ListenTogetherApi {
   // ===== discovery（发现/广场）=====
 
   /// 众乐房广场（概念版广场列表）。
-  Future<Map<String, dynamic>?> gentingSquare({int page = 1, int pageSize = 20}) =>
-      _call(KugouEndpoints.listenTogetherDiscovery, 'genting_square', body: {
-        'page': page,
-        'pagesize': pageSize,
-        'order_type': 1,
-      });
+  Future<Map<String, dynamic>?> gentingSquare({
+    int page = 1,
+    int pageSize = 20,
+  }) => _call(
+    KugouEndpoints.listenTogetherDiscovery,
+    'genting_square',
+    body: {'page': page, 'pagesize': pageSize, 'order_type': 1},
+  );
 
   /// 账号历史众乐房（「我的房间」数据源，last_id 分页）。
   /// 账号无历史记录时上游可能报业务错误，调用方按空列表处理。
-  Future<Map<String, dynamic>?> roomHistory({int lastId = 0}) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'history', body: {'last_id': lastId});
+  Future<Map<String, dynamic>?> roomHistory({int lastId = 0}) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'history',
+    body: {'last_id': lastId},
+  );
 
   // ===== room（房间生命周期）=====
 
@@ -166,130 +175,149 @@ class ListenTogetherApi {
     String backgroundUrl = '',
     int roomPrivacy = 2,
     int capacity = 5,
-  }) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'create', body: {
-        'biz': 1009,
-        'introduction': roomName.trim(),
-        'room_privacy': roomPrivacy,
-        'capacity': capacity,
-        if (backgroundUrl.isNotEmpty) 'background_url': backgroundUrl,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'create',
+    body: {
+      'biz': 1009,
+      'introduction': roomName.trim(),
+      'room_privacy': roomPrivacy,
+      'capacity': capacity,
+      if (backgroundUrl.isNotEmpty) 'background_url': backgroundUrl,
+    },
+  );
 
-  Future<Map<String, dynamic>?> joinRoom(String roomId) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'join', body: {
-        'room_id': roomId,
-        'biz': 1009,
-      });
+  Future<Map<String, dynamic>?> joinRoom(String roomId) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'join',
+    body: {'room_id': roomId, 'biz': 1009},
+  );
 
   /// 查询账号当前会话；[roomId] 为空即「创建/加入前预检」。
-  Future<Map<String, dynamic>?> roomStatus({String roomId = ''}) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'status', body: {
-        'room_id': roomId,
-        'biz': 1009,
-      });
+  Future<Map<String, dynamic>?> roomStatus({String roomId = ''}) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'status',
+    body: {'room_id': roomId, 'biz': 1009},
+  );
 
-  Future<Map<String, dynamic>?> heartbeat(String roomId) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'heartbeat', body: {
-        'room_id': roomId,
-        'biz': 1009,
-      });
+  Future<Map<String, dynamic>?> heartbeat(String roomId) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'heartbeat',
+    body: {'room_id': roomId, 'biz': 1009},
+  );
 
-  Future<Map<String, dynamic>?> leaveRoom(String roomId) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'leave', body: {
-        'room_id': roomId,
-        'biz': 1009,
-      });
+  Future<Map<String, dynamic>?> leaveRoom(String roomId) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'leave',
+    body: {'room_id': roomId, 'biz': 1009},
+  );
 
-  Future<Map<String, dynamic>?> dismissRoom(String roomId) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'dismiss', body: {
-        'room_id': roomId,
-        'biz': 1009,
-      });
+  Future<Map<String, dynamic>?> dismissRoom(String roomId) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'dismiss',
+    body: {'room_id': roomId, 'biz': 1009},
+  );
 
   /// 房主开关房间聊天（room/update_chat：chat 1=开启 2=关闭）。
-  Future<Map<String, dynamic>?> updateChat(String roomId, {required bool allow}) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'update_chat', body: {
-        'room_id': roomId,
-        'biz': 1009,
-        'chat': allow ? 1 : 2,
-      });
+  Future<Map<String, dynamic>?> updateChat(
+    String roomId, {
+    required bool allow,
+  }) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'update_chat',
+    body: {'room_id': roomId, 'biz': 1009, 'chat': allow ? 1 : 2},
+  );
 
   /// 查询房间存活状态（room/state；room_state==1 为存活）。
   /// 用于加入前预检：已解散的房间在预览阶段就拦截并从列表移除。
-  Future<Map<String, dynamic>?> roomState(String roomId) =>
-      _call(KugouEndpoints.listenTogetherRoom, 'state', body: {
-        'room_id': roomId,
-        'biz': 1009,
-      });
+  Future<Map<String, dynamic>?> roomState(String roomId) => _call(
+    KugouEndpoints.listenTogetherRoom,
+    'state',
+    body: {'room_id': roomId, 'biz': 1009},
+  );
 
   // ===== music（众乐房领域）=====
 
   /// 推荐房间列表（广场回落源）。
-  Future<Map<String, dynamic>?> recommendRooms({int page = 1, int pageSize = 20}) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'list', body: {
-        'page': page,
-        'pagesize': pageSize,
-        'loop_pick': 0,
-        'tags': '',
-      });
+  Future<Map<String, dynamic>?> recommendRooms({
+    int page = 1,
+    int pageSize = 20,
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'list',
+    body: {'page': page, 'pagesize': pageSize, 'loop_pick': 0, 'tags': ''},
+  );
 
   /// 我创建的房间列表（study 域，`/v1/study/user_create_room_list`）。
   Future<Map<String, dynamic>?> createdRooms() =>
       _call(KugouEndpoints.listenTogetherStudy, 'created_rooms');
 
-  Future<Map<String, dynamic>?> roomDetail(String roomId) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'detail', body: {'room_id': roomId});
+  Future<Map<String, dynamic>?> roomDetail(String roomId) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'detail',
+    body: {'room_id': roomId},
+  );
 
-  Future<Map<String, dynamic>?> members(String roomId, {int page = 1, int pageSize = 100}) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'members', body: {
-        'room_id': roomId,
-        'page': page,
-        'pagesize': pageSize,
-      });
+  Future<Map<String, dynamic>?> members(
+    String roomId, {
+    int page = 1,
+    int pageSize = 100,
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'members',
+    body: {'room_id': roomId, 'page': page, 'pagesize': pageSize},
+  );
 
   /// 房主创建房间后初始化歌单（audios 上限 50，可携带当前播放进度）。
   Future<Map<String, dynamic>?> initializeRoom({
     required String roomId,
     required List<Map<String, dynamic>> audios,
     Map<String, dynamic>? progressInfo,
-  }) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'initialize', body: {
-        'room_id': roomId,
-        'sendall': 1,
-        'audios': audios.take(50).toList(),
-        'progress_info': ?progressInfo,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'initialize',
+    body: {
+      'room_id': roomId,
+      'sendall': 1,
+      'audios': audios.take(50).toList(),
+      'progress_info': ?progressInfo,
+    },
+  );
 
   /// 拉取当前播放状态（房主与成员都会轮询）。
-  Future<Map<String, dynamic>?> syncPlayer(String roomId) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'sync_player', body: {'room_id': roomId});
+  Future<Map<String, dynamic>?> syncPlayer(String roomId) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'sync_player',
+    body: {'room_id': roomId},
+  );
 
   /// 房主歌单；[cursorAudio] 非空时以该歌曲为游标继续翻页。
   Future<Map<String, dynamic>?> playlist(
     String roomId, {
     Map<String, dynamic>? cursorAudio,
-  }) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'playlist', body: {
-        'room_id': roomId,
-        'pagesize': 50,
-        'audio': ?cursorAudio,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'playlist',
+    body: {'room_id': roomId, 'pagesize': 50, 'audio': ?cursorAudio},
+  );
 
   /// 听众端近期队列（一次替换，不翻页）。
-  Future<Map<String, dynamic>?> recentPlaylist(String roomId) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'recent_playlist', body: {'room_id': roomId});
+  Future<Map<String, dynamic>?> recentPlaylist(String roomId) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'recent_playlist',
+    body: {'room_id': roomId},
+  );
 
   /// 房内歌曲授权播放地址（music_reqcmd，地址位于 data.url 数组）。
   Future<Map<String, dynamic>?> playbackUrl({
     required String roomId,
     required String hash,
     required String mixSongId,
-  }) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'playback_url', body: {
-        'room_id': roomId,
-        'hash': hash,
-        'mixsongid': mixSongId,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'playback_url',
+    body: {'room_id': roomId, 'hash': hash, 'mixsongid': mixSongId},
+  );
 
   /// 房主切歌上报。
   Future<Map<String, dynamic>?> switchSong({
@@ -298,15 +326,18 @@ class ListenTogetherApi {
     required String mixSongId,
     required String listVersion,
     bool isAuto = false,
-  }) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'switch_song', body: {
-        'room_id': roomId,
-        'act_type': 1,
-        'list_version': listVersion,
-        'is_auto': isAuto ? 1 : 0,
-        'hash': hash,
-        'mixsongid': mixSongId,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'switch_song',
+    body: {
+      'room_id': roomId,
+      'act_type': 1,
+      'list_version': listVersion,
+      'is_auto': isAuto ? 1 : 0,
+      'hash': hash,
+      'mixsongid': mixSongId,
+    },
+  );
 
   /// 房主播放操作。
   ///
@@ -317,29 +348,34 @@ class ListenTogetherApi {
     int playMode = 1,
     int progressSec = 0,
     bool playing = true,
-  }) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'player_operation', body: {
-        'room_id': roomId,
-        'action': action,
-        if (action == 1) 'play_mode': playMode,
-        if (action == 2) 'progress': progressSec,
-        if (action == 3) 'pause': playing ? 1 : 2,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'player_operation',
+    body: {
+      'room_id': roomId,
+      'action': action,
+      if (action == 1) 'play_mode': playMode,
+      if (action == 2) 'progress': progressSec,
+      if (action == 3) 'pause': playing ? 1 : 2,
+    },
+  );
 
   /// 成员点歌。
   Future<Map<String, dynamic>?> orderSong({
     required String roomId,
     required String hash,
     required String mixSongId,
-  }) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'order_song', body: {
-        'room_id': roomId,
-        'hash': hash,
-        'mixsongid': mixSongId,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'order_song',
+    body: {'room_id': roomId, 'hash': hash, 'mixsongid': mixSongId},
+  );
 
-  Future<Map<String, dynamic>?> songOrderList(String roomId) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'song_order_list', body: {'room_id': roomId});
+  Future<Map<String, dynamic>?> songOrderList(String roomId) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'song_order_list',
+    body: {'room_id': roomId},
+  );
 
   /// 房主忽略一条点歌请求。
   Future<Map<String, dynamic>?> removeSong({
@@ -347,13 +383,16 @@ class ListenTogetherApi {
     required String hash,
     required String mixSongId,
     required String orderUserId,
-  }) =>
-      _call(KugouEndpoints.listenTogetherMusic, 'remove_song', body: {
-        'room_id': roomId,
-        'hash': hash,
-        'mixsongid': mixSongId,
-        'order_userid': orderUserId,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherMusic,
+    'remove_song',
+    body: {
+      'room_id': roomId,
+      'hash': hash,
+      'mixsongid': mixSongId,
+      'order_userid': orderUserId,
+    },
+  );
 
   /// 房主把歌曲加入房间歌单。
   ///
@@ -366,16 +405,20 @@ class ListenTogetherApi {
     Map<String, dynamic>? progressInfo,
   }) {
     final hasRequester = orderUserId != null && orderUserId.isNotEmpty;
-    return _call(KugouEndpoints.listenTogetherMusic, 'music_add', body: {
-      'room_id': roomId,
-      'action': hasRequester ? 4 : 1,
-      'list_version': listVersion,
-      'sendall': 1,
-      'audios': audios.take(50).toList(),
-      'progress_info': ?progressInfo,
-      if (hasRequester) 'order_userid': orderUserId,
-      if (hasRequester) 'source': 1,
-    });
+    return _call(
+      KugouEndpoints.listenTogetherMusic,
+      'music_add',
+      body: {
+        'room_id': roomId,
+        'action': hasRequester ? 4 : 1,
+        'list_version': listVersion,
+        'sendall': 1,
+        'audios': audios.take(50).toList(),
+        'progress_info': ?progressInfo,
+        if (hasRequester) 'order_userid': orderUserId,
+        if (hasRequester) 'source': 1,
+      },
+    );
   }
 
   // ===== chat（聊天）=====
@@ -385,21 +428,25 @@ class ListenTogetherApi {
     required String text,
     required String nickname,
     String avatar = '',
-  }) =>
-      _call(KugouEndpoints.listenTogetherChat, 'send', body: {
-        'room_id': roomId,
-        'biz': 1009,
-        'message': text,
-        'alert': text,
-        'nickname': nickname,
-        'img': avatar,
-      });
+  }) => _call(
+    KugouEndpoints.listenTogetherChat,
+    'send',
+    body: {
+      'room_id': roomId,
+      'biz': 1009,
+      'message': text,
+      'alert': text,
+      'nickname': nickname,
+      'img': avatar,
+    },
+  );
 
-  Future<Map<String, dynamic>?> chatHistory(String roomId, {String maxId = '0'}) =>
-      _call(KugouEndpoints.listenTogetherChat, 'history', body: {
-        'room_id': roomId,
-        'biz': 1009,
-        'maxid': maxId,
-        'pagesize': '50',
-      });
+  Future<Map<String, dynamic>?> chatHistory(
+    String roomId, {
+    String maxId = '0',
+  }) => _call(
+    KugouEndpoints.listenTogetherChat,
+    'history',
+    body: {'room_id': roomId, 'biz': 1009, 'maxid': maxId, 'pagesize': '50'},
+  );
 }

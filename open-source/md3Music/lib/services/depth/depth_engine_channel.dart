@@ -14,16 +14,15 @@ import 'depth_engine.dart';
 /// standard 包（未编译 DepthCoverPlugin）走 MissingPluginException 分支，
 /// 属预期降级，不提示、不重试刷日志。
 class ChannelDepthEngine implements DepthEngine {
-  static const _channel =
-      MethodChannel('com.md3music.md3music/depth_cover');
+  static const _channel = MethodChannel('com.md3music.md3music/depth_cover');
 
   /// 内置模型的资产路径（原生自动从 APK 提取到应用目录）。
   static const String _modelAsset = 'models/depth_anything_v2_vits_q4f16.onnx';
 
   /// 历史版本遗留的模型文件名（取消导入功能后为孤儿文件，加载时顺带清理）。
   static const List<String> _legacyModelFileNames = [
-    'depth_anything_v2_vits.onnx',        // fp32 导入版（取消导入前）
-    'depth_anything_v2_vits_fp16.onnx',   // fp16 内置版（q4f16 之前）
+    'depth_anything_v2_vits.onnx', // fp32 导入版（取消导入前）
+    'depth_anything_v2_vits_fp16.onnx', // fp16 内置版（q4f16 之前）
   ];
 
   /// 原生侧是否已 loadModel（仅当前进程会话有效）。
@@ -66,7 +65,8 @@ class ChannelDepthEngine implements DepthEngine {
       // 防御：预建模型目录（原生侧提取前也会 mkdirs，双保险；
       // 历史 bug：全新安装该目录不存在 → 提取抛 ENOENT → 3D 永久不可用）。
       final modelDir = Directory(
-          '${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}depth_model');
+        '${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}depth_model',
+      );
       try {
         await modelDir.create(recursive: true);
       } catch (e) {
@@ -82,17 +82,18 @@ class ChannelDepthEngine implements DepthEngine {
           } catch (_) {}
         }
       }
-      final ok = await _channel.invokeMethod<bool>(
-        'loadModel',
-        {'modelAsset': _modelAsset},
-      );
+      final ok = await _channel.invokeMethod<bool>('loadModel', {
+        'modelAsset': _modelAsset,
+      });
       if (ok == true) {
         _modelLoaded = true;
         return true;
       }
       _notifyLoadFailureOnce();
     } on PlatformException catch (e) {
-      debugPrint('[DepthCover] loadModel/isModelLoaded failed: ${e.code} ${e.message}');
+      debugPrint(
+        '[DepthCover] loadModel/isModelLoaded failed: ${e.code} ${e.message}',
+      );
       _notifyLoadFailureOnce();
       return false;
     } on MissingPluginException catch (e) {
@@ -113,7 +114,9 @@ class ChannelDepthEngine implements DepthEngine {
       _inpaintLoaded = ok == true;
       debugPrint('[DepthCover] loadInpaintModel → $_inpaintLoaded');
     } on PlatformException catch (e) {
-      debugPrint('[DepthCover] loadInpaintModel failed: ${e.code} ${e.message}');
+      debugPrint(
+        '[DepthCover] loadInpaintModel failed: ${e.code} ${e.message}',
+      );
     } on MissingPluginException catch (_) {
       // standard 包无 DepthCoverPlugin 属正常
     }
@@ -162,11 +165,7 @@ class ChannelDepthEngine implements DepthEngine {
     try {
       final res = await _channel.invokeMethod<Map<Object?, Object?>>(
         'generate',
-        {
-          'sourcePath': sourcePath,
-          'outDir': outDir,
-          'key': key,
-        },
+        {'sourcePath': sourcePath, 'outDir': outDir, 'key': key},
       );
       if (res == null) {
         debugPrint('[DepthCover] generate → null（同 key 在途）');

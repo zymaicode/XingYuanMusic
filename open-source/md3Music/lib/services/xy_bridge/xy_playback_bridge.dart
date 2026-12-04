@@ -43,6 +43,19 @@ class XyPlaybackBridge {
     return '128k';
   }
 
+  /// 音质降级链（参考 ll music 的 R-3「不虚标音质」原则）。
+  ///
+  /// 请求 flac24bit 拿不到时，依次降级到 flac → 320k → 128k。
+  /// 降级后**如实返回实际音质**，不假装拿到了高音质。
+  ///
+  /// 例：请求 flac24bit → ['flac24bit', 'flac', '320k', '128k']
+  static List<String> qualityFallback(String requested) {
+    const chain = <String>['flac24bit', 'flac', '320k', '128k'];
+    final idx = chain.indexOf(requested);
+    if (idx < 0) return const <String>['128k'];
+    return chain.sublist(idx);
+  }
+
   /// 确保运行时就绪 + 至少一个源可用。
   Future<bool> ensureReady() async {
     if (_ready) return true;
@@ -114,7 +127,8 @@ class XyPlaybackBridge {
 
     final rt = LinRuntime.instance;
     final pool = XyCandidatePool();
-    final targetQ = mapQuality(quality);
+    final requestedQ = mapQuality(quality);
+    final qualityChain = qualityFallback(requestedQ);
 
     final keyword = name + ' ' + artist;
     // [XY] 多平台搜索：每个源 × 每个它支持的平台都搜一遍
@@ -166,11 +180,21 @@ class XyPlaybackBridge {
           target.candidateCount.toString(),
     );
 
-    return XyScheduler.instance.resolve(
-      group: target,
-      quality: targetQ,
-      onLog: onLog,
-    );
+    // [XY] 逐级降级：先试请求音质，失败则降级（不虚标，如实返回实际音质）
+    for (final q in qualityChain) {
+      final r = await XyScheduler.instance.resolve(
+        group: target,
+        quality: q,
+        onLog: onLog,
+      );
+      if (r.ok) {
+        if (q != requestedQ) {
+          onLog?.call('[XyBridge] 音质降级: ' + requestedQ + ' -> ' + q);
+        }
+        return r;
+      }
+    }
+    return XyScheduler.instance.lastResult;
   }
 
   /// 某源支持的平台列表（供搜索桥接使用）。

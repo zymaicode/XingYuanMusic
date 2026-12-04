@@ -16,12 +16,17 @@ class CommentSendResult {
   /// 风控事件，供获取安全验证类型使用；不包含评论正文。
   final String? verificationEventId;
 
-  bool get needsVerification => !ok &&
+  bool get needsVerification =>
+      !ok &&
       (errorCode == 20028 || errorCode == 60045) &&
       verificationEventId != null;
 
-  const CommentSendResult({required this.ok, this.errorCode, this.message = '',
-    this.verificationEventId});
+  const CommentSendResult({
+    required this.ok,
+    this.errorCode,
+    this.message = '',
+    this.verificationEventId,
+  });
 
   static const CommentSendResult success = CommentSendResult(ok: true);
 
@@ -39,11 +44,16 @@ class CommentSendResult {
     }
 
     final data = json['data'];
-    final event = _messageOf(json['ssaCode'] ??
-        (data is Map ? data['event_id'] : null));
+    final event = _messageOf(
+      json['ssaCode'] ?? (data is Map ? data['event_id'] : null),
+    );
     if ((errorCode == 20028 || errorCode == 60045) && event.isNotEmpty) {
-      return CommentSendResult(ok: false, errorCode: errorCode,
-        message: '请完成安全验证后再次发送', verificationEventId: event);
+      return CommentSendResult(
+        ok: false,
+        errorCode: errorCode,
+        message: '请完成安全验证后再次发送',
+        verificationEventId: event,
+      );
     }
     final msg = _messageOf(json['msg'] ?? json['error_msg'] ?? json['message']);
     if (msg.isNotEmpty) {
@@ -53,7 +63,10 @@ class CommentSendResult {
     if (errorCode == null || errorCode == 0) {
       return CommentSendResult.failure('请求未送达或上游无响应，请稍后重试');
     }
-    return CommentSendResult.failure('发布失败（错误码 $errorCode）', errorCode: errorCode);
+    return CommentSendResult.failure(
+      '发布失败（错误码 $errorCode）',
+      errorCode: errorCode,
+    );
   }
 
   static int? _asInt(Object? v) {

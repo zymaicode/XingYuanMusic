@@ -39,17 +39,22 @@ Future<Map<String, dynamic>?> loadFavoritePages({
       final key = identity(item);
       if (seen.add(key.isEmpty ? jsonEncode(item) : key)) items.add(item);
     }
-    final totalValue = (data is Map ? data['total'] ?? data['total_num'] : null)
-        ?? result['total'];
+    final totalValue =
+        (data is Map ? data['total'] ?? data['total_num'] : null) ??
+        result['total'];
     final parsedTotal = int.tryParse('$totalValue');
     final total = parsedTotal != null && parsedTotal > 0 ? parsedTotal : null;
     final moreValue = data is Map ? data['has_more'] ?? data['hasmore'] : null;
     bool? hasMore;
-    if (moreValue == true || '$moreValue' == '1' || '$moreValue' == 'true') hasMore = true;
-    if (moreValue == false || '$moreValue' == '0' || '$moreValue' == 'false') hasMore = false;
+    if (moreValue == true || '$moreValue' == '1' || '$moreValue' == 'true')
+      hasMore = true;
+    if (moreValue == false || '$moreValue' == '0' || '$moreValue' == 'false')
+      hasMore = false;
     final complete = total != null
         ? items.length >= total
-        : hasMore != null ? !hasMore : batch.length != pageSize;
+        : hasMore != null
+        ? !hasMore
+        : batch.length != pageSize;
     if (complete) {
       final firstData = first['data'];
       final merged = firstData is Map
@@ -60,7 +65,9 @@ Future<Map<String, dynamic>?> loadFavoritePages({
     }
     // 防止上游忽略 page 或重复回包造成无限请求、重复收藏、错误覆盖缓存。
     if (batch.isEmpty || items.length == before) {
-      throw StateError('收藏分页没有前进，page=$page，loaded=${items.length}，total=$total');
+      throw StateError(
+        '收藏分页没有前进，page=$page，loaded=${items.length}，total=$total',
+      );
     }
   }
   throw StateError('收藏分页超过安全上限');

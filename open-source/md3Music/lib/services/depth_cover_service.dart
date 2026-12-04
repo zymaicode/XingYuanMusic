@@ -77,7 +77,9 @@ class DepthCoverService {
     if (uri.startsWith('http')) {
       // http(s):// 网络封面 → 下载到临时文件（原生 BitmapFactory 直解 http 不稳妥）。
       final p = await _downloadToTemp(uri);
-      debugPrint('[DepthCover] resolveSource http → ${p == null ? "下载失败" : "ok"}');
+      debugPrint(
+        '[DepthCover] resolveSource http → ${p == null ? "下载失败" : "ok"}',
+      );
       return p;
     }
     if (uri.startsWith('file://')) {
@@ -135,8 +137,7 @@ class DepthCoverService {
   Future<String?> _downloadToTemp(String url) async {
     try {
       final dir = await getTemporaryDirectory();
-      final path =
-          '${dir.path}/depth_src_${DepthCoverCache.cacheKey(url)}.img';
+      final path = '${dir.path}/depth_src_${DepthCoverCache.cacheKey(url)}.img';
       await Dio().download(url, path);
       return path;
     } on DioException {

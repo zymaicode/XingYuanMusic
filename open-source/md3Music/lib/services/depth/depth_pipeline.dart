@@ -299,8 +299,10 @@ Float32List buildModelInput({
       final s = x * 3;
       final idx = dstRow + x;
       data[idx] = (rowBuf[s] / 255.0 - imagenetMean[0]) / imagenetStd[0];
-      data[plane + idx] = (rowBuf[s + 1] / 255.0 - imagenetMean[1]) / imagenetStd[1];
-      data[2 * plane + idx] = (rowBuf[s + 2] / 255.0 - imagenetMean[2]) / imagenetStd[2];
+      data[plane + idx] =
+          (rowBuf[s + 1] / 255.0 - imagenetMean[1]) / imagenetStd[1];
+      data[2 * plane + idx] =
+          (rowBuf[s + 2] / 255.0 - imagenetMean[2]) / imagenetStd[2];
     }
   }
   return data;
@@ -328,7 +330,8 @@ Float64List grayscaleGuide({
     final dstRow = y * gridSize;
     for (var x = 0; x < gridSize; x++) {
       final s = x * 3;
-      out[dstRow + x] = (_lumaR * rowBuf[s] +
+      out[dstRow + x] =
+          (_lumaR * rowBuf[s] +
               _lumaG * rowBuf[s + 1] +
               _lumaB * rowBuf[s + 2]) /
           255.0;
@@ -396,7 +399,8 @@ List<int> rgbaToArgb32(Uint8List rgba, int w, int h) {
   final out = Uint32List(n);
   for (var i = 0; i < n; i++) {
     final s = i * 4;
-    out[i] = ((rgba[s + 3] << 24) |
+    out[i] =
+        ((rgba[s + 3] << 24) |
             (rgba[s] << 16) |
             (rgba[s + 1] << 8) |
             rgba[s + 2]) &
@@ -551,7 +555,8 @@ void _bilinearRgbRow(
     final p11 = (rowBase1 + x1) * 4;
     final dst = x * 3;
     for (var c = 0; c < 3; c++) {
-      final v = rgba[p00 + c] * itx * ity +
+      final v =
+          rgba[p00 + c] * itx * ity +
           rgba[p01 + c] * tx * ity +
           rgba[p10 + c] * itx * ty +
           rgba[p11 + c] * tx * ty;

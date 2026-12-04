@@ -114,7 +114,10 @@ bool readBool(Map rec, bool fallback, List<String> keys) {
 List<Map<String, dynamic>> extractList(dynamic payload) {
   final data = unwrapListenPayload(payload);
   if (data is List) {
-    return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    return data
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
   final rec = asRecord(data);
   if (rec == null) return const [];
@@ -139,7 +142,10 @@ List<Map<String, dynamic>> extractList(dynamic payload) {
   ]) {
     final parsed = parseJsonValue(rec[k]);
     if (parsed is List) {
-      return parsed.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      return parsed
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     }
   }
   for (final k in const ['info', 'room_info', 'member_info']) {
@@ -159,7 +165,12 @@ String extractRoomId(dynamic payload, [int depth = 0]) {
   }
   final rec = asRecord(payload);
   if (rec == null) return '';
-  final direct = readString(rec, const ['groupid', 'group_id', 'room_id', 'roomid']);
+  final direct = readString(rec, const [
+    'groupid',
+    'group_id',
+    'room_id',
+    'roomid',
+  ]);
   if (direct.isNotEmpty) return direct;
   for (final v in rec.values) {
     if (v is Map || v is List) {
@@ -238,8 +249,10 @@ bool readNestedFlag(dynamic payload, String key, [int depth = 0]) {
 int toMs(int raw) => raw > 10000 ? raw : raw * 1000;
 
 /// 酷狗私有音频格式（房间授权地址若为这些扩展名，本机无法直接解码）。
-final RegExp _kugouPrivateAudioExt =
-    RegExp(r'\.(?:kgs|kgm|kgma|kgg|vpr)(?=$|[/?#&])', caseSensitive: false);
+final RegExp _kugouPrivateAudioExt = RegExp(
+  r'\.(?:kgs|kgm|kgma|kgg|vpr)(?=$|[/?#&])',
+  caseSensitive: false,
+);
 
 /// 判断是否为酷狗私有格式地址（含 URL 编码变体，如 %2Ekgs）。
 bool isKugouPrivateAudioUrl(String url) {
@@ -321,16 +334,27 @@ class MusicRoomBrief {
       'cover',
       'img',
     ]);
-    final songCoverFallback =
-        readString(song, const ['sizable_cover', 'cover', 'img', 'cover_url']);
+    final songCoverFallback = readString(song, const [
+      'sizable_cover',
+      'cover',
+      'img',
+      'cover_url',
+    ]);
     final hidden = readOptionalInt(base, const ['is_hide']);
     final roomStatus = readOptionalInt(base, const ['room_status']);
     // 聊天开关：0/2 视为关闭、其余开启（缺失默认开启）。
     // readNestedInt 只收单 key 且缺失返回 0（会误判为关闭），
     // 因此用 readOptionalInt 做多候选 key 并区分「缺失」。
-    final allowChatRaw = readOptionalInt(base, const ['allow_chat', 'allowchat']);
+    final allowChatRaw = readOptionalInt(base, const [
+      'allow_chat',
+      'allowchat',
+    ]);
     final name = readString(base, const ['room_name', 'room_theme', 'name']);
-    final ownerName = readString(owner, const ['nick_name', 'nickname', 'owner_name']);
+    final ownerName = readString(owner, const [
+      'nick_name',
+      'nickname',
+      'owner_name',
+    ]);
     // 概念版众乐房常不返回 room_name，此时按概念版惯例用「{房主名}的众乐房」兜底
     final resolvedOwnerName = ownerName.isNotEmpty ? ownerName : '房主';
     return MusicRoomBrief(
@@ -338,13 +362,21 @@ class MusicRoomBrief {
       name: name.isNotEmpty ? name : '$resolvedOwnerName的众乐房',
       notice: readString(base, const ['room_notice', 'notice']),
       // room_bg 来自推荐列表，pic 来自广场列表（room_info.pic）
-      backgroundUrl: normalizeCoverUrl(readString(
-        base,
-        const ['bg_img', 'background_url', 'room_bg', 'pic', 'cover', 'img'],
-      )),
-      currentSongCover:
-          normalizeCoverUrl(songCover.isNotEmpty ? songCover : songCoverFallback),
-      memberCount: readOptionalInt(base, const [
+      backgroundUrl: normalizeCoverUrl(
+        readString(base, const [
+          'bg_img',
+          'background_url',
+          'room_bg',
+          'pic',
+          'cover',
+          'img',
+        ]),
+      ),
+      currentSongCover: normalizeCoverUrl(
+        songCover.isNotEmpty ? songCover : songCoverFallback,
+      ),
+      memberCount:
+          readOptionalInt(base, const [
             'member_count',
             'online_count',
             'online_user_count',
@@ -358,10 +390,19 @@ class MusicRoomBrief {
       capacity: readOptionalInt(base, const ['member_limit', 'capacity']) ?? 0,
       ownerId: readString(owner, const ['userid', 'owner_id', 'uid']),
       ownerName: resolvedOwnerName,
-      currentSongName: readString(song, const ['song_name', 'songname', 'audio_name']),
-      currentArtistName:
-          readString(song, const ['author_name', 'singer_name', 'singername']),
-      closed: hidden != null ? hidden == 1 : (roomStatus != null ? roomStatus == 0 : false),
+      currentSongName: readString(song, const [
+        'song_name',
+        'songname',
+        'audio_name',
+      ]),
+      currentArtistName: readString(song, const [
+        'author_name',
+        'singer_name',
+        'singername',
+      ]),
+      closed: hidden != null
+          ? hidden == 1
+          : (roomStatus != null ? roomStatus == 0 : false),
       allowChat: (allowChatRaw == 0 || allowChatRaw == 2) ? 0 : 1,
     );
   }
@@ -372,19 +413,19 @@ class MusicRoomBrief {
 
   /// 已知房间号但无房间信息时使用的占位对象（凭房间号加入的场景）。
   factory MusicRoomBrief.byRoomId(String roomId) => MusicRoomBrief(
-        roomId: roomId,
-        name: '一起听房间',
-        notice: '',
-        backgroundUrl: '',
-        currentSongCover: '',
-        memberCount: 0,
-        capacity: 0,
-        ownerId: '',
-        ownerName: '房主',
-        currentSongName: '',
-        currentArtistName: '',
-        closed: false,
-      );
+    roomId: roomId,
+    name: '一起听房间',
+    notice: '',
+    backgroundUrl: '',
+    currentSongCover: '',
+    memberCount: 0,
+    capacity: 0,
+    ownerId: '',
+    ownerName: '房主',
+    currentSongName: '',
+    currentArtistName: '',
+    closed: false,
+  );
 }
 
 /// 「我的房间」多源合并。
@@ -439,9 +480,11 @@ class RoomSong {
   final int durationSeconds;
   final String coverUrl;
   final String orderUserId;
+
   /// 歌手 id：跟随端只有 hash 身份，歌手/专辑详情页跳转依赖这两个字段。
   /// 上游接口常不返回，缺失时为空串（不要用 null，与 fromJson 口径一致）。
   final String artistId;
+
   /// 专辑 id，语义同 [artistId]。
   final String albumId;
 
@@ -461,7 +504,11 @@ class RoomSong {
   factory RoomSong.fromJson(Map<String, dynamic> json) {
     final hash = readString(json, const ['hash', 'file_hash', 'audio_hash']);
     final original = readString(json, const ['genting_hash', 'original_hash']);
-    final duration = readInt(json, const ['duration', 'time_length', 'timelength']);
+    final duration = readInt(json, const [
+      'duration',
+      'time_length',
+      'timelength',
+    ]);
     return RoomSong(
       hash: hash.isNotEmpty ? hash : original,
       originalHash: original,
@@ -473,22 +520,40 @@ class RoomSong {
         'genting_album_audio_id',
         'audio_id',
       ]),
-      name: readString(json, const ['songname', 'song_name', 'filename', 'name', 'title']),
-      singer: readString(json, const ['singername', 'singer_name', 'singername_str', 'singer']),
+      name: readString(json, const [
+        'songname',
+        'song_name',
+        'filename',
+        'name',
+        'title',
+      ]),
+      singer: readString(json, const [
+        'singername',
+        'singer_name',
+        'singername_str',
+        'singer',
+      ]),
       // >10000 视为毫秒
       durationSeconds: duration > 10000 ? duration ~/ 1000 : duration,
-      coverUrl: normalizeCoverUrl(readString(json, const [
-        'img',
-        'cover',
-        'cover_url',
-        'album_img',
-        'album_sizable_cover',
-        'sizable_cover',
-      ])),
+      coverUrl: normalizeCoverUrl(
+        readString(json, const [
+          'img',
+          'cover',
+          'cover_url',
+          'album_img',
+          'album_sizable_cover',
+          'sizable_cover',
+        ]),
+      ),
       orderUserId: readString(json, const ['order_userid', 'userid']),
       // 上游候选键：singerinfo 拆分出的 artist_id、authors 的 author_id、
       // 以及部分接口直给的 album_id / albumid
-      artistId: readString(json, const ['artist_id', 'author_id', 'singer_id', 'singerid']),
+      artistId: readString(json, const [
+        'artist_id',
+        'author_id',
+        'singer_id',
+        'singerid',
+      ]),
       albumId: readString(json, const ['album_id', 'albumid', 'albumId']),
     );
   }
@@ -541,7 +606,10 @@ class RoomSong {
       if (other.originalHash.isNotEmpty) other.originalHash.toLowerCase(),
     };
     if (myHashes.intersection(otherHashes).isNotEmpty) return true;
-    if (mixSongId.isNotEmpty && mixSongId != '0' && mixSongId == other.mixSongId) return true;
+    if (mixSongId.isNotEmpty &&
+        mixSongId != '0' &&
+        mixSongId == other.mixSongId)
+      return true;
     return false;
   }
 
@@ -554,7 +622,8 @@ class RoomSong {
     final remoteHash = remote.hash.toLowerCase();
     if (remoteHash.isNotEmpty &&
         (hash.toLowerCase() == remoteHash ||
-            (originalHash.isNotEmpty && originalHash.toLowerCase() == remoteHash))) {
+            (originalHash.isNotEmpty &&
+                originalHash.toLowerCase() == remoteHash))) {
       return true;
     }
     return mixSongId.isNotEmpty &&
@@ -610,8 +679,10 @@ class RoomSong {
   }
 }
 
-final RegExp _roomSongFileExtPattern =
-    RegExp(r'\.(mp3|flac|wav|ape|m4a|ogg|aac|wma|opus)$', caseSensitive: false);
+final RegExp _roomSongFileExtPattern = RegExp(
+  r'\.(mp3|flac|wav|ape|m4a|ogg|aac|wma|opus)$',
+  caseSensitive: false,
+);
 
 /// 歌名是否可用作展示：排除空值、占位值与未处理的原始音频文件名。
 ///
@@ -643,7 +714,8 @@ int roomSongMetadataScore(RoomSong s) =>
 ///  - 展示字段（歌名/歌手/封面/时长）按评分取「更有用」的一侧；一侧不可用时无条件
 ///    采用另一侧。
 RoomSong mergeRoomSongPreferRicher(RoomSong cached, RoomSong incoming) {
-  final incomingRicher = roomSongMetadataScore(incoming) > roomSongMetadataScore(cached);
+  final incomingRicher =
+      roomSongMetadataScore(incoming) > roomSongMetadataScore(cached);
   final rich = incomingRicher ? incoming : cached;
   final lean = incomingRicher ? cached : incoming;
   String pick(String Function(RoomSong) of, bool Function(String) useful) {
@@ -655,18 +727,21 @@ RoomSong mergeRoomSongPreferRicher(RoomSong cached, RoomSong incoming) {
 
   return RoomSong(
     hash: cached.hash.isNotEmpty ? cached.hash : incoming.hash,
-    originalHash:
-        cached.originalHash.isNotEmpty ? cached.originalHash : incoming.originalHash,
+    originalHash: cached.originalHash.isNotEmpty
+        ? cached.originalHash
+        : incoming.originalHash,
     mixSongId: (cached.mixSongId.isNotEmpty && cached.mixSongId != '0')
         ? cached.mixSongId
         : incoming.mixSongId,
     name: pick((s) => s.name, isUsefulRoomSongName),
     singer: pick((s) => s.singer, (v) => v.trim().isNotEmpty),
-    durationSeconds:
-        rich.durationSeconds > 0 ? rich.durationSeconds : lean.durationSeconds,
+    durationSeconds: rich.durationSeconds > 0
+        ? rich.durationSeconds
+        : lean.durationSeconds,
     coverUrl: pick((s) => s.coverUrl, isUsefulRoomSongCover),
-    orderUserId:
-        cached.orderUserId.isNotEmpty ? cached.orderUserId : incoming.orderUserId,
+    orderUserId: cached.orderUserId.isNotEmpty
+        ? cached.orderUserId
+        : incoming.orderUserId,
     artistId: cached.artistId.isNotEmpty ? cached.artistId : incoming.artistId,
     albumId: cached.albumId.isNotEmpty ? cached.albumId : incoming.albumId,
   );
@@ -693,8 +768,13 @@ class RoomMember {
       ...?asRecord(json['member_info']),
       ...json,
     };
-    final nickname =
-        readString(merged, const ['nick_name', 'nickname', 'username', 'user_name', 'name']);
+    final nickname = readString(merged, const [
+      'nick_name',
+      'nickname',
+      'username',
+      'user_name',
+      'name',
+    ]);
     return RoomMember(
       userId: readString(merged, const ['userid', 'user_id', 'uid', 'id']),
       nickname: nickname.isNotEmpty ? nickname : '房间成员',
@@ -740,7 +820,8 @@ class PlayerSyncState {
     // sync_player 的播放态位于 data 层，当前歌曲身份位于 data.progress_info
     // （形如 {"progress_info":{"cur_song":"...","progress":11,"album_audio_id":"..."}}）
     final data = asRecord(json['data']) ?? json;
-    final progressInfo = asRecord(parseJsonValue(data['progress_info'])) ?? const {};
+    final progressInfo =
+        asRecord(parseJsonValue(data['progress_info'])) ?? const {};
     // 歌曲身份可能嵌套在 audio/current_audio/song 对象中，先合并再读取
     final merged = <String, dynamic>{
       ...?asRecord(data['audio']),
@@ -749,14 +830,27 @@ class PlayerSyncState {
       ...progressInfo,
       ...data,
     };
-    final hash = readString(merged, const ['hash', 'file_hash', 'audio_hash', 'cur_song']);
-    final original = readString(merged, const ['genting_hash', 'original_hash']);
+    final hash = readString(merged, const [
+      'hash',
+      'file_hash',
+      'audio_hash',
+      'cur_song',
+    ]);
+    final original = readString(merged, const [
+      'genting_hash',
+      'original_hash',
+    ]);
 
     // 播放态：pause 为字符串或数字，1 = 正在播放，2 = 已暂停
     // （与上报口径一致：playing ? 1 : 2，读写必须同源否则会互相回正）
-    final stateStr =
-        readString(merged, const ['play_status', 'playstate', 'state', 'status']).toLowerCase();
-    final pausedByState = stateStr == 'pause' || stateStr == 'paused' || stateStr == '0';
+    final stateStr = readString(merged, const [
+      'play_status',
+      'playstate',
+      'state',
+      'status',
+    ]).toLowerCase();
+    final pausedByState =
+        stateStr == 'pause' || stateStr == 'paused' || stateStr == '0';
     bool playing;
     final pauseRaw = data['pause'] ?? merged['pause'];
     if (pauseRaw is num) {
@@ -766,16 +860,24 @@ class PlayerSyncState {
     } else if (stateStr.isNotEmpty) {
       playing = !pausedByState;
     } else {
-      playing = readBool(merged, true, const ['is_playing', 'isplay', 'playing']);
+      playing = readBool(merged, true, const [
+        'is_playing',
+        'isplay',
+        'playing',
+      ]);
     }
 
     // 快照时间：秒→毫秒；与本机相差 >60s 视为误识别（如歌曲发布时间），回退为 now
-    final rawTs = readInt(
-      data,
-      const ['timestamp', 'server_timestamp', 'server_time', 'update_time'],
-    );
+    final rawTs = readInt(data, const [
+      'timestamp',
+      'server_timestamp',
+      'server_time',
+      'update_time',
+    ]);
     final normTs = rawTs > 0 && rawTs < 10000000000 ? rawTs * 1000 : rawTs;
-    final updatedAt = normTs > 0 && (now - normTs).abs() <= 60000 ? normTs : now;
+    final updatedAt = normTs > 0 && (now - normTs).abs() <= 60000
+        ? normTs
+        : now;
 
     final progress = readInt(merged, const [
       'progress',
@@ -792,11 +894,17 @@ class PlayerSyncState {
     return PlayerSyncState(
       hash: hash.isNotEmpty ? hash : original,
       originalHash: original,
-      mixSongId:
-          readString(merged, const ['mixsongid', 'mix_song_id', 'album_audio_id', 'audio_id']),
+      mixSongId: readString(merged, const [
+        'mixsongid',
+        'mix_song_id',
+        'album_audio_id',
+        'audio_id',
+      ]),
       isPlaying: playing,
       progressMs: progress > 0 ? toMs(progress) : 0,
-      durationMs: toMs(readInt(merged, const ['duration_ms', 'total_time_ms', 'duration'])),
+      durationMs: toMs(
+        readInt(merged, const ['duration_ms', 'total_time_ms', 'duration']),
+      ),
       listVersion: readNestedString(json, 'list_version'),
       updatedAtMs: updatedAt,
     );
@@ -893,25 +1001,47 @@ class ChatMessage {
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     final rec = asRecord(parseJsonValue(json)) ?? json;
-    final msg = asRecord(parseJsonValue(rec['message'] ?? rec['msg'] ?? rec['content'])) ?? rec;
+    final msg =
+        asRecord(
+          parseJsonValue(rec['message'] ?? rec['msg'] ?? rec['content']),
+        ) ??
+        rec;
     final type = readInt(msg, const ['msgtype', 'msg_type', 'type']);
     final rawTs = readInt(rec, const ['addtime', 'timestamp', 'time']);
     final ts = rawTs > 0 && rawTs < 10000000000 ? rawTs * 1000 : rawTs;
     final msgUserId = readString(msg, const ['userid', 'uid']);
-    final userId =
-        msgUserId.isNotEmpty ? msgUserId : readString(rec, const ['uid', 'userid']);
-    final nickname0 =
-        readString(msg, const ['nickname', 'nick_name', 'username', 'user_name', 'name']);
+    final userId = msgUserId.isNotEmpty
+        ? msgUserId
+        : readString(rec, const ['uid', 'userid']);
+    final nickname0 = readString(msg, const [
+      'nickname',
+      'nick_name',
+      'username',
+      'user_name',
+      'name',
+    ]);
     final nickname = nickname0.isNotEmpty ? nickname0 : '房间成员';
     final id0 = readString(rec, const ['msgid', 'id']);
     return ChatMessage(
       id: id0.isNotEmpty ? id0 : '$userId:$ts',
       userId: userId,
       text: type == 801
-          ? readString(msg, const ['alert', 'message', 'content', 'text', 'msg'])
+          ? readString(msg, const [
+              'alert',
+              'message',
+              'content',
+              'text',
+              'msg',
+            ])
           : systemMessageText(msg, type),
       nickname: nickname,
-      avatar: readString(msg, const ['img', 'avatar', 'avatar_url', 'user_pic', 'pic']),
+      avatar: readString(msg, const [
+        'img',
+        'avatar',
+        'avatar_url',
+        'user_pic',
+        'pic',
+      ]),
       type: type,
       timestampMs: ts,
       isSystem: type != 801,
@@ -925,13 +1055,24 @@ class ChatMessage {
 /// 上游对部分事件已给出可展示文案（alert 字段），此时优先保留原文；
 /// 否则按众乐房/自习室的 msgtype 映射为中文文案，未知类型归一为通用文案。
 String systemMessageText(Map msg, int type) {
-  final nickname0 =
-      readString(msg, const ['nickname', 'nick_name', 'username', 'user_name', 'name']);
+  final nickname0 = readString(msg, const [
+    'nickname',
+    'nick_name',
+    'username',
+    'user_name',
+    'name',
+  ]);
   final nickname = nickname0.isNotEmpty ? nickname0 : '房间成员';
   final songName = readString(msg, const ['songname', 'song_name']);
   final flag = readString(msg, const ['flag_name']);
   final target = readString(msg, const ['flag_nickname']);
-  final alert = readString(msg, const ['alert', 'content', 'text', 'title', 'prompt']);
+  final alert = readString(msg, const [
+    'alert',
+    'content',
+    'text',
+    'title',
+    'prompt',
+  ]);
   final action = readInt(msg, const ['action', 'event']);
   // 上游已给可展示文案时优先保留原文
   if (alert.isNotEmpty) return alert;
@@ -995,11 +1136,15 @@ String systemMessageText(Map msg, int type) {
     case 4003:
       return '$nickname 为房间打了 call';
     case 4004:
-      return songName.isNotEmpty ? '$nickname 收藏了《$songName》' : '$nickname 收藏了歌曲';
+      return songName.isNotEmpty
+          ? '$nickname 收藏了《$songName》'
+          : '$nickname 收藏了歌曲';
     case 4005:
       return '$nickname 关注了房主';
     case 5100:
-      return songName.isNotEmpty ? '$nickname 点播了《$songName》' : '$nickname 发起了点歌请求';
+      return songName.isNotEmpty
+          ? '$nickname 点播了《$songName》'
+          : '$nickname 发起了点歌请求';
     default:
       return flag.isNotEmpty ? '$nickname：$flag' : '$nickname 更新了房间状态';
   }
@@ -1020,8 +1165,11 @@ class OrderSongEntry {
   factory OrderSongEntry.fromJson(Map<String, dynamic> json) {
     final songRec = asRecord(json['song_info']) ?? json;
     final userRec = asRecord(json['user_info']) ?? const <String, dynamic>{};
-    final nickname =
-        readString(userRec, const ['nick_name', 'nickname', 'name']);
+    final nickname = readString(userRec, const [
+      'nick_name',
+      'nickname',
+      'name',
+    ]);
     return OrderSongEntry(
       song: RoomSong.fromJson(songRec),
       orderUserId: readString(userRec, const ['userid', 'user_id', 'uid']),
@@ -1031,8 +1179,8 @@ class OrderSongEntry {
 
   /// 富化后就地替换歌曲（封面/歌名补齐；请求人身份字段不变）。
   OrderSongEntry copyWithSong(RoomSong enriched) => OrderSongEntry(
-        song: enriched,
-        orderUserId: orderUserId,
-        orderNickname: orderNickname,
-      );
+    song: enriched,
+    orderUserId: orderUserId,
+    orderNickname: orderNickname,
+  );
 }

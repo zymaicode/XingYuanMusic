@@ -15,8 +15,8 @@ Song mapCloudApiItemToSong(Map<String, dynamic> item) {
 
   // 优先使用独立字段（若存在）
   String songname = (item['songname'] ?? '').toString();
-  String singer =
-      (item['singername'] ?? item['singer'] ?? item['artist'] ?? '').toString();
+  String singer = (item['singername'] ?? item['singer'] ?? item['artist'] ?? '')
+      .toString();
 
   // songname 为空时，从 filename 解析 "歌手 - 歌名.ext"
   if (songname.isEmpty) {
@@ -24,8 +24,10 @@ Song mapCloudApiItemToSong(Map<String, dynamic> item) {
         (item['filename'] ?? item['FileName'] ?? item['name'] ?? '').toString();
     // 剥离音频扩展名
     final withoutExt = filename.replaceFirst(
-      RegExp(r'\.(mp3|flac|wav|ape|m4a|ogg|aac|wma|opus)$',
-          caseSensitive: false),
+      RegExp(
+        r'\.(mp3|flac|wav|ape|m4a|ogg|aac|wma|opus)$',
+        caseSensitive: false,
+      ),
       '',
     );
     // 按 " - " 拆分歌手与歌名
@@ -49,7 +51,8 @@ Song mapCloudApiItemToSong(Map<String, dynamic> item) {
 
   // 时长：云盘 duration 单位通常为秒，需 ×1000 转毫秒
   // 兼容 timelength/time_length/timelen 等可能的字段名
-  final dur = item['duration'] ??
+  final dur =
+      item['duration'] ??
       item['timelength'] ??
       item['time_length'] ??
       item['timelen'];

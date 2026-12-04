@@ -164,7 +164,8 @@ class KugouApiServer {
 
   /// 本地 API 暂不可用时只在后台按退避间隔重试，不向用户展示阻断横幅。
   static void _scheduleAutoReconnect() {
-    if (!_autoReconnectEnabled || _autoReconnectTimer != null ||
+    if (!_autoReconnectEnabled ||
+        _autoReconnectTimer != null ||
         _stopFuture != null) {
       return;
     }
@@ -343,7 +344,9 @@ class KugouApiServer {
     if (!running && _started) {
       _started = false;
       KugouApiClient.markServerStartFailed(generation);
-      DiagnosticLogger.instance.w('[LocalAPI] server stopped; scheduling reconnect');
+      DiagnosticLogger.instance.w(
+        '[LocalAPI] server stopped; scheduling reconnect',
+      );
       _scheduleAutoReconnect();
       if (generation == KugouApiClient.localServerGeneration) {
         _startFuture = null;

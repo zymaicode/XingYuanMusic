@@ -159,8 +159,7 @@ DepthReply _loadDepth(DepthRequest req) {
     // 图优化阶段失败（例如某融合内核缺失）：退到 NO_OPT 再试一次。
     final fallback = OrtSessionOptions()
       ..setIntraOpNumThreads(4)
-      ..setSessionGraphOptimizationLevel(
-          GraphOptimizationLevel.ortDisableAll);
+      ..setSessionGraphOptimizationLevel(GraphOptimizationLevel.ortDisableAll);
     try {
       _depthSession = OrtSession.fromBuffer(modelBytes, fallback);
     } finally {
@@ -252,11 +251,13 @@ DepthReply _generateDepth(DepthRequest req) {
   // 3) 落盘：bg_fill.png + depth.png（8bit 灰度）
   final dir = Directory(outDir)..createSync(recursive: true);
   final bgPath = _joinPath(dir.path, 'bg_fill.png');
-  File(bgPath).writeAsBytesSync(
-      encodeRgbaPng(argb32ToRgbaBytes(inpaint.filled), w, h));
+  File(
+    bgPath,
+  ).writeAsBytesSync(encodeRgbaPng(argb32ToRgbaBytes(inpaint.filled), w, h));
   final depthPath = _joinPath(dir.path, 'depth.png');
   File(depthPath).writeAsBytesSync(
-      encodeRgbaPng(depthToGrayPngPixels(norm), depthGridSize, depthGridSize));
+    encodeRgbaPng(depthToGrayPngPixels(norm), depthGridSize, depthGridSize),
+  );
 
   return DepthReply(
     ok: true,
@@ -284,8 +285,12 @@ _InferResult? _runDepthInference(
   int h,
 ) {
   final input = buildModelInput(rgba: rgba, w: w, h: h);
-  final tensor =
-      createTensorFromTypedData(input, [1, 3, depthGridSize, depthGridSize]);
+  final tensor = createTensorFromTypedData(input, [
+    1,
+    3,
+    depthGridSize,
+    depthGridSize,
+  ]);
   final List<double> raw = <double>[];
   try {
     final outputs = session.run(_runOptions!, {_depthInputName!: tensor});
@@ -327,8 +332,14 @@ bool _neuralRefine(
   OrtSession session,
 ) {
   try {
-    final imageTensor = createTensorFromTypedData(miganImageTensor(rgba, w, h), [1, 3, h, w]);
-    final maskTensor = createTensorFromTypedData(miganMaskTensor(inpaint.maskGrid, w, h), [1, 1, h, w]);
+    final imageTensor = createTensorFromTypedData(
+      miganImageTensor(rgba, w, h),
+      [1, 3, h, w],
+    );
+    final maskTensor = createTensorFromTypedData(
+      miganMaskTensor(inpaint.maskGrid, w, h),
+      [1, 1, h, w],
+    );
     try {
       final outputs = session.run(_runOptions!, {
         _miganImageName!: imageTensor,
@@ -374,8 +385,13 @@ DepthReply _generateLayers(DepthRequest req) {
   final norm = inferred.norm;
 
   // layer0 从修补后的背景切割（主体被抠走处已填充，不再有透明洞）—— 与 Kotlin 同序。
-  final inpaint =
-      inpaintBackground(rgba: rgba, w: w, h: h, norm: norm, pixels: pixels);
+  final inpaint = inpaintBackground(
+    rgba: rgba,
+    w: w,
+    h: h,
+    norm: norm,
+    pixels: pixels,
+  );
   // 神经细化（MI-GAN）：Windows 端**多层路径是主路径**（桌面不跑 runtime shader，
   // 见 DepthCoverHost._useShaderPath），所以这里必须接上 MI-GAN —— 否则设置页的
   // 「AI 背景修补」开关在 Windows 上就是「看得见按不动」的死开关。
@@ -393,8 +409,9 @@ DepthReply _generateLayers(DepthRequest req) {
   // 永远不在那一带里 —— 所以修补结果以前根本不进任何一层（视觉上「修补没生效」）。
   // 把整幅修补图作为底板垫在三层之下，前景移开后露出的才是「主体已被填掉的背景」。
   final platePath = _joinPath(dir.path, 'bg_fill.png');
-  File(platePath)
-      .writeAsBytesSync(encodeRgbaPng(argb32ToRgbaBytes(inpaint.filled), w, h));
+  File(
+    platePath,
+  ).writeAsBytesSync(encodeRgbaPng(argb32ToRgbaBytes(inpaint.filled), w, h));
   final paths = <String>[];
   for (var li = 0; li < depthBands.length; li++) {
     final band = depthBands[li];
