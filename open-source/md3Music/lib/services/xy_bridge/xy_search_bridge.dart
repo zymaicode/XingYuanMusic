@@ -54,33 +54,48 @@ class XySearchBridge {
     final seenKeys = <String>{};
 
     for (final src in sources) {
-      try {
-        final r = await rt
-            .search('kg', keywords, page: 1, limit: limit)
-            .timeout(
-              const Duration(seconds: 20),
-              onTimeout: () => <String, dynamic>{'ok': false},
-            );
-        if (r['ok'] != true) continue;
+      // [XY] 多平台搜索：每个源 × 每个它支持的平台
+      final plats = bridge.platformsOf(src);
+      for (final pf in plats) {
+        try {
+          final r = await rt
+              .search(pf, keywords, page: 1, limit: limit)
+              .timeout(
+                const Duration(seconds: 20),
+                onTimeout: () => <String, dynamic>{'ok': false},
+              );
+          if (r['ok'] != true) continue;
 
-        final list = (r['data']?['list'] as List?) ?? [];
-        onLog?.call('[XySearch] $src 返回 ${list.length} 条');
+          final list = (r['data']?['list'] as List?) ?? [];
+          onLog?.call(
+            '[XySearch] ' +
+                src +
+                '/' +
+                pf +
+                ' 返回 ' +
+                list.length.toString() +
+                ' 条',
+          );
 
-        for (final s in list) {
-          if (s is! Map) continue;
-          final song = _toSongDetail(s);
-          if (song == null) continue;
+          for (final s in list) {
+            if (s is! Map) continue;
+            final song = toSongDetail(s);
+            if (song == null) continue;
 
-          // 去重键：歌名+歌手+时长(±2s 归并)
-          final key =
-              '${song.songName}|${song.artistName}|'
-              '${(song.duration / 2000).round()}';
-          if (seenKeys.add(key)) {
-            collected.add(song);
+            // 去重键：歌名+歌手+时长(±2s 归并)
+            final key =
+                song.songName +
+                '|' +
+                (song.artistName ?? '') +
+                '|' +
+                (song.duration / 2000).round().toString();
+            if (seenKeys.add(key)) {
+              collected.add(song);
+            }
           }
+        } catch (e) {
+          onLog?.call('[XySearch] ' + src + '/' + pf + ' 异常: ' + e.toString());
         }
-      } catch (e) {
-        onLog?.call('[XySearch] $src 异常: $e');
       }
     }
 
@@ -89,7 +104,7 @@ class XySearchBridge {
   }
 
   /// 落雪单条 → KugouSongDetail
-  static KugouSongDetail? _toSongDetail(Map s) {
+  static KugouSongDetail? toSongDetail(Map s) {
     final hash = s['hash']?.toString();
     final name = s['name']?.toString();
     if (hash == null || hash.isEmpty || name == null || name.isEmpty) {

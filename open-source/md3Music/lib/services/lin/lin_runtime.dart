@@ -364,6 +364,22 @@ class LinRuntime {
             limit.toString() + ', __CALLID__)',
       );
 
+  /// [XY] 搜索歌单（WebView 调 bundle 的 searchPlaylist）。
+  Future<Map<String, dynamic>> playlistSearch(
+    String platform,
+    String keyword, {
+    int page = 1,
+    int limit = 20,
+  }) => _call('__linPlaylistSearch(' +
+      jsonEncode(platform) +
+      ', ' +
+      jsonEncode(keyword) +
+      ', ' +
+      page.toString() +
+      ', ' +
+      limit.toString() +
+      ', __CALLID__)');
+
   /// [Luolin] 智能导入：解析第三方歌单（WebView 调落雪 songList）。
   Future<Map<String, dynamic>> getPlaylist(String platform, String id) =>
       _call('__linSongList(' + jsonEncode(platform) + ', ' + jsonEncode(id) + ', __CALLID__)');

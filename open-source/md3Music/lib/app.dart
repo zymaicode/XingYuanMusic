@@ -94,6 +94,7 @@ import 'modules/xy_selfcheck/xy_selfcheck_page.dart'; // [XY] 运行时自检
 import 'modules/xy_selfcheck/xy_playback_test_page.dart'; // [XY] 播放验证
 import 'modules/xy_selfcheck/xy_source_compare_page.dart'; // [XY] 多源对比
 import 'modules/xy_selfcheck/xy_governance_page.dart'; // [XY] 治理层
+import 'modules/xy_selfcheck/xy_governance_view.dart'; // [XY] 治理可视化
 import 'modules/player/full_player_route.dart';
 import 'modules/player/player_zen_bridge.dart';
 import 'modules/player/mini_player.dart';
@@ -1101,6 +1102,7 @@ class _AppViewState extends State<_AppView> {
         '/xy_playback_test': (_) => const XyPlaybackTestPage(), // [XY] 播放验证
         '/xy_compare': (_) => const XySourceComparePage(), // [XY] 多源对比
         '/xy_governance': (_) => const XyGovernancePage(), // [XY] 治理层
+        '/xy_gov_view': (_) => const XyGovernanceView(), // [XY] 治理可视化
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/onboarding') {

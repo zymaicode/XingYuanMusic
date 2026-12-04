@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../lin/lin_runtime.dart';
 import '../xy_governance/xy_candidate_pool.dart';
 import '../xy_governance/xy_governance_store.dart';
+import '../xy_governance/xy_platforms.dart';
 import '../xy_governance/xy_health_matrix.dart';
 import '../xy_governance/xy_scheduler.dart';
 import '../xy_source/xy_source_manager.dart';
@@ -30,6 +31,9 @@ class XyPlaybackBridge {
   bool _ready = false;
   final Set<String> _loadedSources = <String>{};
 
+  /// 每个源 init 后声明的支持平台（source -> platforms）
+  final Map<String, List<String>> _sourcePlatforms = <String, List<String>>{};
+
   /// 音质映射：md3Music 的音质枚举 -> 落雪的质量字符串
   static String mapQuality(String kugouQuality) {
     final q = kugouQuality.toLowerCase();
@@ -48,16 +52,13 @@ class XyPlaybackBridge {
       await LinRuntime.instance.ensureReady();
       final candidates = XySourceUpdater.sources.keys.toList();
       final health = XyHealthMatrix.instance;
-      final usable = candidates
-          .where((s) => !health.isPoisoned(s) && health.score(s, 'kg') > 0)
-          .toList();
+      final usable = candidates.where((s) => !health.isPoisoned(s)).toList();
       final order = usable.isNotEmpty ? usable : ['huibq', 'fish', 'xinghai'];
 
+      // [XY] 装载全部可用源（不是第一个就停）
+      // 多源才能在某个源失败时降级；单源没有冗余
       for (final name in order) {
-        if (_loadedSources.contains(name)) {
-          _ready = true;
-          return true;
-        }
+        if (_loadedSources.contains(name)) continue;
         try {
           final script = await XySourceManager.instance.load(name);
           if (script == null) continue;
@@ -67,17 +68,31 @@ class XyPlaybackBridge {
             info: {'name': name, 'version': '1'},
           );
           if (lr['ok'] != true) continue;
-          final ir = await LinRuntime.instance.init(name);
+          // init 加 10s 超时：某些源（flower）会永久挂起
+          final ir = await LinRuntime.instance
+              .init(name)
+              .timeout(
+                const Duration(seconds: 10),
+                onTimeout: () => <String, dynamic>{'ok': false},
+              );
           if (ir['ok'] != true) continue;
+          // 记录该源支持的平台（init 返回的 sources 字段）
+          final plats = XyPlatforms.fromInitSources(ir['sources'] as Map?);
+          _sourcePlatforms[name] = plats.isEmpty ? XyPlatforms.all : plats;
           _loadedSources.add(name);
-          _ready = true;
-          debugPrint('[XyBridge] 源就绪: ' + name);
-          return true;
+          debugPrint(
+            '[XyBridge] 源就绪: ' +
+                name +
+                ' -> ' +
+                _sourcePlatforms[name].toString(),
+          );
         } catch (e) {
           debugPrint('[XyBridge] 源装载失败 ' + name + ': ' + e.toString());
         }
       }
-      return false;
+      _ready = _loadedSources.isNotEmpty;
+      debugPrint('[XyBridge] 共装载 ' + _loadedSources.length.toString() + ' 个源');
+      return _ready;
     } catch (e) {
       debugPrint('[XyBridge] ensureReady 失败: ' + e.toString());
       return false;
@@ -102,24 +117,31 @@ class XyPlaybackBridge {
     final targetQ = mapQuality(quality);
 
     final keyword = name + ' ' + artist;
+    // [XY] 多平台搜索：每个源 × 每个它支持的平台都搜一遍
+    // 平台差异极大：fish 在 mg 只要 285ms，在 kg 要 21s（实测）
     for (final src in _loadedSources) {
-      try {
-        final sr = await rt
-            .search('kg', keyword, page: 1, limit: 5)
-            .timeout(
-              const Duration(seconds: 15),
-              onTimeout: () => <String, dynamic>{'ok': false},
-            );
-        final list = (sr['data']?['list'] as List?) ?? [];
-        for (final s in list) {
-          if (s is Map) {
-            pool.add(
-              XyCandidate.fromSearch(source: src, platform: 'kg', song: s),
-            );
+      final platforms = _platformsOf(src);
+      for (final pf in platforms) {
+        try {
+          final sr = await rt
+              .search(pf, keyword, page: 1, limit: 5)
+              .timeout(
+                const Duration(seconds: 15),
+                onTimeout: () => <String, dynamic>{'ok': false},
+              );
+          final list = (sr['data']?['list'] as List?) ?? [];
+          for (final s in list) {
+            if (s is Map) {
+              pool.add(
+                XyCandidate.fromSearch(source: src, platform: pf, song: s),
+              );
+            }
           }
+        } catch (e) {
+          onLog?.call(
+            '[XyBridge] ' + src + '/' + pf + ' 搜索失败: ' + e.toString(),
+          );
         }
-      } catch (e) {
-        onLog?.call('[XyBridge] ' + src + ' 搜索失败: ' + e.toString());
       }
     }
 
@@ -149,6 +171,14 @@ class XyPlaybackBridge {
       quality: targetQ,
       onLog: onLog,
     );
+  }
+
+  /// 某源支持的平台列表（供搜索桥接使用）。
+  List<String> platformsOf(String source) => _platformsOf(source);
+
+  /// 某源支持的平台列表。未记录时返回全平台（乐观策略）。
+  List<String> _platformsOf(String source) {
+    return _sourcePlatforms[source] ?? XyPlatforms.all;
   }
 
   /// 当前已装载的源。

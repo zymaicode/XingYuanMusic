@@ -7621,12 +7621,23 @@ class _SettingsPageState extends State<SettingsPage>
   /// 该 section 回调签名是 Widget Function(ColorScheme)；
   /// context 用 State 的成员（与 _buildPlayerStyleTail 等一致）。
   Widget _buildXySelfCheckSection(ColorScheme colorScheme) {
-    return ListTile(
-      leading: const Icon(Icons.bug_report_outlined),
-      title: const Text('打开自检页'),
-      subtitle: const Text('验证 WebView 承载落雪 lx.* 注入面'),
-      trailing: const Icon(Icons.chevron_right, size: 20),
-      onTap: () => Navigator.of(context).pushNamed('/xy_selfcheck'),
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.insights_outlined),
+          title: const Text('音源治理'),
+          subtitle: const Text('查看各源健康度与熔断状态'),
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: () => Navigator.of(context).pushNamed('/xy_gov_view'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.bug_report_outlined),
+          title: const Text('打开自检页'),
+          subtitle: const Text('验证 WebView 承载落雪 lx.* 注入面'),
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: () => Navigator.of(context).pushNamed('/xy_selfcheck'),
+        ),
+      ],
     );
   }
 

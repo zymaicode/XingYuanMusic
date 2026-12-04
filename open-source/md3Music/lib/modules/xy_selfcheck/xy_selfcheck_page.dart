@@ -56,10 +56,15 @@ class _XySelfCheckPageState extends State<XySelfCheckPage> {
 
   Future<void> _step2LoadScript() async {
     final rt = LinRuntime.instance;
-    final script = await DefaultAssetBundle.of(context)
-        .loadString('assets/lin/sources/helloworld.js');
+    final script = await DefaultAssetBundle.of(
+      context,
+    ).loadString('assets/lin/sources/helloworld.js');
     _log('脚本长度: ${script.length} 字符');
-    final r = await rt.loadScript('helloworld', script, info: {'name': 'helloworld', 'version': '1.0.0'});
+    final r = await rt.loadScript(
+      'helloworld',
+      script,
+      info: {'name': 'helloworld', 'version': '1.0.0'},
+    );
     _log('loadScript: ${jsonEncode(r)}');
   }
 
@@ -98,7 +103,11 @@ class _XySelfCheckPageState extends State<XySelfCheckPage> {
       return;
     }
     _log('$name 脚本长度: ${script.length}');
-    final r = await rt.loadScript(name, script, info: {'name': name, 'version': '1'});
+    final r = await rt.loadScript(
+      name,
+      script,
+      info: {'name': name, 'version': '1'},
+    );
     _log('loadScript: ${jsonEncode(r)}');
     final i = await rt.init(name);
     final is0 = jsonEncode(i);
@@ -129,10 +138,7 @@ class _XySelfCheckPageState extends State<XySelfCheckPage> {
     final res = await rt.dispatch('xinghai', {
       'source': 'kg',
       'action': 'musicUrl',
-      'info': {
-        'type': '320k',
-        'musicInfo': song,
-      },
+      'info': {'type': '320k', 'musicInfo': song},
     });
     final s = jsonEncode(res);
     _log('取址结果: ${s.length > 700 ? s.substring(0, 700) : s}');
@@ -146,20 +152,53 @@ class _XySelfCheckPageState extends State<XySelfCheckPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Text('状态: $_status', style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              '状态: $_status',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
           Wrap(
             spacing: 8,
             runSpacing: 4,
             children: [
-              FilledButton(onPressed: _busy ? null : () => _run('1. 运行时初始化', _step1Ready), child: const Text('1 初始化')),
-              FilledButton(onPressed: _busy ? null : () => _run('2. 加载脚本', _step2LoadScript), child: const Text('2 加载脚本')),
-              FilledButton(onPressed: _busy ? null : () => _run('3. init 源', _step3Init), child: const Text('3 init')),
-              FilledButton(onPressed: _busy ? null : () => _run('4. 搜索', _step4Search), child: const Text('4 搜索')),
-              FilledButton(onPressed: _busy ? null : () => _run('5. 自更新', _step5Update), child: const Text('5 自更新')),
-              FilledButton(onPressed: _busy ? null : () => _run('6. 真实源', _step6RealSource), child: const Text('6 真实源')),
-              FilledButton(onPressed: _busy ? null : () => _run('7. 真实搜索', _step7RealSearch), child: const Text('7 真实搜索')),
-              FilledButton(onPressed: _busy ? null : () => _run('8. 取址', _step8MusicUrl), child: const Text('8 取址')),
+              FilledButton(
+                onPressed: _busy ? null : () => _run('1. 运行时初始化', _step1Ready),
+                child: const Text('1 初始化'),
+              ),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run('2. 加载脚本', _step2LoadScript),
+                child: const Text('2 加载脚本'),
+              ),
+              FilledButton(
+                onPressed: _busy ? null : () => _run('3. init 源', _step3Init),
+                child: const Text('3 init'),
+              ),
+              FilledButton(
+                onPressed: _busy ? null : () => _run('4. 搜索', _step4Search),
+                child: const Text('4 搜索'),
+              ),
+              FilledButton(
+                onPressed: _busy ? null : () => _run('5. 自更新', _step5Update),
+                child: const Text('5 自更新'),
+              ),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run('6. 真实源', _step6RealSource),
+                child: const Text('6 真实源'),
+              ),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run('7. 真实搜索', _step7RealSearch),
+                child: const Text('7 真实搜索'),
+              ),
+              FilledButton(
+                onPressed: _busy ? null : () => _run('8. 取址', _step8MusicUrl),
+                child: const Text('8 取址'),
+              ),
             ],
           ),
           const Divider(),
@@ -177,7 +216,10 @@ class _XySelfCheckPageState extends State<XySelfCheckPage> {
             padding: const EdgeInsets.all(8),
             child: Row(
               children: [
-                TextButton(onPressed: () => setState(_logs.clear), child: const Text('清空')),
+                TextButton(
+                  onPressed: () => setState(_logs.clear),
+                  child: const Text('清空'),
+                ),
                 const Spacer(),
                 Text('${_logs.length} 行'),
               ],

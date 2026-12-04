@@ -37,10 +37,14 @@ class XyHealthMatrix {
   /// 为什么是 3：单次超时可能只是网络抖动；连续 3 次说明这个源确实不能用。
   static const int poisonAfterTimeouts = 3;
 
+  /// 熔断冷却时长（参考 ll music：3 次失败 / 10 分钟）
+  static const Duration cooldownDuration = Duration(minutes: 10);
+
   /// 记录一次成功。
   void recordOk(String source, String platform, {required int latencyMs}) {
     final c = _cells.putIfAbsent(_key(source, platform), () => _Cell());
     c.consecutiveTimeouts = 0;
+    c.openUntil = null;
     c.ok++;
     c.latencies.add(latencyMs);
     while (c.latencies.length > _maxSamples) {
@@ -62,16 +66,23 @@ class XyHealthMatrix {
     c.lastFailReason = reason;
     c.lastTouch = DateTime.now();
 
-    // 连续超时计数：达到阈值自动毒化整个源
+    // 连续超时计数：达阈值进入冷却（参考 ll music 的 3 次/10 分钟策略）
+    // 用「冷却」而非「永久毒化」——源可能恢复，永久标记会让用户永远少一个源。
     if (reason == 'timeout') {
       c.consecutiveTimeouts++;
       if (c.consecutiveTimeouts >= poisonAfterTimeouts) {
-        _poisoned.add(source);
-        debugPrint('[XyHealth] ' +
-            source +
-            ' 连续超时 ' +
-            c.consecutiveTimeouts.toString() +
-            ' 次，已标记为毒源');
+        c.openUntil = DateTime.now().add(cooldownDuration);
+        debugPrint(
+          '[XyHealth] ' +
+              source +
+              '|' +
+              platform +
+              ' 连续超时 ' +
+              c.consecutiveTimeouts.toString() +
+              ' 次，冷却 ' +
+              cooldownDuration.inMinutes.toString() +
+              ' 分钟',
+        );
       }
     } else {
       c.consecutiveTimeouts = 0;
@@ -80,8 +91,21 @@ class XyHealthMatrix {
     if (poison) _poisoned.add(source);
   }
 
-  /// 该源是否已被标记为毒源。
+  /// 该源是否已被标记为毒源（永久，手动清除才恢复）。
   bool isPoisoned(String source) => _poisoned.contains(source);
+
+  /// (源, 平台) 是否处于熔断冷却中。
+  ///
+  /// 与 [isPoisoned] 的区别：熔断是临时的（10 分钟后自动恢复），
+  /// 毒源是永久的（需手动清除）。
+  bool isCooling(String source, String platform) {
+    final c = _cells[_key(source, platform)];
+    if (c?.openUntil == null) return false;
+    if (DateTime.now().isBefore(c!.openUntil!)) return true;
+    // 冷却已过期，清除
+    c.openUntil = null;
+    return false;
+  }
 
   /// 清空毒源标记（手动恢复）。
   void clearPoison(String source) => _poisoned.remove(source);
@@ -89,6 +113,7 @@ class XyHealthMatrix {
   /// 取某格子的健康分（0.0 ~ 1.0）。无数据返回 0.5（中性）。
   double score(String source, String platform) {
     if (isPoisoned(source)) return 0;
+    if (isCooling(source, platform)) return 0;
     final c = _cells[_key(source, platform)];
     if (c == null || c.total == 0) return 0.5;
 
@@ -166,8 +191,12 @@ class XyHealthMatrix {
 class _Cell {
   int ok = 0;
   int fail = 0;
+
   /// 连续超时次数：成功会重置，达阈值自动毒化
   int consecutiveTimeouts = 0;
+
+  /// 熔断到期时间；null 表示未熔断
+  DateTime? openUntil;
   final List<int> latencies = <int>[];
   DateTime? lastFail;
   DateTime? lastTouch;
@@ -198,8 +227,7 @@ class _Cell {
     final lf = j['lastFail'] as String?;
     if (lf != null) c.lastFail = DateTime.tryParse(lf);
     c.lastFailReason = j['lastFailReason'] as String?;
-    c.consecutiveTimeouts =
-        (j['consecutiveTimeouts'] as num?)?.toInt() ?? 0;
+    c.consecutiveTimeouts = (j['consecutiveTimeouts'] as num?)?.toInt() ?? 0;
     return c;
   }
 }

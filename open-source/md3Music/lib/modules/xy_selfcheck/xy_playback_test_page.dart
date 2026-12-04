@@ -70,8 +70,11 @@ class _XyPlaybackTestPageState extends State<XyPlaybackTestPage> {
 
   void _log(String s) {
     if (!mounted) return;
-    setState(() => _logs.add(
-        '[${DateTime.now().toIso8601String().substring(11, 19)}] $s'));
+    setState(
+      () => _logs.add(
+        '[${DateTime.now().toIso8601String().substring(11, 19)}] $s',
+      ),
+    );
   }
 
   String _fmt(Duration d) {
@@ -101,7 +104,11 @@ class _XyPlaybackTestPageState extends State<XyPlaybackTestPage> {
         _log('   ❌ 脚本不可得');
         return;
       }
-      await rt.loadScript(srcName, script, info: {'name': srcName, 'version': '1'});
+      await rt.loadScript(
+        srcName,
+        script,
+        info: {'name': srcName, 'version': '1'},
+      );
       final i = await rt.init(srcName);
       final srcs = (i['sources'] as Map?)?.keys.toList();
       _log('   init ok, sources=$srcs');
@@ -124,7 +131,8 @@ class _XyPlaybackTestPageState extends State<XyPlaybackTestPage> {
         'action': 'musicUrl',
         'info': {'type': '320k', 'musicInfo': song},
       });
-      final url = (mr['result']?['data']?['url'] as String?) ??
+      final url =
+          (mr['result']?['data']?['url'] as String?) ??
           (mr['data']?['url'] as String?);
       if (url == null || url.isEmpty) {
         _log('   ❌ 取址失败: ${jsonEncode(mr).substring(0, 200)}');

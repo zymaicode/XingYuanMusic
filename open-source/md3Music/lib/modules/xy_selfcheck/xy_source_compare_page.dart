@@ -76,9 +76,19 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
             setState(() => _results.add(r));
             continue;
           }
-          final lr = await rt.loadScript(name, script, info: {'name': name, 'version': '1'});
+          final lr = await rt.loadScript(
+            name,
+            script,
+            info: {'name': name, 'version': '1'},
+          );
           r.loaded = lr['ok'] == true;
-          _log('  加载: ' + (r.loaded ? 'ok' : '失败') + ' (' + script.length.toString() + ' 字符)');
+          _log(
+            '  加载: ' +
+                (r.loaded ? 'ok' : '失败') +
+                ' (' +
+                script.length.toString() +
+                ' 字符)',
+          );
         } catch (e) {
           _log('  加载异常: ' + e.toString());
           setState(() => _results.add(r));
@@ -90,7 +100,12 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
           r.inited = i['ok'] == true;
           final srcs = (i['sources'] as Map?)?.keys.toList() ?? [];
           r.platforms = srcs.map((e) => e.toString()).toList();
-          _log('  init: ' + (r.inited ? 'ok' : '失败') + ', 平台=' + r.platforms.join('/'));
+          _log(
+            '  init: ' +
+                (r.inited ? 'ok' : '失败') +
+                ', 平台=' +
+                r.platforms.join('/'),
+          );
         } catch (e) {
           _log('  init 异常: ' + e.toString());
           setState(() => _results.add(r));
@@ -100,17 +115,25 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
         Map? song;
         try {
           final sw = Stopwatch()..start();
-          final sr = await rt.search('kg', _keyword, page: 1, limit: 1).timeout(
+          final sr = await rt
+              .search('kg', _keyword, page: 1, limit: 1)
+              .timeout(
                 const Duration(seconds: 25),
-                onTimeout: () => <String, dynamic>{'ok': false, 'error': 'timeout'},
+                onTimeout: () => <String, dynamic>{
+                  'ok': false,
+                  'error': 'timeout',
+                },
               );
           sw.stop();
           r.searchMs = sw.elapsedMilliseconds;
           final list = (sr['data']?['list'] as List?) ?? [];
           if (list.isNotEmpty) {
             song = list.first as Map;
-            r.searchHit = song['name'].toString() + ' - ' + song['singer'].toString();
-            _log('  搜索: ' + r.searchHit! + ' (' + r.searchMs.toString() + 'ms)');
+            r.searchHit =
+                song['name'].toString() + ' - ' + song['singer'].toString();
+            _log(
+              '  搜索: ' + r.searchHit! + ' (' + r.searchMs.toString() + 'ms)',
+            );
           } else {
             _log('  搜索: 无结果');
           }
@@ -127,30 +150,44 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
             try {
               final sw = Stopwatch()..start();
               // 超时保护：某些源（如 changqing）会永久挂起，必须强断
-              final mr = await rt.dispatch(name, {
-                'source': pf,
-                'action': 'musicUrl',
-                'info': {'type': '320k', 'musicInfo': song},
-              }).timeout(
-                const Duration(seconds: 20),
-                onTimeout: () => <String, dynamic>{
-                  'ok': false,
-                  'error': 'timeout 20s',
-                },
-              );
+              final mr = await rt
+                  .dispatch(name, {
+                    'source': pf,
+                    'action': 'musicUrl',
+                    'info': {'type': '320k', 'musicInfo': song},
+                  })
+                  .timeout(
+                    const Duration(seconds: 20),
+                    onTimeout: () => <String, dynamic>{
+                      'ok': false,
+                      'error': 'timeout 20s',
+                    },
+                  );
               sw.stop();
               final ok = mr['ok'] == true;
-              final url = (mr['result']?['data']?['url'] as String?) ??
+              final url =
+                  (mr['result']?['data']?['url'] as String?) ??
                   (mr['data']?['url'] as String?);
               if (ok && url != null && url.isNotEmpty) {
                 r.okCount++;
                 r.urlResults[pf] = 'ok';
-                _log('    ' + pf + ': OK ' + sw.elapsedMilliseconds.toString() + 'ms');
+                _log(
+                  '    ' +
+                      pf +
+                      ': OK ' +
+                      sw.elapsedMilliseconds.toString() +
+                      'ms',
+                );
               } else {
                 r.failCount++;
                 final err = (mr['error'] ?? 'no url').toString();
                 r.urlResults[pf] = 'fail';
-                _log('    ' + pf + ': FAIL ' + (err.length > 24 ? err.substring(0, 24) : err));
+                _log(
+                  '    ' +
+                      pf +
+                      ': FAIL ' +
+                      (err.length > 24 ? err.substring(0, 24) : err),
+                );
               }
             } catch (e) {
               r.failCount++;
@@ -160,7 +197,12 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
           }
         }
 
-        _log('  小计: 成功 ' + r.okCount.toString() + ' / 失败 ' + r.failCount.toString());
+        _log(
+          '  小计: 成功 ' +
+              r.okCount.toString() +
+              ' / 失败 ' +
+              r.failCount.toString(),
+        );
         setState(() => _results.add(r));
       }
 
@@ -178,8 +220,18 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
     _log('=== 健康度排名 ===');
     for (final r in sorted) {
       final pct = (r.health * 100).toStringAsFixed(0);
-      _log('  ' + r.source.padRight(10) + ' ' + pct + '%' +
-          '  (' + r.okCount.toString() + '/' + (r.okCount + r.failCount).toString() + ')');
+      _log(
+        '  ' +
+            r.source.padRight(10) +
+            ' ' +
+            pct +
+            '%' +
+            '  (' +
+            r.okCount.toString() +
+            '/' +
+            (r.okCount + r.failCount).toString() +
+            ')',
+      );
     }
   }
 
@@ -211,8 +263,8 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
                   final color = r.health >= 0.8
                       ? Colors.green
                       : r.health >= 0.4
-                          ? Colors.orange
-                          : Colors.red;
+                      ? Colors.orange
+                      : Colors.red;
                   return Card(
                     margin: const EdgeInsets.all(4),
                     child: Container(
@@ -221,27 +273,40 @@ class _XySourceComparePageState extends State<XySourceComparePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(r.source,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 13)),
-                          Text(pct + '%',
-                              style: TextStyle(
-                                  color: color,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold)),
                           Text(
-                              r.okCount.toString() +
-                                  '/' +
-                                  (r.okCount + r.failCount).toString(),
-                              style: const TextStyle(fontSize: 11)),
+                            r.source,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            pct + '%',
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            r.okCount.toString() +
+                                '/' +
+                                (r.okCount + r.failCount).toString(),
+                            style: const TextStyle(fontSize: 11),
+                          ),
                           if (r.searchMs > 0)
-                            Text(r.searchMs.toString() + 'ms',
-                                style: const TextStyle(fontSize: 10)),
+                            Text(
+                              r.searchMs.toString() + 'ms',
+                              style: const TextStyle(fontSize: 10),
+                            ),
                           const Spacer(),
                           Text(
                             r.urlResults.entries
-                                .map((e) =>
-                                    e.key + (e.value.startsWith('ok') ? '+' : '-'))
+                                .map(
+                                  (e) =>
+                                      e.key +
+                                      (e.value.startsWith('ok') ? '+' : '-'),
+                                )
                                 .join(' '),
                             style: const TextStyle(fontSize: 9),
                           ),

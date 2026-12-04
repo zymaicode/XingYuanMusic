@@ -76,27 +76,31 @@ class _XyGovernancePageState extends State<XyGovernancePage> {
             _log(name + ': 脚本不可得');
             continue;
           }
-          await rt.loadScript(name, script, info: {'name': name, 'version': '1'});
+          await rt.loadScript(
+            name,
+            script,
+            info: {'name': name, 'version': '1'},
+          );
           final i = await rt.init(name);
           if (i['ok'] != true) {
             _log(name + ': init 失败');
             continue;
           }
 
-          final sr = await rt.search('kg', _keyword, page: 1, limit: 5).timeout(
-            const Duration(seconds: 25),
-            onTimeout: () => <String, dynamic>{'ok': false},
-          );
+          final sr = await rt
+              .search('kg', _keyword, page: 1, limit: 5)
+              .timeout(
+                const Duration(seconds: 25),
+                onTimeout: () => <String, dynamic>{'ok': false},
+              );
           final list = (sr['data']?['list'] as List?) ?? [];
           _log(name + ': 搜索到 ' + list.length.toString() + ' 条');
 
           for (final s in list) {
             if (s is Map) {
-              pool.add(XyCandidate.fromSearch(
-                source: name,
-                platform: 'kg',
-                song: s,
-              ));
+              pool.add(
+                XyCandidate.fromSearch(source: name, platform: 'kg', song: s),
+              );
             }
           }
         } catch (e) {
@@ -111,9 +115,16 @@ class _XyGovernancePageState extends State<XyGovernancePage> {
       _log('合并后: ' + groups.length.toString() + ' 组（用户看到的结果数）');
 
       for (final g in groups) {
-        _log('  《' + g.title + '》 - ' + g.artist +
-            '  候选=' + g.candidateCount.toString() +
-            '  来源=' + g.sources.join(','));
+        _log(
+          '  《' +
+              g.title +
+              '》 - ' +
+              g.artist +
+              '  候选=' +
+              g.candidateCount.toString() +
+              '  来源=' +
+              g.sources.join(','),
+        );
       }
 
       if (groups.isEmpty) {
@@ -124,7 +135,13 @@ class _XyGovernancePageState extends State<XyGovernancePage> {
       _log('');
       _log('=== 4. 智能调度取址 ===');
       final target = groups.first;
-      _log('目标: 《' + target.title + '》 候选 ' + target.candidateCount.toString() + ' 个');
+      _log(
+        '目标: 《' +
+            target.title +
+            '》 候选 ' +
+            target.candidateCount.toString() +
+            ' 个',
+      );
 
       final result = await XyScheduler.instance.resolve(
         group: target,
@@ -183,8 +200,10 @@ class _XyGovernancePageState extends State<XyGovernancePage> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                Text('状态: ' + _phase,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  '状态: ' + _phase,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 const Spacer(),
                 Text(_logs.length.toString() + ' 行'),
               ],
