@@ -22,8 +22,8 @@ class PlayerProviderBackedAppFeatures implements McpAppFeaturesPort {
     final outputMode = coordinator.isUsbdevfsActive
         ? 'usbdevfs'
         : coordinator.isDirectPcmActive
-            ? 'direct_pcm'
-            : 'system';
+        ? 'direct_pcm'
+        : 'system';
     return McpAppFeaturesSnapshot(
       sleepTimerMode: mode,
       sleepTimerRemainingMs: _player.sleepTimerRemaining?.inMilliseconds,

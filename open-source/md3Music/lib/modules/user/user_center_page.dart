@@ -41,7 +41,7 @@ class UserCenterPage extends StatefulWidget {
   /// 可选扩展：用户中心快捷操作网格的额外条目（默认关闭，由宿主注入）。
   /// 返回的 Widget 追加在操作网格 Row 末尾。
   static List<Widget> Function(BuildContext context, ColorScheme cs)?
-      extraActionItemsBuilder;
+  extraActionItemsBuilder;
 
   const UserCenterPage({super.key});
 
@@ -163,7 +163,7 @@ class _UserCenterPageState extends State<UserCenterPage> {
             icon: const Icon(Icons.settings),
             onPressed: () => Navigator.of(
               context,
-            rootNavigator: true,
+              rootNavigator: true,
             ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
           ),
           Consumer<KugouProvider>(
@@ -180,49 +180,50 @@ class _UserCenterPageState extends State<UserCenterPage> {
       ),
       body: ContentWidth(
         child: Consumer<KugouProvider>(
-        builder: (context, kugou, _) {
-          if (!kugou.isLoggedIn) return _buildNotLoggedIn(cs, tt);
-          return Md3PullToRefresh(
-            onRefresh: () async {
-              await kugou.getVipDetail();
-              await kugou.getVipMonthRecord();
-              await kugou.getGradeInfo();
-            },
-            child: CustomScrollView(
-              controller: _scrollController,
-              // 内容不满屏时也允许下拉触发刷新
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                // 液态玻璃：CustomScrollView 不自动消费 padding，先让出顶栏高度；
-                // 头部头像向上溢出卡片 18dp，再补这一段，头像才不压到标题栏。
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height:
-                        glassTopContentInset(context) +
-                        (glassAppBarFloats() ? _kAvatarOverhangY : 0),
+          builder: (context, kugou, _) {
+            if (!kugou.isLoggedIn) return _buildNotLoggedIn(cs, tt);
+            return Md3PullToRefresh(
+              onRefresh: () async {
+                await kugou.getVipDetail();
+                await kugou.getVipMonthRecord();
+                await kugou.getGradeInfo();
+              },
+              child: CustomScrollView(
+                controller: _scrollController,
+                // 内容不满屏时也允许下拉触发刷新
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  // 液态玻璃：CustomScrollView 不自动消费 padding，先让出顶栏高度；
+                  // 头部头像向上溢出卡片 18dp，再补这一段，头像才不压到标题栏。
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height:
+                          glassTopContentInset(context) +
+                          (glassAppBarFloats() ? _kAvatarOverhangY : 0),
+                    ),
                   ),
-                ),
-                _buildUserHeader(cs, tt, kugou),
-                const SliverToBoxAdapter(child: Gap(AppSpacing.lg)),
-                _buildActionGrid(cs),
-                const SliverToBoxAdapter(child: Gap(AppSpacing.lg)),
-                _buildVipCard(cs, tt, kugou),
+                  _buildUserHeader(cs, tt, kugou),
+                  const SliverToBoxAdapter(child: Gap(AppSpacing.lg)),
+                  _buildActionGrid(cs),
+                  const SliverToBoxAdapter(child: Gap(AppSpacing.lg)),
+                  _buildVipCard(cs, tt, kugou),
 
-                // 登录设备管理 / 黑名单管理 / 听歌偏好只保留在「账号管理」
-                // 底部面板内（点用户卡片其余区域打开），主页不再重复展示。
-                // 80 之上叠加系统手势条（小横条）高度，避免末项被压住；
-                // 玻璃模式再叠加悬浮胶囊的 Dock 抬升量（胶囊顶随 Dock 升高）。
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 80 +
-                        MediaQuery.paddingOf(context).bottom +
-                        floatingPlayerBottomAvoidance(context),
+                  // 登录设备管理 / 黑名单管理 / 听歌偏好只保留在「账号管理」
+                  // 底部面板内（点用户卡片其余区域打开），主页不再重复展示。
+                  // 80 之上叠加系统手势条（小横条）高度，避免末项被压住；
+                  // 玻璃模式再叠加悬浮胶囊的 Dock 抬升量（胶囊顶随 Dock 升高）。
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height:
+                          80 +
+                          MediaQuery.paddingOf(context).bottom +
+                          floatingPlayerBottomAvoidance(context),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          );
-        },
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -276,11 +277,7 @@ class _UserCenterPageState extends State<UserCenterPage> {
       return CircleAvatar(
         radius: radius,
         backgroundColor: cs.primary.withValues(alpha: 0.2),
-        child: Icon(
-          Icons.person,
-          size: 32,
-          color: cs.onPrimaryContainer,
-        ),
+        child: Icon(Icons.person, size: 32, color: cs.onPrimaryContainer),
       );
     }
 
@@ -320,6 +317,7 @@ class _UserCenterPageState extends State<UserCenterPage> {
   static const double _kAvatarOverhangX = 8;
   static const double _kAvatarOverhangY = 18;
   static const double _kAvatarRing = 3;
+
   /// 头像让位宽度：内容左缘 = 20 + 52 = 72，与头像右缘（62）留 10 呼吸位。
   /// 这条线同时是 LV 文字与进度条的左对齐基准。
   static const double _kAvatarGutter = 52;
@@ -338,7 +336,12 @@ class _UserCenterPageState extends State<UserCenterPage> {
     return SliverToBoxAdapter(
       child: Padding(
         // 顶部留出空间容纳超出卡片的头像
-        padding: EdgeInsets.fromLTRB(AppSpacing.lg, 28, AppSpacing.lg, AppSpacing.lg),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          28,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -489,9 +492,10 @@ class _UserCenterPageState extends State<UserCenterPage> {
       child: _buildUserAvatar(kugou, cs),
     );
     void openProfileEdit() {
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(builder: (_) => const ProfileEditPage()),
-      );
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(MaterialPageRoute(builder: (_) => const ProfileEditPage()));
     }
 
     if (kTvBuild) {
@@ -664,7 +668,12 @@ class _UserCenterPageState extends State<UserCenterPage> {
       builder: (sheetCtx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
             child: Consumer<KugouProvider>(
               builder: (context, provider, _) {
                 final cs = Theme.of(context).colorScheme;
@@ -699,7 +708,9 @@ class _UserCenterPageState extends State<UserCenterPage> {
                       const Gap(AppSpacing.sm),
                       if (accounts.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xxl,
+                          ),
                           child: Column(
                             children: [
                               Icon(
@@ -744,10 +755,12 @@ class _UserCenterPageState extends State<UserCenterPage> {
                       ],
                       const Gap(AppSpacing.md),
                       FilledButton.icon(
-                        onPressed: () => Navigator.of(context, rootNavigator: true).push(
-                          MaterialPageRoute(builder: (_) => const LoginPage(),
+                        onPressed: () =>
+                            Navigator.of(context, rootNavigator: true).push(
+                              MaterialPageRoute(
+                                builder: (_) => const LoginPage(),
                               ),
-                        ),
+                            ),
                         icon: const Icon(Icons.add),
                         label: const Text('登录新账号'),
                       ),
@@ -768,9 +781,10 @@ class _UserCenterPageState extends State<UserCenterPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     void open() {
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(builder: (_) => const LoginDevicesPage()),
-      );
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(MaterialPageRoute(builder: (_) => const LoginDevicesPage()));
     }
 
     final tile = ListTile(
@@ -807,9 +821,10 @@ class _UserCenterPageState extends State<UserCenterPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     void open() {
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(builder: (_) => const BlacklistPage()),
-      );
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(MaterialPageRoute(builder: (_) => const BlacklistPage()));
     }
 
     final tile = ListTile(
@@ -844,9 +859,10 @@ class _UserCenterPageState extends State<UserCenterPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     void open() {
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(builder: (_) => const MusicPreferencePage()),
-      );
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(MaterialPageRoute(builder: (_) => const MusicPreferencePage()));
     }
 
     final tile = ListTile(
@@ -884,7 +900,8 @@ class _UserCenterPageState extends State<UserCenterPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final isCurrent = account.userid == kugou.userid;
-    final displayName = (account.nickname != null && account.nickname!.isNotEmpty)
+    final displayName =
+        (account.nickname != null && account.nickname!.isNotEmpty)
         ? account.nickname!
         : '用户 ${account.userid}';
     return ListTile(
@@ -915,9 +932,7 @@ class _UserCenterPageState extends State<UserCenterPage> {
               ),
               child: Text(
                 '登录已过期',
-                style: tt.labelSmall?.copyWith(
-                  color: cs.onErrorContainer,
-                ),
+                style: tt.labelSmall?.copyWith(color: cs.onErrorContainer),
               ),
             ),
           ],
@@ -942,7 +957,9 @@ class _UserCenterPageState extends State<UserCenterPage> {
       // 过期账号点击直接引导重新登录/删除，不再走切换（凭证已失效）
       onTap: account.expired
           ? () => _handleExpiredAccount(context, account, kugou)
-          : (isCurrent ? null : () => _switchToAccount(context, account, kugou)),
+          : (isCurrent
+                ? null
+                : () => _switchToAccount(context, account, kugou)),
     );
   }
 
@@ -1117,46 +1134,46 @@ class _UserCenterPageState extends State<UserCenterPage> {
         child: Material(
           color: Colors.transparent,
           child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              // IntrinsicHeight：让左侧入口与右侧两行会员等高
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildCalendarEntry(cs, tt),
-                    const Gap(AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _buildVipRow(
-                            cs: cs,
-                            tt: tt,
-                            active: tvip,
-                            title: '畅听会员',
-                            icon: Icons.headphones,
-                            iconBg: cs.secondaryContainer,
-                            iconFg: cs.onSecondaryContainer,
-                          ),
-                          const Gap(AppSpacing.sm),
-                          _buildVipRow(
-                            cs: cs,
-                            tt: tt,
-                            active: svip,
-                            title: '概念会员',
-                            icon: Icons.workspace_premium,
-                            iconBg: cs.primaryContainer,
-                            iconFg: cs.onPrimaryContainer,
-                          ),
-                        ],
-                      ),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            // IntrinsicHeight：让左侧入口与右侧两行会员等高
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildCalendarEntry(cs, tt),
+                  const Gap(AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _buildVipRow(
+                          cs: cs,
+                          tt: tt,
+                          active: tvip,
+                          title: '畅听会员',
+                          icon: Icons.headphones,
+                          iconBg: cs.secondaryContainer,
+                          iconFg: cs.onSecondaryContainer,
+                        ),
+                        const Gap(AppSpacing.sm),
+                        _buildVipRow(
+                          cs: cs,
+                          tt: tt,
+                          active: svip,
+                          title: '概念会员',
+                          icon: Icons.workspace_premium,
+                          iconBg: cs.primaryContainer,
+                          iconFg: cs.onPrimaryContainer,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
     );
   }
 
@@ -1173,9 +1190,10 @@ class _UserCenterPageState extends State<UserCenterPage> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute(builder: (_) => const SignInCalendarPage()),
-          ),
+          onTap: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).push(MaterialPageRoute(builder: (_) => const SignInCalendarPage())),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1270,10 +1288,7 @@ class _UserCenterPageState extends State<UserCenterPage> {
               AdaptiveNav.openDetail(context, (_) => const ListenRankingPage());
             }),
             _actionItem(cs, Icons.auto_awesome, '年度总结', () {
-              AdaptiveNav.openDetail(
-                context,
-                (_) => const ListenWrappedPage(),
-              );
+              AdaptiveNav.openDetail(context, (_) => const ListenWrappedPage());
             }),
             _actionItem(cs, Icons.cloud, '云盘', () {
               AdaptiveNav.openDetail(context, (_) => const CloudMusicPage());

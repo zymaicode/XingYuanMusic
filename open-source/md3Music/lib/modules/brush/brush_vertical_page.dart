@@ -168,8 +168,10 @@ class _BrushVerticalPageState extends State<BrushVerticalPage> {
         MediaQuery.of(context).orientation == Orientation.landscape;
     // active 恒为 false：只设置宽高比（覆盖可能被 MV 页横屏污染的值），
     // 但退出 app（按 Home）不会自动进入画中画。
-    PipService.instance
-        .setVideoActive(false, aspectRatio: isLandscape ? 16 / 9 : 9 / 16);
+    PipService.instance.setVideoActive(
+      false,
+      aspectRatio: isLandscape ? 16 / 9 : 9 / 16,
+    );
     PipService.instance.enterPip();
   }
 
@@ -386,10 +388,7 @@ class _BrushVerticalPageState extends State<BrushVerticalPage> {
                         itemBuilder: (context) => [
                           const PopupMenuItem(
                             value: 'cast',
-                            child: _MenuRow(
-                              icon: Icons.cast,
-                              label: '投屏',
-                            ),
+                            child: _MenuRow(icon: Icons.cast, label: '投屏'),
                           ),
                           const PopupMenuItem(
                             value: 'pip',
@@ -465,7 +464,7 @@ class _VerticalVideoPage extends StatefulWidget {
   /// （controller 传 null 表示注销）。媒体键要操作的是**当前这一格**的
   /// 视频，而每格各有一个 VideoPlayerController，页面自己拿不到。
   final void Function(VideoPlayerController? controller, FocusNode? node)?
-      onActiveReport;
+  onActiveReport;
 
   /// tv: 上下键的切页动作（±1），由页面（PageController 的持有者）实现。
   final ValueChanged<int>? onPageDelta;
@@ -678,31 +677,34 @@ class _VerticalVideoPageState extends State<_VerticalVideoPage> {
   Widget build(BuildContext context) {
     final card = widget.card;
     // 画中画只显示视频本身；横屏全屏显示 contain 不裁切
-    final videoFit =
-        (_inPip || widget.fullScreen) ? BoxFit.contain : BoxFit.cover;
+    final videoFit = (_inPip || widget.fullScreen)
+        ? BoxFit.contain
+        : BoxFit.cover;
     return Stack(
       fit: StackFit.expand,
       children: [
         // 视频画面，点击切换播放/暂停
         Positioned.fill(
-          child: _tvWrapSurface(GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _onTapVideo,
-            child: _initialized && _controller != null
-                ? FittedBox(
-                    fit: videoFit,
-                    child: SizedBox(
-                      width: _controller!.value.size.width > 0
-                          ? _controller!.value.size.width
-                          : 1080,
-                      height: _controller!.value.size.height > 0
-                          ? _controller!.value.size.height
-                          : 1920,
-                      child: VideoPlayer(_controller!),
-                    ),
-                  )
-                : _buildPlaceholder(card),
-          )),
+          child: _tvWrapSurface(
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _onTapVideo,
+              child: _initialized && _controller != null
+                  ? FittedBox(
+                      fit: videoFit,
+                      child: SizedBox(
+                        width: _controller!.value.size.width > 0
+                            ? _controller!.value.size.width
+                            : 1080,
+                        height: _controller!.value.size.height > 0
+                            ? _controller!.value.size.height
+                            : 1920,
+                        child: VideoPlayer(_controller!),
+                      ),
+                    )
+                  : _buildPlaceholder(card),
+            ),
+          ),
         ),
         // 底部信息 + 渐变遮罩（画中画/横屏全屏时隐藏）
         if (!_inPip && !widget.fullScreen)
@@ -739,7 +741,10 @@ class _VerticalVideoPageState extends State<_VerticalVideoPage> {
                       card.subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70, fontSize: 14),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ],
@@ -760,8 +765,9 @@ class _VerticalVideoPageState extends State<_VerticalVideoPage> {
                 builder: (context, v, _) {
                   final durationMs = v.duration.inMilliseconds;
                   final posMs = v.position.inMilliseconds;
-                  final max =
-                      durationMs > 0 ? (durationMs / 1000).toDouble() : 0.0;
+                  final max = durationMs > 0
+                      ? (durationMs / 1000).toDouble()
+                      : 0.0;
                   final value = posMs >= 0 && max > 0
                       ? (posMs / 1000).toDouble().clamp(0.0, max)
                       : 0.0;
@@ -804,7 +810,10 @@ class _VerticalVideoPageState extends State<_VerticalVideoPage> {
                       ),
                       Text(
                         '${_fmt(v.position)} / ${_fmt(v.duration)}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
                       ),
                       const SizedBox(width: 4),
                     ],
@@ -825,19 +834,12 @@ class _VerticalVideoPageState extends State<_VerticalVideoPage> {
       inner = CachedNetworkImage(
         imageUrl: card.coverUrl!,
         fit: BoxFit.cover,
-        errorWidget: (_, _, _) => const Icon(
-          Icons.music_note,
-          color: Colors.white38,
-          size: 64,
-        ),
+        errorWidget: (_, _, _) =>
+            const Icon(Icons.music_note, color: Colors.white38, size: 64),
       );
     } else {
       inner = const Icon(Icons.music_note, color: Colors.white38, size: 64);
     }
-    return Container(
-      color: bg,
-      alignment: Alignment.center,
-      child: inner,
-    );
+    return Container(color: bg, alignment: Alignment.center, child: inner);
   }
 }

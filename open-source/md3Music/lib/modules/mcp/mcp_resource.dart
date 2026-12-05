@@ -15,9 +15,9 @@ class McpResource {
   final Future<String> Function() read;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'uri': uri,
-        'name': name,
-        'description': description,
-        'mimeType': mimeType,
-      };
+    'uri': uri,
+    'name': name,
+    'description': description,
+    'mimeType': mimeType,
+  };
 }

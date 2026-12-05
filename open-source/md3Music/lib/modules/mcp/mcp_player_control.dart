@@ -22,8 +22,8 @@ class PlayerProviderBackedControl implements McpPlayerControl {
   /// 带超时转发；超时静默成功（意图已下发），防风暴拖垮传输层。
   static Future<void> _withControlTimeout(
     Future<void> Function() command, {
-      Duration timeout = _controlTimeout,
-    }) async {
+    Duration timeout = _controlTimeout,
+  }) async {
     await command().timeout(timeout, onTimeout: () {});
   }
 
@@ -77,8 +77,8 @@ class PlayerProviderBackedControl implements McpPlayerControl {
       _withControlTimeout(() => _player.seek(position));
 
   @override
-  Future<void> setVolume(double volume) => _withControlTimeout(
-      () => _player.setVolume(volume.clamp(0.0, 1.0)));
+  Future<void> setVolume(double volume) =>
+      _withControlTimeout(() => _player.setVolume(volume.clamp(0.0, 1.0)));
 
   // playSong / playOnlinePlaylist 不套超时：工具层对它们本来就是 unawaited
   // 触发（长链路立即返回），不阻塞 HTTP；这里 await 的是入队/落盘等快操作。

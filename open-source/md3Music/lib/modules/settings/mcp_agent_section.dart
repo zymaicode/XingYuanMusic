@@ -140,7 +140,9 @@ class _McpAgentSectionState extends State<McpAgentSection> {
             value: settings.groupLibraryWrite,
             onChanged: (v) {
               AppHaptics.lightImpact(HapticCategory.control);
-              unawaited(service.update(settings.copyWith(groupLibraryWrite: v)));
+              unawaited(
+                service.update(settings.copyWith(groupLibraryWrite: v)),
+              );
             },
           ),
           // search: MCP 工具分组 均衡器 睡眠定时 桌面歌词 开关

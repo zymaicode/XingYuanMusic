@@ -33,7 +33,9 @@ final ValueNotifier<bool> kCoverFlowImmersive = ValueNotifier<bool>(false);
 
 /// 封面流页横屏「实际生效」的沉浸状态：仅 coverflow tab + 横屏 + 用户请求时
 /// 为 true，由 _MainLayout 同步，_SystemUiUpdater 据此跳过系统栏模式覆盖。
-final ValueNotifier<bool> kCoverFlowImmersiveActive = ValueNotifier<bool>(false);
+final ValueNotifier<bool> kCoverFlowImmersiveActive = ValueNotifier<bool>(
+  false,
+);
 
 /// 封面流当前居中歌曲的下标。
 /// 横竖屏切换时 _MainLayout 会在 ResponsiveScaffold 的 compact/medium 槽位间
@@ -125,10 +127,7 @@ class _CoverFlowPageState extends State<CoverFlowPage> {
       case CoverFlowSource.fmNiche:
       case CoverFlowSource.fmRadio:
         final station = _currentStation!;
-        kugou.getPersonalFm(
-          mode: station.mode,
-          songPoolId: station.songPoolId,
-        );
+        kugou.getPersonalFm(mode: station.mode, songPoolId: station.songPoolId);
       case CoverFlowSource.homeDiscover:
         kugou.getHomeDiscover();
     }
@@ -268,7 +267,7 @@ class _CoverFlowPageState extends State<CoverFlowPage> {
                     ),
                   ],
                 );
-            },
+              },
             ),
           ),
           // 横屏沉浸态没有顶栏，返回键浮在封面上：玻璃态换成与全站顶栏同款的
@@ -283,14 +282,16 @@ class _CoverFlowPageState extends State<CoverFlowPage> {
                 child: glass
                     ? AppBackButton(
                         key: const ValueKey('coverflow-back'),
-                        onPressed: widget.onBack ??
+                        onPressed:
+                            widget.onBack ??
                             () => Navigator.of(context).maybePop(),
                       )
                     : IconButton(
                         key: const ValueKey('coverflow-back'),
                         tooltip: '返回',
                         icon: const Icon(Icons.arrow_back),
-                        onPressed: widget.onBack ??
+                        onPressed:
+                            widget.onBack ??
                             () => Navigator.of(context).maybePop(),
                       ),
               ),
@@ -315,8 +316,8 @@ class _CoverFlowPageState extends State<CoverFlowPage> {
           Text(
             source.emptyHint,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           FilledButton.tonalIcon(
@@ -365,19 +366,25 @@ class _CoverFlowViewState extends State<_CoverFlowView>
   ///
   /// 用 ValueNotifier 驱动：拖动/吸附每帧只更新 notifier，卡片变换与
   /// 底部信息条各自订阅，不再 setState 重建整棵页面树。
-  late final ValueNotifier<double> _pageNotifier =
-      ValueNotifier<double>(widget.initialIndex.toDouble());
+  late final ValueNotifier<double> _pageNotifier = ValueNotifier<double>(
+    widget.initialIndex.toDouble(),
+  );
   double get _page => _pageNotifier.value;
+
   /// 已上报的整数页（onPageChanged 去重）。
   late int _lastReported = widget.initialIndex;
+
   /// 上一次的页值，用于判断滑动方向（决定文字淡入淡出顺序）。
   late double _lastPageValue = _page;
+
   /// 手势开始时记录的起始页与累计主轴位移（跟手滑动）。
   double _dragStartPage = 0;
   double _dragCumulative = 0;
+
   /// 吸附动画（惯性停止 + 点击两侧聚焦居中共用）。
   AnimationController? _snap;
   Animation<double>? _snapAnim;
+
   /// 下拉刷新状态。
   bool _refreshing = false;
   bool _refreshArmed = true;
@@ -419,12 +426,17 @@ class _CoverFlowViewState extends State<_CoverFlowView>
     _mainAxis = _isPortrait ? constraints.maxHeight : constraints.maxWidth;
     _crossAxis = _isPortrait ? constraints.maxWidth : constraints.maxHeight;
     // 卡片宽度按方向自适应，上限不超过可用高度，保证竖屏/横屏都不溢出。
-    _cardWidth = (_isPortrait
-            ? (constraints.maxWidth * 0.62)
-                .clamp(0.0, constraints.maxHeight * 0.62)
-            : (constraints.maxWidth * 0.3)
-                .clamp(0.0, constraints.maxHeight * 0.6))
-        .toDouble();
+    _cardWidth =
+        (_isPortrait
+                ? (constraints.maxWidth * 0.62).clamp(
+                    0.0,
+                    constraints.maxHeight * 0.62,
+                  )
+                : (constraints.maxWidth * 0.3).clamp(
+                    0.0,
+                    constraints.maxHeight * 0.6,
+                  ))
+            .toDouble();
     _slot = _mainAxis * (_isPortrait ? 0.45 : 0.2);
     _near = _mainAxis * (_isPortrait ? 0.50 : 0.22);
     _far = _mainAxis * (_isPortrait ? 0.58 : 0.27);
@@ -453,9 +465,10 @@ class _CoverFlowViewState extends State<_CoverFlowView>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    _snapAnim = Tween<double>(begin: _page, end: target).animate(
-      CurvedAnimation(parent: _snap!, curve: Curves.easeOutCubic),
-    );
+    _snapAnim = Tween<double>(
+      begin: _page,
+      end: target,
+    ).animate(CurvedAnimation(parent: _snap!, curve: Curves.easeOutCubic));
     _snap!.addListener(() {
       // 每帧只更新 notifier：卡片变换与信息条各自订阅重建，
       // 不再 setState 重建整棵页面树
@@ -567,7 +580,8 @@ class _CoverFlowViewState extends State<_CoverFlowView>
 
   @override
   Widget build(BuildContext context) {
-    final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    final isPortrait =
+        MediaQuery.orientationOf(context) == Orientation.portrait;
     final colorScheme = Theme.of(context).colorScheme;
     return Focus(
       // TV：封面流单焦点停点（autofocus 仅 TV 构建开启，进页即可方向键翻页）
@@ -587,10 +601,10 @@ class _CoverFlowViewState extends State<_CoverFlowView>
                   final halfCard = _cardWidth / 2;
                   // 卡片定位：交叉轴居中、主轴中心对齐视口中心。
                   // 注意横屏时主轴=宽、交叉轴=高，left/top 需按方向取对应轴。
-                  final left0 = (_isPortrait ? _crossAxis : _mainAxis) / 2 -
-                      halfCard;
-                  final top0 = (_isPortrait ? _mainAxis : _crossAxis) / 2 -
-                      halfCard;
+                  final left0 =
+                      (_isPortrait ? _crossAxis : _mainAxis) / 2 - halfCard;
+                  final top0 =
+                      (_isPortrait ? _mainAxis : _crossAxis) / 2 - halfCard;
                   // 拖动/吸附期间只重建本 builder（可见性筛选 + 轻量卡片包装），
                   // 每张卡片的封面 widget 实例（CachedNetworkImage）经 child
                   // 参数复用，不随帧重建。
@@ -622,42 +636,53 @@ class _CoverFlowViewState extends State<_CoverFlowView>
                         behavior: HitTestBehavior.opaque,
                         onPointerSignal: _onWheelSignal,
                         child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onVerticalDragStart: _isPortrait ? _onDragStart : null,
-                        onVerticalDragUpdate: _isPortrait ? _onDragUpdate : null,
-                        onVerticalDragEnd: _isPortrait ? _onDragEnd : null,
-                        onHorizontalDragStart: _isPortrait ? null : _onDragStart,
-                        onHorizontalDragUpdate: _isPortrait ? null : _onDragUpdate,
-                        onHorizontalDragEnd: _isPortrait ? null : _onDragEnd,
-                        // 横屏长按：切换封面流沉浸（隐藏/恢复 tab 栏），返回键可恢复
-                        onLongPress: () {
-                          if (MediaQuery.orientationOf(context) ==
-                              Orientation.landscape) {
-                            kCoverFlowImmersive.value =
-                                !kCoverFlowImmersive.value;
-                          }
-                        },
-                        child: Stack(
-                          // 以视口为界裁剪：部分滑出仅切掉界外部分，而非页边界硬切
-                          clipBehavior: Clip.hardEdge,
-                          children: [
-                            for (final i in visible) _buildCard(i, left0, top0),
-                            if (_refreshing)
-                              Positioned(
-                                top: 12,
-                                left: 0,
-                                right: 0,
-                                child: Center(
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: M3ECircularProgressIndicator(
-                                        size: 20, strokeWidth: 2),
+                          behavior: HitTestBehavior.opaque,
+                          onVerticalDragStart: _isPortrait
+                              ? _onDragStart
+                              : null,
+                          onVerticalDragUpdate: _isPortrait
+                              ? _onDragUpdate
+                              : null,
+                          onVerticalDragEnd: _isPortrait ? _onDragEnd : null,
+                          onHorizontalDragStart: _isPortrait
+                              ? null
+                              : _onDragStart,
+                          onHorizontalDragUpdate: _isPortrait
+                              ? null
+                              : _onDragUpdate,
+                          onHorizontalDragEnd: _isPortrait ? null : _onDragEnd,
+                          // 横屏长按：切换封面流沉浸（隐藏/恢复 tab 栏），返回键可恢复
+                          onLongPress: () {
+                            if (MediaQuery.orientationOf(context) ==
+                                Orientation.landscape) {
+                              kCoverFlowImmersive.value =
+                                  !kCoverFlowImmersive.value;
+                            }
+                          },
+                          child: Stack(
+                            // 以视口为界裁剪：部分滑出仅切掉界外部分，而非页边界硬切
+                            clipBehavior: Clip.hardEdge,
+                            children: [
+                              for (final i in visible)
+                                _buildCard(i, left0, top0),
+                              if (_refreshing)
+                                Positioned(
+                                  top: 12,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: M3ECircularProgressIndicator(
+                                        size: 20,
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -682,10 +707,12 @@ class _CoverFlowViewState extends State<_CoverFlowView>
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.0),
-                        colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.95),
+                        colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.0,
+                        ),
+                        colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.95,
+                        ),
                       ],
                     ),
                   ),
@@ -719,8 +746,9 @@ class _CoverFlowViewState extends State<_CoverFlowView>
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowRight) {
       final delta = key == LogicalKeyboardKey.arrowLeft ? -1 : 1;
-      final target =
-          (_page.round() + delta).clamp(0, songs.length - 1).toDouble();
+      final target = (_page.round() + delta)
+          .clamp(0, songs.length - 1)
+          .toDouble();
       _resetWheelTarget(); // 按键接管翻页：滚轮基址作废
       _animateTo(target);
       return KeyEventResult.handled;
@@ -868,8 +896,7 @@ class _CoverFlowViewState extends State<_CoverFlowView>
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black
-                            .withValues(alpha: 0.22 * intensity),
+                        color: Colors.black.withValues(alpha: 0.22 * intensity),
                         blurRadius: 22 * intensity,
                         offset: Offset(0, 8 * intensity),
                       ),
@@ -916,10 +943,12 @@ class _CoverFlowViewState extends State<_CoverFlowView>
         final isIncreasing = page >= _lastPageValue;
         _lastPageValue = page;
         // 进入页 = 滑动目标方向的整数页；离开页 = 另一侧
-        final entering =
-            (isIncreasing ? page.ceil() : page.floor()).clamp(0, n - 1).toInt();
-        final leaving =
-            (isIncreasing ? page.floor() : page.ceil()).clamp(0, n - 1).toInt();
+        final entering = (isIncreasing ? page.ceil() : page.floor())
+            .clamp(0, n - 1)
+            .toInt();
+        final leaving = (isIncreasing ? page.floor() : page.ceil())
+            .clamp(0, n - 1)
+            .toInt();
         // 相对离开页的位移 d（0→1 完成一次翻页）：
         // 前一半（d<0.5）离开页淡出，后一半（d>=0.5）进入页淡入
         final d = (page - leaving).abs();
@@ -995,7 +1024,8 @@ class _CoverFlowViewState extends State<_CoverFlowView>
                 ),
               ),
             ),
-            if (song.albumName != null && song.albumName!.trim().isNotEmpty) ...[
+            if (song.albumName != null &&
+                song.albumName!.trim().isNotEmpty) ...[
               const SizedBox(height: 2),
               GestureDetector(
                 onTap: () => openSongAlbum(context, song.toSong()),
@@ -1027,17 +1057,16 @@ class _CoverFlowViewState extends State<_CoverFlowView>
             width: cardWidth,
             height: cardWidth,
             fit: BoxFit.cover,
-            placeholder: (_, _) => _buildArtworkPlaceholder(cardWidth, colorScheme),
-            errorWidget: (_, _, _) => _buildArtworkPlaceholder(cardWidth, colorScheme),
+            placeholder: (_, _) =>
+                _buildArtworkPlaceholder(cardWidth, colorScheme),
+            errorWidget: (_, _, _) =>
+                _buildArtworkPlaceholder(cardWidth, colorScheme),
           )
         : _buildArtworkPlaceholder(cardWidth, colorScheme);
     return artwork;
   }
 
-  Widget _buildArtworkPlaceholder(
-    double size,
-    ColorScheme colorScheme,
-  ) {
+  Widget _buildArtworkPlaceholder(double size, ColorScheme colorScheme) {
     return Container(
       width: size,
       height: size,

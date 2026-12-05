@@ -101,40 +101,40 @@ class _ScenePageState extends State<ScenePage> {
       body: _isLoading
           ? const Center(child: M3ELoadingIndicator())
           : _scenes.isEmpty
-              ? _buildEmpty(cs)
-              : Md3PullToRefresh(
-                  onRefresh: () => _load(showLoading: false),
-                  // tv: 专区网格补区域语义（memoryKey + 横向 leave）。
-                  child: TvScrollRegion(
-                    memoryKey: 'tv/scene-grid',
-                    horizontalEdge: DpadEdgeBehavior.leave,
-                    child: PinchableGridView(
-                    controller: _scrollController,
-                    itemCount: _scenes.length,
-                    childAspectRatio: 0.72,
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      // 液态玻璃：网格不自带 MediaQuery 补白，补顶栏/底栏让位。
-                      16 + glassTopContentInset(context),
-                      16,
-                      glassBottomContentInset(context, min: 16),
-                    ),
-                    itemBuilder: (context, i) => _SceneCard(
-                      scene: _scenes[i],
-                      // 该 id 首次出现的卡才参与飞行（避免同子树重复 tag）。
-                      heroTag: heroFirstIndex[_scenes[i].id] == i
-                          ? sceneCoverHeroTag(_scenes[i].id)
-                          : null,
-                      onTap: () {
-                        AdaptiveNav.openDetail(context,
-                      (_) =>
-                                SceneDetailPage(scene: _scenes[i]),
-                        );
-                      },
-                    ),
+          ? _buildEmpty(cs)
+          : Md3PullToRefresh(
+              onRefresh: () => _load(showLoading: false),
+              // tv: 专区网格补区域语义（memoryKey + 横向 leave）。
+              child: TvScrollRegion(
+                memoryKey: 'tv/scene-grid',
+                horizontalEdge: DpadEdgeBehavior.leave,
+                child: PinchableGridView(
+                  controller: _scrollController,
+                  itemCount: _scenes.length,
+                  childAspectRatio: 0.72,
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    // 液态玻璃：网格不自带 MediaQuery 补白，补顶栏/底栏让位。
+                    16 + glassTopContentInset(context),
+                    16,
+                    glassBottomContentInset(context, min: 16),
                   ),
+                  itemBuilder: (context, i) => _SceneCard(
+                    scene: _scenes[i],
+                    // 该 id 首次出现的卡才参与飞行（避免同子树重复 tag）。
+                    heroTag: heroFirstIndex[_scenes[i].id] == i
+                        ? sceneCoverHeroTag(_scenes[i].id)
+                        : null,
+                    onTap: () {
+                      AdaptiveNav.openDetail(
+                        context,
+                        (_) => SceneDetailPage(scene: _scenes[i]),
+                      );
+                    },
                   ),
                 ),
+              ),
+            ),
     );
   }
 
@@ -194,10 +194,7 @@ class _SceneCard extends StatelessWidget {
         : ColoredBox(
             color: Colors.transparent,
             child: Center(
-              child: Icon(
-                Icons.landscape_outlined,
-                color: cs.onSurfaceVariant,
-              ),
+              child: Icon(Icons.landscape_outlined, color: cs.onSurfaceVariant),
             ),
           );
     final card = ClipRRect(
@@ -223,7 +220,10 @@ class _SceneCard extends StatelessWidget {
                       ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 child: Text(
                   scene.name,
                   maxLines: 1,
@@ -242,10 +242,6 @@ class _SceneCard extends StatelessWidget {
     );
 
     // tv: 专区卡片单停点（OK = 进入该场景详情页）。裸 InkWell 卡遥控选不中。
-    return TvCardFocus(
-      onSelect: onTap,
-      debugLabel: 'scene-card',
-      child: card,
-    );
+    return TvCardFocus(onSelect: onTap, debugLabel: 'scene-card', child: card);
   }
 }

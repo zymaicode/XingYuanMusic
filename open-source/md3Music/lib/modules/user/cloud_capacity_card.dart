@@ -70,8 +70,9 @@ class CloudCapacityCard extends StatelessWidget {
                         : _formatSize(usedBytes),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   delay: const Duration(milliseconds: 350),
                 ),
@@ -211,11 +212,7 @@ class _PlayAllButton extends StatelessWidget {
                   child: prism.LiquidGlass(
                     style: glassPillStyleOf(context),
                     child: Center(
-                      child: Icon(
-                        Icons.play_arrow,
-                        size: 26,
-                        color: iconColor,
-                      ),
+                      child: Icon(Icons.play_arrow, size: 26, color: iconColor),
                     ),
                   ),
                 ),
@@ -266,12 +263,12 @@ class _CapacityRing extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                      // 入场动画期间数字宽度会变（0% → 37%），等宽数字可避免
-                      // 中心文字左右抖动。仓库既有做法见 player_seek_bar。
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  fontWeight: FontWeight.w700,
+                  color: cs.onSurface,
+                  // 入场动画期间数字宽度会变（0% → 37%），等宽数字可避免
+                  // 中心文字左右抖动。仓库既有做法见 player_seek_bar。
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),

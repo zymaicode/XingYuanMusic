@@ -60,6 +60,7 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
   int _audioPage = 1;
   bool _hasMoreAudio = false;
   bool _loadingMore = false;
+
   /// 全章节自动加载是否中途失败（某页请求失败时为 true，
   /// footer 显示重试入口，续传从 _audioPage + 1 继续）。
   bool _loadAllIncomplete = false;
@@ -116,8 +117,10 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
     if (!mounted) return;
     if (waited > 0) {
       // ignore: avoid_print
-      print('[FlashTrace] AudiobookAlbumDetailPage 让路转场 ${waited}ms '
-          'id=${widget.album.id}');
+      print(
+        '[FlashTrace] AudiobookAlbumDetailPage 让路转场 ${waited}ms '
+        'id=${widget.album.id}',
+      );
     }
     await waitUntilBottomChromeSettled(context);
     if (!mounted) return;
@@ -160,11 +163,7 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
     try {
       await Future.wait([
         kugou.getLongaudioAlbumDetail(widget.album.id),
-        kugou.getLongaudioAlbumAudios(
-          widget.album.id,
-          page: 1,
-          pageSize: 50,
-        ),
+        kugou.getLongaudioAlbumAudios(widget.album.id, page: 1, pageSize: 50),
       ]);
       if (!mounted) return;
       setState(() {
@@ -299,7 +298,8 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
     if (data is List && data.isNotEmpty) {
       final first = data.first;
       if (first is Map<String, dynamic>) {
-        final intro = first['intro'] ?? first['mix_intro'] ?? first['full_intro'];
+        final intro =
+            first['intro'] ?? first['mix_intro'] ?? first['full_intro'];
         if (intro is String && intro.isNotEmpty) return intro;
       }
     }
@@ -343,7 +343,9 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
           cmp = indexRank(a).compareTo(indexRank(b));
           break;
         case _SortBy.title:
-          cmp = a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
+          cmp = a.displayName.toLowerCase().compareTo(
+            b.displayName.toLowerCase(),
+          );
           break;
         case _SortBy.duration:
           cmp = a.duration.compareTo(b.duration);
@@ -447,8 +449,9 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final useBackgroundImage =
-        context.watch<ThemeProvider>().useBackgroundImage;
+    final useBackgroundImage = context
+        .watch<ThemeProvider>()
+        .useBackgroundImage;
     final intro = _intro;
     final displaySongs = _displaySongs;
 
@@ -459,175 +462,168 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
         // 加载态降级成章节区的占位 sliver（见下方 `if (_isLoading)`），不再整页替换；
         // 加载失败仍是「页头 + 顶部 banner」，观感与改动前一致。
         child: Column(
-              children: [
-                // 加载失败顶部 banner：专辑元数据仍可看
-                if (_error != null)
-                  _buildErrorBanner(context, cs, tt),
-                Expanded(
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      _buildSliverAppBar(cs, tt, useBackgroundImage),
-                      // 加载中：章节区只挂占位（页头/错误横幅照常渲染）。
-                      if (_isLoading)
-                        const SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 48),
-                            child: Center(child: M3ELoadingIndicator()),
-                          ),
-                        ),
-                      // 简介（默认折叠，带动画）
-                      if (intro != null)
-                        SliverToBoxAdapter(
-                          child: _buildIntroCard(context, cs, tt, intro),
-                        ),
-                      // 章节搜索栏
-                      if (_isSearching)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                            child: TextField(
-                              controller: _searchController,
-                              focusNode: _searchFocusNode,
-                              contextMenuBuilder: buildAppTextContextMenu,
-                              decoration: InputDecoration(
-                                hintText: '搜索章节...',
-                                prefixIcon: const Icon(Icons.search),
-                                suffixIcon: _searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(Icons.clear),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          setState(() {
-                                            _searchQuery = '';
-                                            _invalidateDisplaySongs();
-                                          });
-                                        },
-                                      )
-                                    : null,
-                                filled: true,
-                                fillColor: cs.surfaceContainerHighest
-                                    .withValues(alpha: 0.5),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(28),
-                                  borderSide: BorderSide.none,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                              ),
-                              onChanged: (value) {
-                                setState(() {
-                                  _searchQuery = value;
-                                  _invalidateDisplaySongs();
-                                });
-                              },
+          children: [
+            // 加载失败顶部 banner：专辑元数据仍可看
+            if (_error != null) _buildErrorBanner(context, cs, tt),
+            Expanded(
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  _buildSliverAppBar(cs, tt, useBackgroundImage),
+                  // 加载中：章节区只挂占位（页头/错误横幅照常渲染）。
+                  if (_isLoading)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: M3ELoadingIndicator()),
+                      ),
+                    ),
+                  // 简介（默认折叠，带动画）
+                  if (intro != null)
+                    SliverToBoxAdapter(
+                      child: _buildIntroCard(context, cs, tt, intro),
+                    ),
+                  // 章节搜索栏
+                  if (_isSearching)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          contextMenuBuilder: buildAppTextContextMenu,
+                          decoration: InputDecoration(
+                            hintText: '搜索章节...',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _searchQuery = '';
+                                        _invalidateDisplaySongs();
+                                      });
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(
+                              alpha: 0.5,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(28),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
                             ),
                           ),
+                          onChanged: (value) {
+                            setState(() {
+                              _searchQuery = value;
+                              _invalidateDisplaySongs();
+                            });
+                          },
                         ),
-                      // 播放全部 + 随机播放（加载期不渲染：按钮文案此刻无意义）
-                      if (!_isLoading)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton.icon(
-                                  onPressed: _playableSongs.isEmpty
-                                      ? null
-                                      : _playAll,
-                                  icon: const Icon(Icons.play_arrow),
-                                  label: Text(
-                                    _playableSongs.isEmpty
-                                        ? '暂无免费章节'
-                                        : '播放全部 (${_playableSongs.length})',
-                                  ),
+                      ),
+                    ),
+                  // 播放全部 + 随机播放（加载期不渲染：按钮文案此刻无意义）
+                  if (!_isLoading)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: _playableSongs.isEmpty
+                                    ? null
+                                    : _playAll,
+                                icon: const Icon(Icons.play_arrow),
+                                label: Text(
+                                  _playableSongs.isEmpty
+                                      ? '暂无免费章节'
+                                      : '播放全部 (${_playableSongs.length})',
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _playableSongs.isEmpty
-                                      ? null
-                                      : _playShuffle,
-                                  icon: const Icon(Icons.shuffle),
-                                  label: const Text('随机播放'),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _playableSongs.isEmpty
+                                    ? null
+                                    : _playShuffle,
+                                icon: const Icon(Icons.shuffle),
+                                label: const Text('随机播放'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (!_isLoading)
+                    const SliverToBoxAdapter(child: Divider(height: 1)),
+                  // 章节列表：加载期两个分支都不渲染（否则会先闪一帧「暂无章节」
+                  // 空态）。占位 sliver 只用来占住 if/else 链的首分支。
+                  if (_isLoading)
+                    const SliverToBoxAdapter(child: SizedBox.shrink())
+                  else if (displaySongs.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.headphones_outlined,
+                                size: 48,
+                                color: cs.onSurfaceVariant.withValues(
+                                  alpha: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _searchQuery.isNotEmpty ? '没有找到相关章节' : '暂无章节',
+                                style: tt.titleMedium?.copyWith(
+                                  color: cs.onSurfaceVariant,
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      if (!_isLoading)
-                        const SliverToBoxAdapter(child: Divider(height: 1)),
-                      // 章节列表：加载期两个分支都不渲染（否则会先闪一帧「暂无章节」
-                      // 空态）。占位 sliver 只用来占住 if/else 链的首分支。
-                      if (_isLoading)
-                        const SliverToBoxAdapter(child: SizedBox.shrink())
-                      else if (displaySongs.isEmpty)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  Icon(
-                                    Icons.headphones_outlined,
-                                    size: 48,
-                                    color: cs.onSurfaceVariant
-                                        .withValues(alpha: 0.5),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    _searchQuery.isNotEmpty
-                                        ? '没有找到相关章节'
-                                        : '暂无章节',
-                                    style: tt.titleMedium?.copyWith(
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                    )
+                  else
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final song = displaySongs[index];
+                        final isHighlighted = _highlightSongId == song.id;
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          color: isHighlighted
+                              ? cs.primaryContainer.withValues(alpha: 0.35)
+                              : Colors.transparent,
+                          child: SongListItem(
+                            song: song,
+                            onTap: () => _playChapterAt(index),
                           ),
-                        )
-                      else
-                        SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final song = displaySongs[index];
-                              final isHighlighted =
-                                  _highlightSongId == song.id;
-                              return AnimatedContainer(
-                                duration: const Duration(milliseconds: 300),
-                                color: isHighlighted
-                                    ? cs.primaryContainer.withValues(alpha: 0.35)
-                                    : Colors.transparent,
-                                child: SongListItem(
-                                  song: song,
-                                  onTap: () => _playChapterAt(index),
-                                ),
-                              );
-                            },
-                            childCount: displaySongs.length,
-                          ),
-                        ),
-                        // 加载更多 footer（滚动到底自动翻页 / 不完整重试）
-                        if (_audios.isNotEmpty)
-                          SliverToBoxAdapter(
-                            child: _buildLoadMoreFooter(cs, tt),
-                          ),
-                    ],
-                  ),
-                ),
-              ],
+                        );
+                      }, childCount: displaySongs.length),
+                    ),
+                  // 加载更多 footer（滚动到底自动翻页 / 不完整重试）
+                  if (_audios.isNotEmpty)
+                    SliverToBoxAdapter(child: _buildLoadMoreFooter(cs, tt)),
+                ],
+              ),
             ),
+          ],
+        ),
       ),
     );
   }
@@ -638,19 +634,29 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
     return Container(
       color: cs.surfaceContainerHighest,
       child: Center(
-        child: Icon(Icons.menu_book_outlined, size: 48, color: cs.onSurfaceVariant),
+        child: Icon(
+          Icons.menu_book_outlined,
+          size: 48,
+          color: cs.onSurfaceVariant,
+        ),
       ),
     );
   }
 
   /// SliverAppBar：pinned 大头部（渐变背景）+ 滚动 fade-in 专辑名 + 操作按钮
-  Widget _buildSliverAppBar(ColorScheme cs, TextTheme tt, bool useBackgroundImage) {
+  Widget _buildSliverAppBar(
+    ColorScheme cs,
+    TextTheme tt,
+    bool useBackgroundImage,
+  ) {
     final displaySongs = _displaySongs;
     // 双栏窄面板时头部降为 220（与歌单/专辑详情页一致），折叠 offset 数学同步跟随
     final headerH = DetailPaneContent.headerHeight(context, 280);
     final bool glass = kLiquidGlassSupported && kLiquidGlassEnabled.value;
-    final t = ((_scrollOffset - (headerH - kToolbarHeight)) / 60.0)
-        .clamp(0.0, 1.0);
+    final t = ((_scrollOffset - (headerH - kToolbarHeight)) / 60.0).clamp(
+      0.0,
+      1.0,
+    );
     return SliverAppBar(
       expandedHeight: headerH,
       pinned: true,
@@ -707,8 +713,10 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
           ),
       ],
       title: Opacity(
-        opacity: ((_scrollOffset - (headerH - kToolbarHeight)) / 60.0)
-            .clamp(0.0, 1.0),
+        opacity: ((_scrollOffset - (headerH - kToolbarHeight)) / 60.0).clamp(
+          0.0,
+          1.0,
+        ),
         child: Text(
           widget.album.name,
           maxLines: 1,
@@ -730,8 +738,10 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
             // 超出 Row 真实可用高度触发 RenderFlex overflow（黄条）。
             // 与歌单详情页（playlist_page.dart）的防溢出方案保持一致。
             final safeTop = MediaQuery.paddingOf(context).top;
-            final availH = (constraints.maxHeight - 64 - safeTop)
-                .clamp(0.0, constraints.maxHeight);
+            final availH = (constraints.maxHeight - 64 - safeTop).clamp(
+              0.0,
+              constraints.maxHeight,
+            );
             final coverSize = availH.clamp(0.0, 140.0);
             // 标题透明度连续映射：可用高度充足时全显示（1.0），折叠到阈值
             // 以下时淡出（0.0），实现平滑淡出而非折叠瞬间直接消失。
@@ -792,10 +802,11 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
                                         if (!_headerCoverReady.value) {
                                           WidgetsBinding.instance
                                               .addPostFrameCallback((_) {
-                                            if (mounted) {
-                                              _headerCoverReady.value = true;
-                                            }
-                                          });
+                                                if (mounted) {
+                                                  _headerCoverReady.value =
+                                                      true;
+                                                }
+                                              });
                                         }
                                         // 与 CachedNetworkImage 内部同键
                                         // （memCache 会包一层 ResizeImage），不多解码。
@@ -917,17 +928,11 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.info_outline,
-                size: 16,
-                color: cs.onSurfaceVariant,
-              ),
+              Icon(Icons.info_outline, size: 16, color: cs.onSurfaceVariant),
               const SizedBox(width: 6),
               Text(
                 '简介',
-                style: tt.labelLarge?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+                style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
               ),
               const Spacer(),
               AnimatedRotation(
@@ -938,28 +943,27 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
                   size: 20,
                   color: cs.onSurfaceVariant,
                 ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
-                alignment: Alignment.topCenter,
-                clipBehavior: Clip.hardEdge,
-                child: Text(
-                  intro,
-                  maxLines: _isIntroExpanded ? null : 2,
-                  overflow:
-                      _isIntroExpanded ? null : TextOverflow.ellipsis,
-                  style: tt.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            clipBehavior: Clip.hardEdge,
+            child: Text(
+              intro,
+              maxLines: _isIntroExpanded ? null : 2,
+              overflow: _isIntroExpanded ? null : TextOverflow.ellipsis,
+              style: tt.bodyMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -984,10 +988,7 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
-            TextButton(
-              onPressed: _retryLoadAll,
-              child: const Text('重试'),
-            ),
+            TextButton(onPressed: _retryLoadAll, child: const Text('重试')),
           ],
         ),
       );
@@ -1007,11 +1008,7 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
   }
 
   /// 加载失败顶部 banner：专辑元数据仍可看，不完全覆盖 UI。
-  Widget _buildErrorBanner(
-    BuildContext context,
-    ColorScheme cs,
-    TextTheme tt,
-  ) {
+  Widget _buildErrorBanner(BuildContext context, ColorScheme cs, TextTheme tt) {
     return Material(
       color: cs.errorContainer.withValues(alpha: 0.85),
       child: Padding(
@@ -1034,9 +1031,7 @@ class _AudiobookAlbumDetailPageState extends State<AudiobookAlbumDetailPage> {
             ),
             TextButton(
               onPressed: _load,
-              style: TextButton.styleFrom(
-                foregroundColor: cs.onErrorContainer,
-              ),
+              style: TextButton.styleFrom(foregroundColor: cs.onErrorContainer),
               child: const Text('重试'),
             ),
           ],

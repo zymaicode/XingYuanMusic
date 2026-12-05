@@ -54,8 +54,10 @@ class _HotSearchBoardCardState extends State<HotSearchBoardCard> {
             child: SizedBox(
               height: 96,
               child: Center(
-                  child: M3ELoadingIndicator(
-                      color: Theme.of(context).colorScheme.primary)),
+                child: M3ELoadingIndicator(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
             ),
           );
         }
@@ -77,8 +79,8 @@ class _HotSearchBoardCardState extends State<HotSearchBoardCard> {
                 state.error ?? '加载失败，请稍后重试',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           );
@@ -87,8 +89,8 @@ class _HotSearchBoardCardState extends State<HotSearchBoardCard> {
 
         final boardIndex = _clampBoard(state.boards.length);
         final board = state.boards[boardIndex];
-        final pages =
-            (board.keywords.length / HotSearchBoardCard.pageSize).ceil();
+        final pages = (board.keywords.length / HotSearchBoardCard.pageSize)
+            .ceil();
         final page = pages == 0 ? 0 : _page % pages;
         final start = page * HotSearchBoardCard.pageSize;
         final visible = board.keywords
@@ -143,9 +145,11 @@ class _HotSearchBoardCardState extends State<HotSearchBoardCard> {
                   Expanded(
                     child: Column(
                       children: [
-                        for (var i = _wordsPerColumn;
-                            i < HotSearchBoardCard.pageSize;
-                            i++)
+                        for (
+                          var i = _wordsPerColumn;
+                          i < HotSearchBoardCard.pageSize;
+                          i++
+                        )
                           if (i < visible.length)
                             _WordRow(
                               rank: start + i + 1,
@@ -193,11 +197,12 @@ class _Shell extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
-          child: Material(
-            color: Colors.transparent,
-            child: child,
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.md,
           ),
+          child: Material(color: Colors.transparent, child: child),
         ),
       ],
     );
@@ -237,14 +242,17 @@ class _BoardChips extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.full),
                 onTap: () => onSelect(i),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
                   child: Align(
                     child: Text(
                       boards[i].name,
                       // 未选中态弱化用 onSurfaceVariant 颜色表达,不改字重。
                       style: tt.labelLarge?.copyWith(
-                        color:
-                            active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                        color: active
+                            ? cs.onPrimaryContainer
+                            : cs.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -320,10 +328,6 @@ class _WordRow extends StatelessWidget {
     );
 
     // tv: 热搜词行单停点（OK = 搜索该词）。
-    return TvCardFocus(
-      onSelect: onTap,
-      debugLabel: 'hot-word-row',
-      child: row,
-    );
+    return TvCardFocus(onSelect: onTap, debugLabel: 'hot-word-row', child: row);
   }
 }

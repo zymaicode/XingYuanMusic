@@ -54,8 +54,7 @@ class DesktopLyricSettingsPanel extends StatefulWidget {
       _DesktopLyricSettingsPanelState();
 }
 
-class _DesktopLyricSettingsPanelState
-    extends State<DesktopLyricSettingsPanel> {
+class _DesktopLyricSettingsPanelState extends State<DesktopLyricSettingsPanel> {
   final DesktopLyricService _svc = DesktopLyricService.instance;
 
   /// 「自调颜色」是否展开 = 当前配色模式是不是「自调颜色」。
@@ -188,10 +187,12 @@ class _DesktopLyricSettingsPanelState
               trailing: DropdownButton<int>(
                 value: _svc.statusBarFontSize,
                 items: const [12, 14, 16, 18, 22]
-                    .map((size) => DropdownMenuItem<int>(
-                          value: size,
-                          child: Text('$size'),
-                        ))
+                    .map(
+                      (size) => DropdownMenuItem<int>(
+                        value: size,
+                        child: Text('$size'),
+                      ),
+                    )
                     .toList(),
                 onChanged: (size) {
                   if (size != null) _svc.setStatusBarFontSize(size);
@@ -267,99 +268,102 @@ class _DesktopLyricSettingsPanelState
           borderRadius: BorderRadius.circular(AppSpacing.md),
           child: Stack(
             children: [
-            // 假装的下层界面
-            Positioned.fill(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      _cs.primaryContainer.withValues(alpha: 0.55),
-                      _cs.surface,
-                      _cs.secondaryContainer.withValues(alpha: 0.45),
-                    ],
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 84,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: _cs.onSurface.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: _cs.onSurface.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // 悬浮窗本体：圆角 16 / 黑底 alpha = opacity / padding 20-12
-            Positioned.fill(
-              child: Container(
-                alignment: Alignment.center,
-                // 水平 20 对齐原生 rootView 的 `setPadding(dp(20), …, dp(20), …)`。
-                // 少了这层，预览里歌词可用的横向空间会比真机悬浮窗宽 40dp ——
-                // 32sp 时预览刚好挤下、真机却已经要换行/省略，预览就会**美化**实际
-                // 效果（2026-10-10 在真机上把字号拉满后对比确认）。
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                decoration: BoxDecoration(
-                  color: _cs.scrim.withValues(alpha: alpha),
-                  borderRadius: BorderRadius.circular(AppSpacing.md),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _cs.shadow.withValues(alpha: 0.35),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                // 只撑满宽度、不撑满高度：撑满高度会让外层 Container 的
-                // alignment: center 失效，歌词被顶到预览卡上沿（2026-10-10 实测）。
-                // 宽度必须 tight，否则 Text 拿到无界宽度、渐变 shader 无从建立。
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildPreviewLine(
-                        '夜色像潮水漫过这条街',
-                        progress: 0.62,
-                        fontSize: fontSize,
-                        emphasized: true,
-                      ),
-                      if (_svc.doubleLine) ...[
-                        const SizedBox(height: 2),
-                        _buildPreviewLine(
-                          '我们把没说完的话留给明天',
-                          progress: 0,
-                          fontSize: fontSize,
-                          emphasized: false,
-                        ),
+              // 假装的下层界面
+              Positioned.fill(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        _cs.primaryContainer.withValues(alpha: 0.55),
+                        _cs.surface,
+                        _cs.secondaryContainer.withValues(alpha: 0.45),
                       ],
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 84,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: _cs.onSurface.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: _cs.onSurface.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ),
-          ],
+              // 悬浮窗本体：圆角 16 / 黑底 alpha = opacity / padding 20-12
+              Positioned.fill(
+                child: Container(
+                  alignment: Alignment.center,
+                  // 水平 20 对齐原生 rootView 的 `setPadding(dp(20), …, dp(20), …)`。
+                  // 少了这层，预览里歌词可用的横向空间会比真机悬浮窗宽 40dp ——
+                  // 32sp 时预览刚好挤下、真机却已经要换行/省略，预览就会**美化**实际
+                  // 效果（2026-10-10 在真机上把字号拉满后对比确认）。
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _cs.scrim.withValues(alpha: alpha),
+                    borderRadius: BorderRadius.circular(AppSpacing.md),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _cs.shadow.withValues(alpha: 0.35),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  // 只撑满宽度、不撑满高度：撑满高度会让外层 Container 的
+                  // alignment: center 失效，歌词被顶到预览卡上沿（2026-10-10 实测）。
+                  // 宽度必须 tight，否则 Text 拿到无界宽度、渐变 shader 无从建立。
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildPreviewLine(
+                          '夜色像潮水漫过这条街',
+                          progress: 0.62,
+                          fontSize: fontSize,
+                          emphasized: true,
+                        ),
+                        if (_svc.doubleLine) ...[
+                          const SizedBox(height: 2),
+                          _buildPreviewLine(
+                            '我们把没说完的话留给明天',
+                            progress: 0,
+                            fontSize: fontSize,
+                            emphasized: false,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   /// 一句预览歌词：底层是未唱色，上层按 [progress] 裁切出已经唱过的渐变部分。
   ///
@@ -398,10 +402,9 @@ class _DesktopLyricSettingsPanelState
                 overflow: TextOverflow.ellipsis,
                 style: base.copyWith(
                   foreground: Paint()
-                    ..shader = LinearGradient(colors: [_g1, _g2])
-                        .createShader(
-                          Rect.fromLTWH(0, 0, cons.maxWidth, fontSize * 1.34),
-                        ),
+                    ..shader = LinearGradient(colors: [_g1, _g2]).createShader(
+                      Rect.fromLTWH(0, 0, cons.maxWidth, fontSize * 1.34),
+                    ),
                 ),
               ),
             ),
@@ -426,10 +429,9 @@ class _DesktopLyricSettingsPanelState
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
             children: [
-              ...DesktopLyricService.gradientPresets
-                  .asMap()
-                  .entries
-                  .map((e) => _buildPresetSwatch(e.key, e.value.$1, e.value.$2)),
+              ...DesktopLyricService.gradientPresets.asMap().entries.map(
+                (e) => _buildPresetSwatch(e.key, e.value.$1, e.value.$2),
+              ),
               // 第 5 个：「自定义」。画的是自定义槽位当前的颜色，随自调实时更新；
               // 预设是常量，自调的产物只进这个槽位。
               _buildCustomSwatch(),
@@ -464,7 +466,8 @@ class _DesktopLyricSettingsPanelState
                     children: [
                       _buildHueRow(
                         label: '已唱',
-                        value: _draggingSungHue ??
+                        value:
+                            _draggingSungHue ??
                             _hueOf(_svc.gradientStart).toDouble(),
                         color: _colorFromHue(
                           _draggingSungHue ??
@@ -487,7 +490,8 @@ class _DesktopLyricSettingsPanelState
                       const SizedBox(height: AppSpacing.xs),
                       _buildHueRow(
                         label: '未唱',
-                        value: _draggingUnsungHue ??
+                        value:
+                            _draggingUnsungHue ??
                             _hueOf(_svc.unplayedColor).toDouble(),
                         color: _colorFromHue(
                           _draggingUnsungHue ??
@@ -512,9 +516,9 @@ class _DesktopLyricSettingsPanelState
                         '拖动"已唱"会把渐变两端合并为同一颜色，'
                         '恢复渐变请重新选择上方预设。',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: _cs.onSurfaceVariant,
-                              height: 1.5,
-                            ),
+                          color: _cs.onSurfaceVariant,
+                          height: 1.5,
+                        ),
                       ),
                     ],
                   ),
@@ -532,7 +536,8 @@ class _DesktopLyricSettingsPanelState
       end: end,
       // 选中态跟配色模式走（模式是唯一真相），与原生面板同一规则：
       // 预设配色 → 按真实颜色值匹配；自调颜色 → 只亮「自定义」。
-      selected: _svc.colorMode == DesktopLyricService.kColorModePreset &&
+      selected:
+          _svc.colorMode == DesktopLyricService.kColorModePreset &&
           _svc.matchedPresetIndex == index,
       onTap: () => _svc.selectGradientPreset(index),
     );
@@ -544,7 +549,8 @@ class _DesktopLyricSettingsPanelState
       index: DesktopLyricService.gradientPresets.length,
       start: _svc.customStart,
       end: _svc.customEnd,
-      selected: _svc.colorMode == DesktopLyricService.kColorModeCustom &&
+      selected:
+          _svc.colorMode == DesktopLyricService.kColorModeCustom &&
           _svc.isCustomGradient,
       onTap: () => _svc.selectCustomGradient(),
     );
@@ -569,9 +575,7 @@ class _DesktopLyricSettingsPanelState
           colors: [c1, c2],
         ),
         borderRadius: BorderRadius.circular(AppSpacing.sm),
-        border: Border.all(
-          color: _cs.outline.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: _cs.outline.withValues(alpha: 0.4)),
         boxShadow: selected
             ? [
                 BoxShadow(
@@ -588,10 +592,7 @@ class _DesktopLyricSettingsPanelState
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSpacing.sm + 2),
-        border: Border.all(
-          width: 2,
-          color: selected ? c1 : Colors.transparent,
-        ),
+        border: Border.all(width: 2, color: selected ? c1 : Colors.transparent),
       ),
       padding: const EdgeInsets.all(2),
       child: swatch,
@@ -638,9 +639,9 @@ class _DesktopLyricSettingsPanelState
           const SizedBox(width: AppSpacing.xs),
           Text(
             label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: _cs.onSurface,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: _cs.onSurface),
           ),
           const Spacer(),
           Container(
@@ -652,9 +653,9 @@ class _DesktopLyricSettingsPanelState
             child: Text(
               hint,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: accent,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -678,10 +679,9 @@ class _DesktopLyricSettingsPanelState
     final sliderChildren = <Widget>[
       Text(
         label,
-        style: Theme.of(context)
-            .textTheme
-            .bodySmall
-            ?.copyWith(color: _cs.onSurfaceVariant),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: _cs.onSurfaceVariant),
       ),
       Expanded(
         child: SliderTheme(
@@ -727,9 +727,9 @@ class _DesktopLyricSettingsPanelState
           '${value.round()}°',
           textAlign: TextAlign.end,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: _cs.onSurface,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+            color: _cs.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
     ];
@@ -752,18 +752,17 @@ class _DesktopLyricSettingsPanelState
             children: [
               Text(
                 '字号',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: _cs.onSurface),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: _cs.onSurface),
               ),
               const Spacer(),
               Text(
                 '${fontSize.round()} sp',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: _cs.primary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  color: _cs.primary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
@@ -778,7 +777,10 @@ class _DesktopLyricSettingsPanelState
                 enabled: fontSize > DesktopLyricService.fontSizeMin,
                 onTap: () async {
                   AppHaptics.lightImpact(HapticCategory.control);
-                  final next = DesktopLyricService.stepFontSize(fontSize, increase: false);
+                  final next = DesktopLyricService.stepFontSize(
+                    fontSize,
+                    increase: false,
+                  );
                   await _svc.setFontSize(next);
                 },
               ),
@@ -827,7 +829,10 @@ class _DesktopLyricSettingsPanelState
                 enabled: fontSize < DesktopLyricService.fontSizeMax,
                 onTap: () async {
                   AppHaptics.lightImpact(HapticCategory.control);
-                  final next = DesktopLyricService.stepFontSize(fontSize, increase: true);
+                  final next = DesktopLyricService.stepFontSize(
+                    fontSize,
+                    increase: true,
+                  );
                   await _svc.setFontSize(next);
                 },
               ),
@@ -841,10 +846,9 @@ class _DesktopLyricSettingsPanelState
             children: [
               Text(
                 '行式',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: _cs.onSurface),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: _cs.onSurface),
               ),
               const Spacer(),
               SizedBox(
@@ -935,18 +939,17 @@ class _DesktopLyricSettingsPanelState
             children: [
               Text(
                 '不透明度',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: _cs.onSurface),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: _cs.onSurface),
               ),
               const Spacer(),
               Text(
                 '${opacity.round()}%',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: _cs.primary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  color: _cs.primary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
@@ -959,7 +962,10 @@ class _DesktopLyricSettingsPanelState
               inactiveTrackColor: Colors.transparent,
               overlayColor: Colors.transparent,
               trackHeight: 18,
-              trackShape: _AlphaTrackShape(checkerA: _checkerA, checkerB: _checkerB),
+              trackShape: _AlphaTrackShape(
+                checkerA: _checkerA,
+                checkerB: _checkerB,
+              ),
               thumbShape: const RoundSliderThumbShape(
                 enabledThumbRadius: 6,
                 disabledThumbRadius: 6,
@@ -1045,7 +1051,11 @@ class _DesktopLyricSettingsPanelState
         ),
         child: Row(
           children: [
-            Icon(locked ? Icons.lock : Icons.lock_open, size: 18, color: accent),
+            Icon(
+              locked ? Icons.lock : Icons.lock_open,
+              size: 18,
+              color: accent,
+            ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
@@ -1054,9 +1064,9 @@ class _DesktopLyricSettingsPanelState
                   Text(
                     locked ? '已锁定 · 点击穿透' : '锁定歌词',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: _cs.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: _cs.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -1064,9 +1074,9 @@ class _DesktopLyricSettingsPanelState
                         ? '悬浮窗已不可点击，需在此处或通知栏解锁'
                         : '开启后悬浮窗不再接收触摸，手指可穿过它操作下层界面',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: _cs.onSurfaceVariant,
-                          height: 1.4,
-                        ),
+                      color: _cs.onSurfaceVariant,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -1129,7 +1139,12 @@ class _LeadingFractionClipper extends CustomClipper<Rect> {
 
   @override
   Rect getClip(Size size) {
-    return Rect.fromLTRB(0, 0, size.width * fraction.clamp(0.0, 1.0), size.height);
+    return Rect.fromLTRB(
+      0,
+      0,
+      size.width * fraction.clamp(0.0, 1.0),
+      size.height,
+    );
   }
 
   @override
@@ -1179,8 +1194,7 @@ class _RainbowTrackShape extends RoundedRectSliderTrackShape {
       canvas.drawRRect(
         rrect,
         Paint()
-          ..shader = const LinearGradient(colors: _rainbow)
-              .createShader(rect),
+          ..shader = const LinearGradient(colors: _rainbow).createShader(rect),
       );
       canvas.drawRRect(
         rrect,
@@ -1226,15 +1240,15 @@ class _AlphaTrackShape extends RoundedRectSliderTrackShape {
     final rect = Rect.fromLTWH(trackLeft, trackTop, trackWidth, trackHeight);
     final canvas = context.canvas;
     canvas.save();
-    canvas.clipRRect(RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(trackHeight / 2),
-    ));
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(trackHeight / 2)),
+    );
     // 1) 棋盘格
     final checkerPaint = Paint();
     for (double y = rect.top; y < rect.bottom; y += _cell) {
       for (double x = rect.left; x < rect.right; x += _cell) {
-        final odd = (((x - rect.left) ~/ _cell) + ((y - rect.top) ~/ _cell)) % 2;
+        final odd =
+            (((x - rect.left) ~/ _cell) + ((y - rect.top) ~/ _cell)) % 2;
         checkerPaint.color = odd == 0 ? checkerA : checkerB;
         canvas.drawRect(
           Rect.fromLTWH(

@@ -9,7 +9,11 @@ import '../../core/theme/app_dimens.dart';
 /// 左 `lg` 对齐页面基准线,右 `sm` 贴住动作按钮;正文内容由各段自带
 /// `lg` 水平内边距,与标题左缘严格对齐。
 class SearchSectionHeader extends StatelessWidget {
-  const SearchSectionHeader({super.key, required this.title, this.actions = const []});
+  const SearchSectionHeader({
+    super.key,
+    required this.title,
+    this.actions = const [],
+  });
 
   final String title;
 
@@ -68,9 +72,7 @@ class SearchSectionAction extends StatelessWidget {
     final foreground = destructive ? cs.error : cs.onSurfaceVariant;
     return TextButton.icon(
       onPressed: onTap,
-      icon: icon == null
-          ? null
-          : Icon(icon, size: 16, color: foreground),
+      icon: icon == null ? null : Icon(icon, size: 16, color: foreground),
       label: Text(label),
       style: TextButton.styleFrom(
         visualDensity: VisualDensity.compact,

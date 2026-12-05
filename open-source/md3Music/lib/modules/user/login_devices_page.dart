@@ -81,7 +81,10 @@ class _LoginDevicesPageState extends State<LoginDevicesPage> {
   Future<void> _kick(KugouLoginDevice device) async {
     setState(() => _kickingMid = device.mid);
     try {
-      final resp = await context.read<KugouProvider>().apiClient.kickLoginDevice(
+      final resp = await context
+          .read<KugouProvider>()
+          .apiClient
+          .kickLoginDevice(
             tMid: device.mid,
             t: device.t,
             tAppid: device.appid,
@@ -284,8 +287,11 @@ class _LoginDevicesPageState extends State<LoginDevicesPage> {
                       ),
                     ] else if (device.isNew) ...[
                       const Gap(AppSpacing.xs),
-                      _deviceTag('新设备', cs.tertiaryContainer,
-                          cs.onTertiaryContainer),
+                      _deviceTag(
+                        '新设备',
+                        cs.tertiaryContainer,
+                        cs.onTertiaryContainer,
+                      ),
                     ],
                   ],
                 ),
@@ -368,16 +374,13 @@ class _LoginDevicesPageState extends State<LoginDevicesPage> {
         horizontal: AppSpacing.xs,
         vertical: 1,
       ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: AppRadius.smAll,
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadius.smAll),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
-            ),
+          color: fg,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

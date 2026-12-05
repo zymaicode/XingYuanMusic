@@ -72,20 +72,20 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
       ),
       body: ContentWidth(
         child: kIsWeb
-          ? _buildUnsupportedPlatform(colorScheme)
-          : ListenableBuilder(
-              listenable: _eq,
-              builder: (context, _) {
-                if (_eq.isBinding) {
-                  return _buildLoading(colorScheme);
-                }
-                if (!_eq.isBound) {
-                  return _buildNotBound(colorScheme);
-                }
-                return _buildEqualizerContent(colorScheme);
-              },
+            ? _buildUnsupportedPlatform(colorScheme)
+            : ListenableBuilder(
+                listenable: _eq,
+                builder: (context, _) {
+                  if (_eq.isBinding) {
+                    return _buildLoading(colorScheme);
+                  }
+                  if (!_eq.isBound) {
+                    return _buildNotBound(colorScheme);
+                  }
+                  return _buildEqualizerContent(colorScheme);
+                },
               ),
-            ),
+      ),
     );
   }
 
@@ -109,8 +109,8 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
           Text(
             '正在初始化均衡器...',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -132,17 +132,17 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
             const SizedBox(height: 16),
             Text(
               '请先播放一首歌曲以激活音频引擎',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onSurface,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: colorScheme.onSurface),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               '均衡器需要活跃的音频会话才能工作',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
@@ -171,9 +171,9 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
             const SizedBox(height: 16),
             Text(
               '该平台暂不支持均衡器（仅 Android）',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onSurface,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: colorScheme.onSurface),
               textAlign: TextAlign.center,
             ),
           ],
@@ -235,8 +235,8 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                 Text(
                   '均衡器',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Row(
@@ -255,18 +255,18 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                       child: Text(
                         _eq.currentPreset,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: _eq.enabled
-                                  ? colorScheme.onSecondaryContainer
-                                  : colorScheme.onSurfaceVariant,
-                            ),
+                          color: _eq.enabled
+                              ? colorScheme.onSecondaryContainer
+                              : colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     Text(
                       '${_eq.bandCount} 段',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -334,21 +334,18 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                     : colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(20),
                 border: !isSelected
-                    ? Border.all(
-                        color: colorScheme.outlineVariant,
-                        width: 1,
-                      )
+                    ? Border.all(color: colorScheme.outlineVariant, width: 1)
                     : null,
               ),
               alignment: Alignment.center,
               child: Text(
                 preset,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: isSelected
-                          ? colorScheme.onSecondaryContainer
-                          : colorScheme.onSurfaceVariant,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                    ),
+                  color: isSelected
+                      ? colorScheme.onSecondaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                ),
               ),
             ),
           );
@@ -378,10 +375,7 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
             child: Row(
               children: List.generate(_eq.bandCount, (i) {
                 return Expanded(
-                  child: _BandSlider(
-                    bandIndex: i,
-                    disabled: disabled,
-                  ),
+                  child: _BandSlider(bandIndex: i, disabled: disabled),
                 );
               }),
             ),
@@ -405,8 +399,7 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
     );
   }
 
-  Widget _dbLabel(
-      String text, Color color, ColorScheme colorScheme) {
+  Widget _dbLabel(String text, Color color, ColorScheme colorScheme) {
     return Text(
       text,
       style: TextStyle(
@@ -422,12 +415,10 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
 
   Widget _buildBottomHint(ColorScheme colorScheme) {
     return Text(
-      _eq.enabled
-          ? '拖动滑块调节频段，或选择预设快速应用'
-          : '启用均衡器后即可调节频段',
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
+      _eq.enabled ? '拖动滑块调节频段，或选择预设快速应用' : '启用均衡器后即可调节频段',
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
       textAlign: TextAlign.center,
     );
   }
@@ -439,9 +430,7 @@ class _BandSlider extends StatelessWidget {
   final int bandIndex;
   final bool disabled;
 
-  const _BandSlider({
-    required this.bandIndex,
-    required this.disabled});
+  const _BandSlider({required this.bandIndex, required this.disabled});
 
   @override
   Widget build(BuildContext context) {
@@ -453,7 +442,9 @@ class _BandSlider extends StatelessWidget {
       builder: (context, _) {
         final level = eq.bandLevels[bandIndex];
         final dbValue = EqualizerService.mbToDb(level);
-        final freqLabel = EqualizerService.formatFreq(eq.centerFreqs[bandIndex]);
+        final freqLabel = EqualizerService.formatFreq(
+          eq.centerFreqs[bandIndex],
+        );
 
         // dB 值颜色编码
         Color dbColor;
@@ -473,7 +464,9 @@ class _BandSlider extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: disabled ? colorScheme.onSurfaceVariant.withValues(alpha: 0.4) : dbColor,
+                color: disabled
+                    ? colorScheme.onSurfaceVariant.withValues(alpha: 0.4)
+                    : dbColor,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -490,9 +483,9 @@ class _BandSlider extends StatelessWidget {
                         orientation: Axis.vertical,
                         enabled: !disabled,
                         value: level.toDouble().clamp(
-                              eq.minLevel.toDouble(),
-                              eq.maxLevel.toDouble(),
-                            ),
+                          eq.minLevel.toDouble(),
+                          eq.maxLevel.toDouble(),
+                        ),
                         min: eq.minLevel.toDouble(),
                         max: eq.maxLevel.toDouble(),
                         // 不设 divisions：无密集刻度节点，观感更清爽
@@ -505,9 +498,9 @@ class _BandSlider extends StatelessWidget {
                       orientation: Axis.vertical,
                       enabled: !disabled,
                       value: level.toDouble().clamp(
-                            eq.minLevel.toDouble(),
-                            eq.maxLevel.toDouble(),
-                          ),
+                        eq.minLevel.toDouble(),
+                        eq.maxLevel.toDouble(),
+                      ),
                       min: eq.minLevel.toDouble(),
                       max: eq.maxLevel.toDouble(),
                       // 不设 divisions：无密集刻度节点，观感更清爽

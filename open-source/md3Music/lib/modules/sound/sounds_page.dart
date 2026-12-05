@@ -655,7 +655,10 @@ class _SoundsPageState extends State<SoundsPage> {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.xs,
+          ),
           child: Text(
             '匹配到 ${_searchResults.length} 个音效',
             style: Theme.of(
@@ -743,7 +746,12 @@ class _SoundsPageState extends State<SoundsPage> {
       widgets.add(
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xs),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
             child: Row(
               children: [
                 Text(tag, style: Theme.of(context).textTheme.titleSmall),
@@ -774,7 +782,12 @@ class _SoundsPageState extends State<SoundsPage> {
   Widget _buildFilterPanel(ColorScheme cs) {
     return Container(
       color: cs.surfaceContainer.withValues(alpha: 0.5),
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -783,23 +796,23 @@ class _SoundsPageState extends State<SoundsPage> {
             child: TvScrollRegion(
               memoryKey: 'tv/sounds-row-1',
               child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final entry in const [
-                  (_SoundCatalog.community, '社区/蝰蛇'),
-                  (_SoundCatalog.artist, '明星'),
-                  (_SoundCatalog.earphone, '耳机'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.sm),
-                    child: ChoiceChip(
-                      label: Text(entry.$2),
-                      selected: _catalog == entry.$1,
-                      onSelected: (_) => _switchCatalog(entry.$1),
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final entry in const [
+                    (_SoundCatalog.community, '社区/蝰蛇'),
+                    (_SoundCatalog.artist, '明星'),
+                    (_SoundCatalog.earphone, '耳机'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.sm),
+                      child: ChoiceChip(
+                        label: Text(entry.$2),
+                        selected: _catalog == entry.$1,
+                        onSelected: (_) => _switchCatalog(entry.$1),
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
             ),
           ),
           if (_catalog == _SoundCatalog.earphone) ...[
@@ -817,34 +830,34 @@ class _SoundsPageState extends State<SoundsPage> {
                 child: TvScrollRegion(
                   memoryKey: 'tv/sounds-row-2',
                   child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.sm),
-                      child: FilterChip(
-                        label: const Text('全部'),
-                        selected: _selectedBrandId == null,
-                        onSelected: (_) => _selectBrand(null),
-                      ),
-                    ),
-                    for (final brand in _brands)
+                    scrollDirection: Axis.horizontal,
+                    children: [
                       Padding(
                         padding: const EdgeInsets.only(right: AppSpacing.sm),
                         child: FilterChip(
-                          avatar: brand.logo == null
-                              ? null
-                              : CircleAvatar(
-                                  backgroundImage: CachedNetworkImageProvider(
-                                    brand.logo!,
-                                  ),
-                                ),
-                          label: Text(brand.name),
-                          selected: _selectedBrandId == brand.id,
-                          onSelected: (_) => _selectBrand(brand.id),
+                          label: const Text('全部'),
+                          selected: _selectedBrandId == null,
+                          onSelected: (_) => _selectBrand(null),
                         ),
                       ),
-                  ],
-                ),
+                      for (final brand in _brands)
+                        Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.sm),
+                          child: FilterChip(
+                            avatar: brand.logo == null
+                                ? null
+                                : CircleAvatar(
+                                    backgroundImage: CachedNetworkImageProvider(
+                                      brand.logo!,
+                                    ),
+                                  ),
+                            label: Text(brand.name),
+                            selected: _selectedBrandId == brand.id,
+                            onSelected: (_) => _selectBrand(brand.id),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -870,27 +883,27 @@ class _SoundsPageState extends State<SoundsPage> {
               child: TvScrollRegion(
                 memoryKey: 'tv/sounds-row-3',
                 child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.sm),
-                    child: FilterChip(
-                      label: const Text('全部分类'),
-                      selected: _tag == null,
-                      onSelected: (_) => setState(() => _tag = null),
-                    ),
-                  ),
-                  for (final t in _availableTags)
+                  scrollDirection: Axis.horizontal,
+                  children: [
                     Padding(
                       padding: const EdgeInsets.only(right: AppSpacing.sm),
                       child: FilterChip(
-                        label: Text(t),
-                        selected: _tag == t,
-                        onSelected: (_) => setState(() => _tag = t),
+                        label: const Text('全部分类'),
+                        selected: _tag == null,
+                        onSelected: (_) => setState(() => _tag = null),
                       ),
                     ),
-                ],
-              ),
+                    for (final t in _availableTags)
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: FilterChip(
+                          label: Text(t),
+                          selected: _tag == t,
+                          onSelected: (_) => setState(() => _tag = t),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           const Gap(AppSpacing.xs),
@@ -1060,7 +1073,10 @@ class _SoundTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
         child: Row(
           children: [
             _SoundIcon(item: item),

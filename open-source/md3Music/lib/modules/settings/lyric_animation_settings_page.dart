@@ -50,7 +50,8 @@ class LyricAnimationSettingsPage extends StatefulWidget {
       _LyricAnimationSettingsPageState();
 }
 
-class _LyricAnimationSettingsPageState extends State<LyricAnimationSettingsPage> {
+class _LyricAnimationSettingsPageState
+    extends State<LyricAnimationSettingsPage> {
   @override
   void initState() {
     super.initState();
@@ -80,355 +81,377 @@ class _LyricAnimationSettingsPageState extends State<LyricAnimationSettingsPage>
       ),
       body: ContentWidth(
         child: AnimatedBuilder(
-        animation: prefs,
-        builder: (context, _) {
-          return ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '歌词非当前行缩放',
-                value: prefs.inactiveScale,
-                min: LyricPreferences.minInactiveScaleForCurrentPlatform,
-                max: LyricPreferences.maxInactiveScaleForCurrentPlatform,
-                label: prefs.inactiveScale.toStringAsFixed(3),
-                defaultValue:
-                    LyricPreferences.defaultInactiveScaleForCurrentPlatform,
-                onChanged: (v) => prefs.setInactiveScale(v),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '歌词当前行位置',
-                value: prefs.alignPosition,
-                min: LyricPreferences.minAlignPositionForCurrentPlatform,
-                max: LyricPreferences.maxAlignPositionForCurrentPlatform,
-                label: prefs.alignPosition.toStringAsFixed(2),
-                defaultValue:
-                    LyricPreferences.defaultAlignPositionForCurrentPlatform,
-                onChanged: (v) => prefs.setAlignPosition(v),
-              ),
-              const Divider(height: 24),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('当前行细节',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '已播字上浮高度',
-                subtitle: '当前行已唱过的字向上浮起的高度（0 = 不上浮）',
-                value: prefs.liftHeightPx,
-                min: LyricPreferences.minLiftHeightPxForCurrentPlatform,
-                max: LyricPreferences.maxLiftHeightPxForCurrentPlatform,
-                label: '${prefs.liftHeightPx.toStringAsFixed(1)} px',
-                defaultValue:
-                    LyricPreferences.defaultLiftHeightPxForCurrentPlatform,
-                onChanged: (v) => prefs.setLiftHeightPx(v),
-              ),
-              const Divider(height: 24),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('歌词透明度',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '已播歌词透明度',
-                subtitle: '当前行已唱过的字与上方已播行的亮度（逐字渐变与整行'
-                    '同时生效；100% = 完全不透明）',
-                value: prefs.playedOpacity,
-                min: LyricPreferences.minPlayedOpacityForCurrentPlatform,
-                max: LyricPreferences.maxPlayedOpacityForCurrentPlatform,
-                label: '${(prefs.playedOpacity * 100).round()}%',
-                defaultValue:
-                    LyricPreferences.defaultPlayedOpacityForCurrentPlatform,
-                onChanged: (v) => prefs.setPlayedOpacity(v),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '未播歌词透明度',
-                subtitle: '当前行未唱的字与其它行的暗度（0% = 完全隐藏，'
-                    '默认 40%；高斯模糊全开时仅「调低」在模糊层生效）',
-                value: prefs.unplayedOpacity,
-                min: LyricPreferences.minUnplayedOpacityForCurrentPlatform,
-                max: LyricPreferences.maxUnplayedOpacityForCurrentPlatform,
-                label: '${(prefs.unplayedOpacity * 100).round()}%',
-                defaultValue:
-                    LyricPreferences.defaultUnplayedOpacityForCurrentPlatform,
-                onChanged: (v) => prefs.setUnplayedOpacity(v),
-              ),
-              const Divider(height: 24),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('间奏点（节奏点）',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '间奏点水平位置',
-                subtitle: '整组圆点左边缘相对视口的水平起点（× 字号；'
-                    '1.5 = 默认，比歌词左边界右移 0.5em）',
-                value: prefs.interludeDotsStartX,
-                min: LyricPreferences.minInterludeDotsStartXForCurrentPlatform,
-                max: LyricPreferences.maxInterludeDotsStartXForCurrentPlatform,
-                label:
-                    '${prefs.interludeDotsStartX.toStringAsFixed(2)} ×字号',
-                defaultValue: LyricPreferences
-                    .defaultInterludeDotsStartXForCurrentPlatform,
-                onChanged: (v) => prefs.setInterludeDotsStartX(v),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '间奏点圆点大小',
-                subtitle: '单个圆点的半径（× 字号；0.18 = 默认）',
-                value: prefs.interludeDotRadius,
-                min: LyricPreferences.minInterludeDotRadiusForCurrentPlatform,
-                max: LyricPreferences.maxInterludeDotRadiusForCurrentPlatform,
-                label:
-                    '${prefs.interludeDotRadius.toStringAsFixed(2)} ×字号',
-                defaultValue: LyricPreferences
-                    .defaultInterludeDotRadiusForCurrentPlatform,
-                onChanged: (v) => prefs.setInterludeDotRadius(v),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '间奏点间距',
-                subtitle: '相邻圆点圆心到圆心的距离（× 字号；0.9 = 默认）',
-                value: prefs.interludeDotSpacing,
-                min: LyricPreferences.minInterludeDotSpacingForCurrentPlatform,
-                max: LyricPreferences.maxInterludeDotSpacingForCurrentPlatform,
-                label:
-                    '${prefs.interludeDotSpacing.toStringAsFixed(2)} ×字号',
-                defaultValue: LyricPreferences
-                    .defaultInterludeDotSpacingForCurrentPlatform,
-                onChanged: (v) => prefs.setInterludeDotSpacing(v),
-              ),
-              const Divider(height: 24),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('切行错峰（下方行滞后跟随）',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '错峰上限',
-                subtitle: '越靠下的行最多"粘"这么久才回位',
-                value: prefs.cascadeMaxDelayMs,
-                min: LyricPreferences.minCascadeMaxDelayMsForCurrentPlatform,
-                max: LyricPreferences.maxCascadeMaxDelayMsForCurrentPlatform,
-                label:
-                    '${prefs.cascadeMaxDelayMs.round()} ms',
-                defaultValue:
-                    LyricPreferences.defaultCascadeMaxDelayMsForCurrentPlatform,
-                onChanged: (v) => prefs.setCascadeMaxDelayMs(v),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '错峰步长',
-                subtitle: '相邻行的错峰时间间隔',
-                value: prefs.cascadeBaseStepMs,
-                min: LyricPreferences.minCascadeBaseStepMsForCurrentPlatform,
-                max: LyricPreferences.maxCascadeBaseStepMsForCurrentPlatform,
-                label: '${prefs.cascadeBaseStepMs.round()} ms',
-                defaultValue:
-                    LyricPreferences.defaultCascadeBaseStepMsForCurrentPlatform,
-                onChanged: (v) => prefs.setCascadeBaseStepMs(v),
-              ),
-              _buildSliderTile<double>(
-                prefs: prefs,
-                title: '错峰衰减',
-                subtitle: '每越过一行步长 × 1/x（越大衰减越快）',
-                value: prefs.cascadeDecayX,
-                min: LyricPreferences.minCascadeDecayXForCurrentPlatform,
-                max: LyricPreferences.maxCascadeDecayXForCurrentPlatform,
-                label: '1/${prefs.cascadeDecayX.toStringAsFixed(2)}',
-                defaultValue:
-                    LyricPreferences.defaultCascadeDecayXForCurrentPlatform,
-                onChanged: (v) => prefs.setCascadeDecayX(v),
-              ),
-              AppSwitchTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                title: _resettableTitle('错峰从当前行上方开始', () =>
-                    prefs.setStaggerFromCurrentLine(
-                        LyricPreferences.defaultStaggerFromCurrentLine)),
-                subtitle: const Text(
-                    '开启：当前行的上一行领头回位，以下各行依次跟随；'
-                    '关闭：从视口顶部开始错峰（慢歌提前预滚动消除当前行'
-                    '滞后，快歌滞后固定为 3 倍步长）',
-                  ),
-                value: prefs.staggerFromCurrentLine,
-                onChanged: (v) => prefs.setStaggerFromCurrentLine(v),
-              ),
-              if (!prefs.staggerFromCurrentLine)
+          animation: prefs,
+          builder: (context, _) {
+            return ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
                 _buildSliderTile<double>(
                   prefs: prefs,
-                  title: '预启动提前量微调',
-                  subtitle: '级联比换行边界再提前这么多毫秒，给弹簧留收敛时间（0 = 恰在边界释放）',
-                  value: prefs.preStartBiasMs,
-                  min: LyricPreferences.minPreStartBiasMs,
-                  max: LyricPreferences.maxPreStartBiasMs,
-                  label: '${prefs.preStartBiasMs.round()} ms',
-                  defaultValue: LyricPreferences.defaultPreStartBiasMs,
-                  onChanged: (v) => prefs.setPreStartBiasMs(v),
-                ),
-              const Divider(height: 24),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('歌词效果',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-              ),
-              // 动态颜色混色比例：仅「歌词动态颜色」开启时显示（开关在
-              // 「播放页样式 > 歌词效果」页；AnimatedBuilder 监听 prefs，
-              // 开关变化后进本页即自动显隐）
-              if (prefs.useDynamicLyricColor)
-                _buildSliderTile<double>(
-                  prefs: prefs,
-                  title: '动态颜色混色比例',
-                  subtitle: '当前行颜色 = 白色与封面提取色的混色比例（需开启歌词动态颜色）',
-                  value: prefs.dynamicColorMixRatio,
-                  min: LyricPreferences.minDynamicColorMixRatioForCurrentPlatform,
-                  max: LyricPreferences.maxDynamicColorMixRatioForCurrentPlatform,
-                  label: '${(prefs.dynamicColorMixRatio * 100).round()}%',
-                  defaultValue: LyricPreferences
-                      .defaultDynamicColorMixRatioForCurrentPlatform,
-                  onChanged: (v) => prefs.setDynamicColorMixRatio(v),
-                ),
-              // 渐变赋色取色浓度：需「歌词动态颜色」且赋色方式为渐变赋色或
-              // 背景增透时才显示。混白稀释过曝轨迹里的取色——纯取色太鲜艳
-              // （用户反馈，默认落回范围正中 50%），未播区不受它影响。
-              if (prefs.useDynamicLyricColor &&
-                  (prefs.fillStyle == LyricFillStyle.wordGradient ||
-                      prefs.fillStyle ==
-                          LyricFillStyle.backgroundBloom))
-                _buildSliderTile<double>(
-                  prefs: prefs,
-                  title: '渐变赋色取色浓度',
-                  subtitle: '过曝轨迹里的封色浓度：100% = 完全原取色，'
-                      '50% = 取色与白一半一半，0% = 不取色（纯白光核；'
-                      '需开启渐变赋色或背景增透）',
-                  value: prefs.gradientFillRatio,
-                  min: LyricPreferences.minGradientFillRatio,
-                  max: LyricPreferences.maxGradientFillRatio,
-                  label: '${(prefs.gradientFillRatio * 100).round()}%',
-                  defaultValue: LyricPreferences.defaultGradientFillRatio,
-                  onChanged: (v) => prefs.setGradientFillRatio(v),
-                ),
-              // 歌词模糊强度：仅高斯模糊开启时显示（开关在播放页样式页，
-              // AnimatedBuilder 监听 prefs，开关变化后进本页即自动显隐）
-              if (prefs.useGaussianBlur) ...[
-                _buildSliderTile<double>(
-                  prefs: prefs,
-                  title: '歌词模糊强度',
-                  subtitle: '非当前行高斯模糊强度倍数（需开启歌词高斯模糊）',
-                  value: prefs.blurIntensity,
-                  min: LyricPreferences.minBlurIntensityForCurrentPlatform,
-                  max: LyricPreferences.maxBlurIntensityForCurrentPlatform,
-                  label: prefs.blurIntensity.toStringAsFixed(1),
+                  title: '歌词非当前行缩放',
+                  value: prefs.inactiveScale,
+                  min: LyricPreferences.minInactiveScaleForCurrentPlatform,
+                  max: LyricPreferences.maxInactiveScaleForCurrentPlatform,
+                  label: prefs.inactiveScale.toStringAsFixed(3),
                   defaultValue:
-                      LyricPreferences.defaultBlurIntensityForCurrentPlatform,
-                  onChanged: (v) => prefs.setBlurIntensity(v),
-                ),
-                // 切行时不同 blurLevel 的模糊图交叉淡入淡出，默认关闭。
-                AppSwitchTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  title: _resettableTitle('模糊等级渐变切换',
-                      () => prefs.setBlurLevelCrossfade(false)),
-                  subtitle: const Text(
-                    '切行时不同模糊程度的图用透明度交叉淡入淡出，'
-                    '时长在下方调节；关闭时保持原有直接切换（默认）',
-                  ),
-                  value: prefs.blurLevelCrossfade,
-                  onChanged: (v) => prefs.setBlurLevelCrossfade(v),
+                      LyricPreferences.defaultInactiveScaleForCurrentPlatform,
+                  onChanged: (v) => prefs.setInactiveScale(v),
                 ),
                 _buildSliderTile<double>(
                   prefs: prefs,
-                  title: '模糊等级渐变时长',
-                  subtitle: '交叉淡入淡出的持续时间，最长 1000ms（需开启渐变切换）',
-                  value: prefs.blurLevelFadeMs,
-                  min: LyricPreferences.minBlurLevelFadeMs,
-                  max: LyricPreferences.maxBlurLevelFadeMs,
-                  label: '${prefs.blurLevelFadeMs.round()} ms',
-                  defaultValue: LyricPreferences.defaultBlurLevelFadeMs,
-                  onChanged: (v) => prefs.setBlurLevelFadeMs(v),
+                  title: '歌词当前行位置',
+                  value: prefs.alignPosition,
+                  min: LyricPreferences.minAlignPositionForCurrentPlatform,
+                  max: LyricPreferences.maxAlignPositionForCurrentPlatform,
+                  label: prefs.alignPosition.toStringAsFixed(2),
+                  defaultValue:
+                      LyricPreferences.defaultAlignPositionForCurrentPlatform,
+                  onChanged: (v) => prefs.setAlignPosition(v),
+                ),
+                const Divider(height: 24),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    '当前行细节',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '已播字上浮高度',
+                  subtitle: '当前行已唱过的字向上浮起的高度（0 = 不上浮）',
+                  value: prefs.liftHeightPx,
+                  min: LyricPreferences.minLiftHeightPxForCurrentPlatform,
+                  max: LyricPreferences.maxLiftHeightPxForCurrentPlatform,
+                  label: '${prefs.liftHeightPx.toStringAsFixed(1)} px',
+                  defaultValue:
+                      LyricPreferences.defaultLiftHeightPxForCurrentPlatform,
+                  onChanged: (v) => prefs.setLiftHeightPx(v),
+                ),
+                const Divider(height: 24),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    '歌词透明度',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '已播歌词透明度',
+                  subtitle:
+                      '当前行已唱过的字与上方已播行的亮度（逐字渐变与整行'
+                      '同时生效；100% = 完全不透明）',
+                  value: prefs.playedOpacity,
+                  min: LyricPreferences.minPlayedOpacityForCurrentPlatform,
+                  max: LyricPreferences.maxPlayedOpacityForCurrentPlatform,
+                  label: '${(prefs.playedOpacity * 100).round()}%',
+                  defaultValue:
+                      LyricPreferences.defaultPlayedOpacityForCurrentPlatform,
+                  onChanged: (v) => prefs.setPlayedOpacity(v),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '未播歌词透明度',
+                  subtitle:
+                      '当前行未唱的字与其它行的暗度（0% = 完全隐藏，'
+                      '默认 40%；高斯模糊全开时仅「调低」在模糊层生效）',
+                  value: prefs.unplayedOpacity,
+                  min: LyricPreferences.minUnplayedOpacityForCurrentPlatform,
+                  max: LyricPreferences.maxUnplayedOpacityForCurrentPlatform,
+                  label: '${(prefs.unplayedOpacity * 100).round()}%',
+                  defaultValue:
+                      LyricPreferences.defaultUnplayedOpacityForCurrentPlatform,
+                  onChanged: (v) => prefs.setUnplayedOpacity(v),
+                ),
+                const Divider(height: 24),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    '间奏点（节奏点）',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '间奏点水平位置',
+                  subtitle:
+                      '整组圆点左边缘相对视口的水平起点（× 字号；'
+                      '1.5 = 默认，比歌词左边界右移 0.5em）',
+                  value: prefs.interludeDotsStartX,
+                  min:
+                      LyricPreferences.minInterludeDotsStartXForCurrentPlatform,
+                  max:
+                      LyricPreferences.maxInterludeDotsStartXForCurrentPlatform,
+                  label: '${prefs.interludeDotsStartX.toStringAsFixed(2)} ×字号',
+                  defaultValue: LyricPreferences
+                      .defaultInterludeDotsStartXForCurrentPlatform,
+                  onChanged: (v) => prefs.setInterludeDotsStartX(v),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '间奏点圆点大小',
+                  subtitle: '单个圆点的半径（× 字号；0.18 = 默认）',
+                  value: prefs.interludeDotRadius,
+                  min: LyricPreferences.minInterludeDotRadiusForCurrentPlatform,
+                  max: LyricPreferences.maxInterludeDotRadiusForCurrentPlatform,
+                  label: '${prefs.interludeDotRadius.toStringAsFixed(2)} ×字号',
+                  defaultValue: LyricPreferences
+                      .defaultInterludeDotRadiusForCurrentPlatform,
+                  onChanged: (v) => prefs.setInterludeDotRadius(v),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '间奏点间距',
+                  subtitle: '相邻圆点圆心到圆心的距离（× 字号；0.9 = 默认）',
+                  value: prefs.interludeDotSpacing,
+                  min:
+                      LyricPreferences.minInterludeDotSpacingForCurrentPlatform,
+                  max:
+                      LyricPreferences.maxInterludeDotSpacingForCurrentPlatform,
+                  label: '${prefs.interludeDotSpacing.toStringAsFixed(2)} ×字号',
+                  defaultValue: LyricPreferences
+                      .defaultInterludeDotSpacingForCurrentPlatform,
+                  onChanged: (v) => prefs.setInterludeDotSpacing(v),
+                ),
+                const Divider(height: 24),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    '切行错峰（下方行滞后跟随）',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '错峰上限',
+                  subtitle: '越靠下的行最多"粘"这么久才回位',
+                  value: prefs.cascadeMaxDelayMs,
+                  min: LyricPreferences.minCascadeMaxDelayMsForCurrentPlatform,
+                  max: LyricPreferences.maxCascadeMaxDelayMsForCurrentPlatform,
+                  label: '${prefs.cascadeMaxDelayMs.round()} ms',
+                  defaultValue: LyricPreferences
+                      .defaultCascadeMaxDelayMsForCurrentPlatform,
+                  onChanged: (v) => prefs.setCascadeMaxDelayMs(v),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '错峰步长',
+                  subtitle: '相邻行的错峰时间间隔',
+                  value: prefs.cascadeBaseStepMs,
+                  min: LyricPreferences.minCascadeBaseStepMsForCurrentPlatform,
+                  max: LyricPreferences.maxCascadeBaseStepMsForCurrentPlatform,
+                  label: '${prefs.cascadeBaseStepMs.round()} ms',
+                  defaultValue: LyricPreferences
+                      .defaultCascadeBaseStepMsForCurrentPlatform,
+                  onChanged: (v) => prefs.setCascadeBaseStepMs(v),
+                ),
+                _buildSliderTile<double>(
+                  prefs: prefs,
+                  title: '错峰衰减',
+                  subtitle: '每越过一行步长 × 1/x（越大衰减越快）',
+                  value: prefs.cascadeDecayX,
+                  min: LyricPreferences.minCascadeDecayXForCurrentPlatform,
+                  max: LyricPreferences.maxCascadeDecayXForCurrentPlatform,
+                  label: '1/${prefs.cascadeDecayX.toStringAsFixed(2)}',
+                  defaultValue:
+                      LyricPreferences.defaultCascadeDecayXForCurrentPlatform,
+                  onChanged: (v) => prefs.setCascadeDecayX(v),
                 ),
                 AppSwitchTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   title: _resettableTitle(
-                      '提前换行', () => prefs.setEarlyLineSwitch(false)),
-                  subtitle: const Text(
-                    '当前行逐字完成后提前滚到下一行，但保持模糊与缩放，'
-                    '等字内渐变开始才激活（仅逐字歌词生效，默认关闭）',
+                    '错峰从当前行上方开始',
+                    () => prefs.setStaggerFromCurrentLine(
+                      LyricPreferences.defaultStaggerFromCurrentLine,
+                    ),
                   ),
-                  value: prefs.earlyLineSwitch,
-                  onChanged: (v) => prefs.setEarlyLineSwitch(v),
+                  subtitle: const Text(
+                    '开启：当前行的上一行领头回位，以下各行依次跟随；'
+                    '关闭：从视口顶部开始错峰（慢歌提前预滚动消除当前行'
+                    '滞后，快歌滞后固定为 3 倍步长）',
+                  ),
+                  value: prefs.staggerFromCurrentLine,
+                  onChanged: (v) => prefs.setStaggerFromCurrentLine(v),
                 ),
-                _buildSliderTile<double>(
-                  prefs: prefs,
-                  title: '模糊褪去时长',
-                  subtitle: '下一行变当前行时，旧模糊图褪去的时长上限，'
-                      '最长 1000ms（清晰层亮得更快会跟着更早退完）',
-                  value: prefs.entryBlurFadeMs,
-                  min: LyricPreferences.minEntryBlurFadeMs,
-                  max: LyricPreferences.maxEntryBlurFadeMs,
-                  label: '${prefs.entryBlurFadeMs.round()} ms',
-                  defaultValue: LyricPreferences.defaultEntryBlurFadeMs,
-                  onChanged: (v) => prefs.setEntryBlurFadeMs(v),
+                if (!prefs.staggerFromCurrentLine)
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '预启动提前量微调',
+                    subtitle: '级联比换行边界再提前这么多毫秒，给弹簧留收敛时间（0 = 恰在边界释放）',
+                    value: prefs.preStartBiasMs,
+                    min: LyricPreferences.minPreStartBiasMs,
+                    max: LyricPreferences.maxPreStartBiasMs,
+                    label: '${prefs.preStartBiasMs.round()} ms',
+                    defaultValue: LyricPreferences.defaultPreStartBiasMs,
+                    onChanged: (v) => prefs.setPreStartBiasMs(v),
+                  ),
+                const Divider(height: 24),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    '歌词效果',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
+                // 动态颜色混色比例：仅「歌词动态颜色」开启时显示（开关在
+                // 「播放页样式 > 歌词效果」页；AnimatedBuilder 监听 prefs，
+                // 开关变化后进本页即自动显隐）
+                if (prefs.useDynamicLyricColor)
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '动态颜色混色比例',
+                    subtitle: '当前行颜色 = 白色与封面提取色的混色比例（需开启歌词动态颜色）',
+                    value: prefs.dynamicColorMixRatio,
+                    min: LyricPreferences
+                        .minDynamicColorMixRatioForCurrentPlatform,
+                    max: LyricPreferences
+                        .maxDynamicColorMixRatioForCurrentPlatform,
+                    label: '${(prefs.dynamicColorMixRatio * 100).round()}%',
+                    defaultValue: LyricPreferences
+                        .defaultDynamicColorMixRatioForCurrentPlatform,
+                    onChanged: (v) => prefs.setDynamicColorMixRatio(v),
+                  ),
+                // 渐变赋色取色浓度：需「歌词动态颜色」且赋色方式为渐变赋色或
+                // 背景增透时才显示。混白稀释过曝轨迹里的取色——纯取色太鲜艳
+                // （用户反馈，默认落回范围正中 50%），未播区不受它影响。
+                if (prefs.useDynamicLyricColor &&
+                    (prefs.fillStyle == LyricFillStyle.wordGradient ||
+                        prefs.fillStyle == LyricFillStyle.backgroundBloom))
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '渐变赋色取色浓度',
+                    subtitle:
+                        '过曝轨迹里的封色浓度：100% = 完全原取色，'
+                        '50% = 取色与白一半一半，0% = 不取色（纯白光核；'
+                        '需开启渐变赋色或背景增透）',
+                    value: prefs.gradientFillRatio,
+                    min: LyricPreferences.minGradientFillRatio,
+                    max: LyricPreferences.maxGradientFillRatio,
+                    label: '${(prefs.gradientFillRatio * 100).round()}%',
+                    defaultValue: LyricPreferences.defaultGradientFillRatio,
+                    onChanged: (v) => prefs.setGradientFillRatio(v),
+                  ),
+                // 歌词模糊强度：仅高斯模糊开启时显示（开关在播放页样式页，
+                // AnimatedBuilder 监听 prefs，开关变化后进本页即自动显隐）
+                if (prefs.useGaussianBlur) ...[
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '歌词模糊强度',
+                    subtitle: '非当前行高斯模糊强度倍数（需开启歌词高斯模糊）',
+                    value: prefs.blurIntensity,
+                    min: LyricPreferences.minBlurIntensityForCurrentPlatform,
+                    max: LyricPreferences.maxBlurIntensityForCurrentPlatform,
+                    label: prefs.blurIntensity.toStringAsFixed(1),
+                    defaultValue:
+                        LyricPreferences.defaultBlurIntensityForCurrentPlatform,
+                    onChanged: (v) => prefs.setBlurIntensity(v),
+                  ),
+                  // 切行时不同 blurLevel 的模糊图交叉淡入淡出，默认关闭。
+                  AppSwitchTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: _resettableTitle(
+                      '模糊等级渐变切换',
+                      () => prefs.setBlurLevelCrossfade(false),
+                    ),
+                    subtitle: const Text(
+                      '切行时不同模糊程度的图用透明度交叉淡入淡出，'
+                      '时长在下方调节；关闭时保持原有直接切换（默认）',
+                    ),
+                    value: prefs.blurLevelCrossfade,
+                    onChanged: (v) => prefs.setBlurLevelCrossfade(v),
+                  ),
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '模糊等级渐变时长',
+                    subtitle: '交叉淡入淡出的持续时间，最长 1000ms（需开启渐变切换）',
+                    value: prefs.blurLevelFadeMs,
+                    min: LyricPreferences.minBlurLevelFadeMs,
+                    max: LyricPreferences.maxBlurLevelFadeMs,
+                    label: '${prefs.blurLevelFadeMs.round()} ms',
+                    defaultValue: LyricPreferences.defaultBlurLevelFadeMs,
+                    onChanged: (v) => prefs.setBlurLevelFadeMs(v),
+                  ),
+                  AppSwitchTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: _resettableTitle(
+                      '提前换行',
+                      () => prefs.setEarlyLineSwitch(false),
+                    ),
+                    subtitle: const Text(
+                      '当前行逐字完成后提前滚到下一行，但保持模糊与缩放，'
+                      '等字内渐变开始才激活（仅逐字歌词生效，默认关闭）',
+                    ),
+                    value: prefs.earlyLineSwitch,
+                    onChanged: (v) => prefs.setEarlyLineSwitch(v),
+                  ),
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '模糊褪去时长',
+                    subtitle:
+                        '下一行变当前行时，旧模糊图褪去的时长上限，'
+                        '最长 1000ms（清晰层亮得更快会跟着更早退完）',
+                    value: prefs.entryBlurFadeMs,
+                    min: LyricPreferences.minEntryBlurFadeMs,
+                    max: LyricPreferences.maxEntryBlurFadeMs,
+                    label: '${prefs.entryBlurFadeMs.round()} ms',
+                    defaultValue: LyricPreferences.defaultEntryBlurFadeMs,
+                    onChanged: (v) => prefs.setEntryBlurFadeMs(v),
+                  ),
+                ],
+                // 辉光强度：仅辉光效果开启时显示（开关在播放页样式页，
+                // AnimatedBuilder 监听 prefs，开关变化后进本页即自动显隐）
+                if (prefs.useGlowEffect)
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '辉光强度',
+                    subtitle: '辉光亮度倍数，只调亮度不改光形（需开启歌词辉光效果）',
+                    value: prefs.glowIntensity,
+                    min: LyricPreferences.minGlowIntensityForCurrentPlatform,
+                    max: LyricPreferences.maxGlowIntensityForCurrentPlatform,
+                    label: '${(prefs.glowIntensity * 100).round()}%',
+                    defaultValue:
+                        LyricPreferences.defaultGlowIntensityForCurrentPlatform,
+                    onChanged: (v) => prefs.setGlowIntensity(v),
+                  ),
+                _buildGlowModeTile(prefs),
+                // 触发阈值系数 / 固定时长滑块与判定方式一一对应：
+                // 自适应 → 显示系数滑块；固定时长 → 显示固定时长滑块
+                //（AnimatedBuilder 监听 prefs，切换判定方式后本页自动显隐）
+                if (prefs.glowThresholdMode == GlowThresholdMode.adaptive)
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '辉光触发阈值',
+                    subtitle: '触发阈值 = 歌词字长中位数 × 该系数（越小越易触发）',
+                    value: prefs.glowThresholdFactor,
+                    min: LyricPreferences
+                        .minGlowThresholdFactorForCurrentPlatform,
+                    max: LyricPreferences
+                        .maxGlowThresholdFactorForCurrentPlatform,
+                    label: prefs.glowThresholdFactor.toStringAsFixed(1),
+                    defaultValue: LyricPreferences
+                        .defaultGlowThresholdFactorForCurrentPlatform,
+                    onChanged: (v) => prefs.setGlowThresholdFactor(v),
+                  ),
+                if (prefs.glowThresholdMode == GlowThresholdMode.fixed)
+                  _buildSliderTile<double>(
+                    prefs: prefs,
+                    title: '辉光固定时长',
+                    subtitle: '字时长 ≥ 该固定阈值才触发辉光（固定判定模式）',
+                    value: prefs.glowFixedThresholdMs,
+                    min: LyricPreferences
+                        .minGlowFixedThresholdMsForCurrentPlatform,
+                    max: LyricPreferences
+                        .maxGlowFixedThresholdMsForCurrentPlatform,
+                    label: '${prefs.glowFixedThresholdMs.round()} ms',
+                    defaultValue: LyricPreferences
+                        .defaultGlowFixedThresholdMsForCurrentPlatform,
+                    onChanged: (v) => prefs.setGlowFixedThresholdMs(v),
+                  ),
+                _buildFillModeTile(prefs),
               ],
-              // 辉光强度：仅辉光效果开启时显示（开关在播放页样式页，
-              // AnimatedBuilder 监听 prefs，开关变化后进本页即自动显隐）
-              if (prefs.useGlowEffect)
-                _buildSliderTile<double>(
-                  prefs: prefs,
-                  title: '辉光强度',
-                  subtitle: '辉光亮度倍数，只调亮度不改光形（需开启歌词辉光效果）',
-                  value: prefs.glowIntensity,
-                  min: LyricPreferences.minGlowIntensityForCurrentPlatform,
-                  max: LyricPreferences.maxGlowIntensityForCurrentPlatform,
-                  label: '${(prefs.glowIntensity * 100).round()}%',
-                  defaultValue:
-                      LyricPreferences.defaultGlowIntensityForCurrentPlatform,
-                  onChanged: (v) => prefs.setGlowIntensity(v),
-                ),
-              _buildGlowModeTile(prefs),
-              // 触发阈值系数 / 固定时长滑块与判定方式一一对应：
-              // 自适应 → 显示系数滑块；固定时长 → 显示固定时长滑块
-              //（AnimatedBuilder 监听 prefs，切换判定方式后本页自动显隐）
-              if (prefs.glowThresholdMode == GlowThresholdMode.adaptive)
-                _buildSliderTile<double>(
-                  prefs: prefs,
-                  title: '辉光触发阈值',
-                  subtitle: '触发阈值 = 歌词字长中位数 × 该系数（越小越易触发）',
-                  value: prefs.glowThresholdFactor,
-                  min: LyricPreferences.minGlowThresholdFactorForCurrentPlatform,
-                  max: LyricPreferences.maxGlowThresholdFactorForCurrentPlatform,
-                  label: prefs.glowThresholdFactor.toStringAsFixed(1),
-                  defaultValue: LyricPreferences
-                      .defaultGlowThresholdFactorForCurrentPlatform,
-                  onChanged: (v) => prefs.setGlowThresholdFactor(v),
-                ),
-              if (prefs.glowThresholdMode == GlowThresholdMode.fixed)
-                _buildSliderTile<double>(
-                  prefs: prefs,
-                  title: '辉光固定时长',
-                  subtitle: '字时长 ≥ 该固定阈值才触发辉光（固定判定模式）',
-                  value: prefs.glowFixedThresholdMs,
-                  min: LyricPreferences.minGlowFixedThresholdMsForCurrentPlatform,
-                  max: LyricPreferences.maxGlowFixedThresholdMsForCurrentPlatform,
-                  label: '${prefs.glowFixedThresholdMs.round()} ms',
-                  defaultValue: LyricPreferences
-                      .defaultGlowFixedThresholdMsForCurrentPlatform,
-                  onChanged: (v) => prefs.setGlowFixedThresholdMs(v),
-                ),
-              _buildFillModeTile(prefs),
-            ],
-          );
-        },
+            );
+          },
         ),
       ),
     );
@@ -444,7 +467,9 @@ class _LyricAnimationSettingsPageState extends State<LyricAnimationSettingsPage>
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           title: _resettableTitle(
-              '字内渐变样式', () => prefs.setFillMode(LyricFillMode.sweep)),
+            '字内渐变样式',
+            () => prefs.setFillMode(LyricFillMode.sweep),
+          ),
           subtitle: const Text(
             '经典 = 宽过渡带（旧观感）；'
             '扫光 = 锐利且按字长/时长自适应、更快掠过字间空白（默认）',
@@ -484,8 +509,10 @@ class _LyricAnimationSettingsPageState extends State<LyricAnimationSettingsPage>
       children: [
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-          title: _resettableTitle('辉光判定方式',
-              () => prefs.setGlowThresholdMode(GlowThresholdMode.fixed)),
+          title: _resettableTitle(
+            '辉光判定方式',
+            () => prefs.setGlowThresholdMode(GlowThresholdMode.fixed),
+          ),
           subtitle: const Text(
             '自适应 = 按歌曲节奏 / 字长 × 系数推断阈值；'
             '固定时长 = 字时长 ≥ 固定阈值才触发辉光',
@@ -500,8 +527,9 @@ class _LyricAnimationSettingsPageState extends State<LyricAnimationSettingsPage>
                 M3EToggleButtonGroupAction(label: Text('自适应')),
                 M3EToggleButtonGroupAction(label: Text('固定时长')),
               ],
-              selectedIndex:
-                  prefs.glowThresholdMode == GlowThresholdMode.fixed ? 1 : 0,
+              selectedIndex: prefs.glowThresholdMode == GlowThresholdMode.fixed
+                  ? 1
+                  : 0,
               onSelectedIndexChanged: (index) {
                 if (index == null) return;
                 prefs.setGlowThresholdMode(
@@ -544,50 +572,66 @@ class _LyricAnimationSettingsPageState extends State<LyricAnimationSettingsPage>
 
     AppHaptics.mediumImpact(HapticCategory.control);
     await prefs.setInactiveScale(
-        LyricPreferences.defaultInactiveScaleForCurrentPlatform);
+      LyricPreferences.defaultInactiveScaleForCurrentPlatform,
+    );
     await prefs.setAlignPosition(
-        LyricPreferences.defaultAlignPositionForCurrentPlatform);
+      LyricPreferences.defaultAlignPositionForCurrentPlatform,
+    );
     await prefs.setLiftHeightPx(
-        LyricPreferences.defaultLiftHeightPxForCurrentPlatform);
+      LyricPreferences.defaultLiftHeightPxForCurrentPlatform,
+    );
     await prefs.setPlayedOpacity(
-        LyricPreferences.defaultPlayedOpacityForCurrentPlatform);
+      LyricPreferences.defaultPlayedOpacityForCurrentPlatform,
+    );
     await prefs.setUnplayedOpacity(
-        LyricPreferences.defaultUnplayedOpacityForCurrentPlatform);
+      LyricPreferences.defaultUnplayedOpacityForCurrentPlatform,
+    );
     await prefs.setInterludeDotsStartX(
-        LyricPreferences.defaultInterludeDotsStartXForCurrentPlatform);
+      LyricPreferences.defaultInterludeDotsStartXForCurrentPlatform,
+    );
     await prefs.setInterludeDotRadius(
-        LyricPreferences.defaultInterludeDotRadiusForCurrentPlatform);
+      LyricPreferences.defaultInterludeDotRadiusForCurrentPlatform,
+    );
     await prefs.setInterludeDotSpacing(
-        LyricPreferences.defaultInterludeDotSpacingForCurrentPlatform);
+      LyricPreferences.defaultInterludeDotSpacingForCurrentPlatform,
+    );
     await prefs.setCascadeMaxDelayMs(
-        LyricPreferences.defaultCascadeMaxDelayMsForCurrentPlatform);
+      LyricPreferences.defaultCascadeMaxDelayMsForCurrentPlatform,
+    );
     await prefs.setCascadeBaseStepMs(
-        LyricPreferences.defaultCascadeBaseStepMsForCurrentPlatform);
+      LyricPreferences.defaultCascadeBaseStepMsForCurrentPlatform,
+    );
     await prefs.setCascadeDecayX(
-        LyricPreferences.defaultCascadeDecayXForCurrentPlatform);
-    await prefs
-        .setStaggerFromCurrentLine(LyricPreferences.defaultStaggerFromCurrentLine);
+      LyricPreferences.defaultCascadeDecayXForCurrentPlatform,
+    );
+    await prefs.setStaggerFromCurrentLine(
+      LyricPreferences.defaultStaggerFromCurrentLine,
+    );
     await prefs.setBlurIntensity(
-        LyricPreferences.defaultBlurIntensityForCurrentPlatform);
+      LyricPreferences.defaultBlurIntensityForCurrentPlatform,
+    );
     await prefs.setBlurLevelCrossfade(false);
     await prefs.setBlurLevelFadeMs(LyricPreferences.defaultBlurLevelFadeMs);
     await prefs.setEarlyLineSwitch(false);
     await prefs.setEntryBlurFadeMs(LyricPreferences.defaultEntryBlurFadeMs);
     // 动态颜色混色比例回到 15%（历史观感）
     await prefs.setDynamicColorMixRatio(
-        LyricPreferences.defaultDynamicColorMixRatioForCurrentPlatform);
+      LyricPreferences.defaultDynamicColorMixRatioForCurrentPlatform,
+    );
     // 渐变赋色取色浓度回到默认 50%（范围正中）
-    await prefs.setGradientFillRatio(
-        LyricPreferences.defaultGradientFillRatio);
+    await prefs.setGradientFillRatio(LyricPreferences.defaultGradientFillRatio);
     await prefs.setGlowThresholdFactor(
-        LyricPreferences.defaultGlowThresholdFactorForCurrentPlatform);
+      LyricPreferences.defaultGlowThresholdFactorForCurrentPlatform,
+    );
     // 辉光强度回到 100%（历史观感）
     await prefs.setGlowIntensity(
-        LyricPreferences.defaultGlowIntensityForCurrentPlatform);
+      LyricPreferences.defaultGlowIntensityForCurrentPlatform,
+    );
     // 辉光判定方式回到固定时长（默认判定），固定时长阈值回到当前平台默认
     await prefs.setGlowThresholdMode(GlowThresholdMode.fixed);
     await prefs.setGlowFixedThresholdMs(
-        LyricPreferences.defaultGlowFixedThresholdMsForCurrentPlatform);
+      LyricPreferences.defaultGlowFixedThresholdMsForCurrentPlatform,
+    );
     // 字内渐变样式回到 sweep 扫光（默认观感）
     await prefs.setFillMode(LyricFillMode.sweep);
     showToast('已恢复本页全部默认值');
@@ -656,7 +700,8 @@ class _LyricAnimationSettingsPageState extends State<LyricAnimationSettingsPage>
                 )
               : M3ESlider(
                   decoration: const M3ESliderDecoration(
-                      haptic: M3EHapticFeedback.medium),
+                    haptic: M3EHapticFeedback.medium,
+                  ),
                   // 不传 divisions → 无极连续滑块（无档位小圆点）
                   value: value,
                   min: min,
@@ -712,10 +757,7 @@ class _AnimationPresetSheet extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          '动画预设',
-                          style: theme.textTheme.titleLarge,
-                        ),
+                        child: Text('动画预设', style: theme.textTheme.titleLarge),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close),
@@ -771,12 +813,12 @@ class _AnimationPresetSheet extends StatelessWidget {
                         final isActive = preset.name == activeName;
                         final isBuiltIn =
                             LyricAnimationPresetStore.isBuiltInPreset(
-                          preset.name,
-                        );
+                              preset.name,
+                            );
                         final platformLabel =
                             LyricAnimationPresetStore.platformLabel(
-                          preset.platform,
-                        );
+                              preset.platform,
+                            );
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(
@@ -792,14 +834,13 @@ class _AnimationPresetSheet extends StatelessWidget {
                             isBuiltIn
                                 ? _builtInSubtitle(preset.name)
                                 : (platformLabel.isEmpty
-                                    ? '点击切换 · 长按重命名'
-                                    : '$platformLabel · 点击切换 · 长按重命名'),
+                                      ? '点击切换 · 长按重命名'
+                                      : '$platformLabel · 点击切换 · 长按重命名'),
                           ),
                           onTap: () => _applyPreset(context, preset.name),
                           onLongPress: isBuiltIn
                               ? () => showToast('内置预设不可修改或删除')
-                              : () =>
-                                  _renamePreset(context, preset.name),
+                              : () => _renamePreset(context, preset.name),
                           trailing: isBuiltIn
                               ? null
                               : IconButton(
@@ -838,8 +879,9 @@ class _AnimationPresetSheet extends StatelessWidget {
   Future<void> _saveCurrentAsPreset(BuildContext context) async {
     final name = await _askPresetName(context);
     if (name == null || !context.mounted) return;
-    final isNew =
-        await LyricAnimationPresetStore.instance.saveCurrentAsPreset(name);
+    final isNew = await LyricAnimationPresetStore.instance.saveCurrentAsPreset(
+      name,
+    );
     if (!context.mounted) return;
     AppHaptics.mediumImpact(HapticCategory.control);
     showToast(isNew ? '已保存预设「$name」' : '已更新预设「$name」');
@@ -940,8 +982,10 @@ class _AnimationPresetSheet extends StatelessWidget {
     if (names == null || !context.mounted) return;
 
     try {
-      final count = await LyricAnimationPresetStore.instance
-          .importPresets(presets, names: names);
+      final count = await LyricAnimationPresetStore.instance.importPresets(
+        presets,
+        names: names,
+      );
       if (!context.mounted) return;
       AppHaptics.mediumImpact(HapticCategory.control);
       showToast('已导入 $count 个预设');
@@ -988,8 +1032,10 @@ class _AnimationPresetSheet extends StatelessWidget {
       builder: (_) => _ImportNamesDialog(
         initialNames: defaults,
         platformLabels: presets
-            .map((preset) =>
-                LyricAnimationPresetStore.platformLabel(preset.platform))
+            .map(
+              (preset) =>
+                  LyricAnimationPresetStore.platformLabel(preset.platform),
+            )
             .toList(growable: false),
       ),
     );
@@ -1008,8 +1054,9 @@ class _AnimationPresetSheet extends StatelessWidget {
     );
     if (name == null || !context.mounted) return;
 
-    final json =
-        LyricAnimationPresetStore.instance.exportCurrentAsJson(name: name);
+    final json = LyricAnimationPresetStore.instance.exportCurrentAsJson(
+      name: name,
+    );
     try {
       await Clipboard.setData(ClipboardData(text: json));
       if (!context.mounted) return;
@@ -1092,9 +1139,8 @@ class _PresetNameDialogState extends State<_PresetNameDialog> {
     final reserved = widget.reservedNames.contains(trimmed);
     final conflict =
         trimmed.isNotEmpty && widget.existingNames.contains(trimmed);
-    final blocked = trimmed.isEmpty ||
-        reserved ||
-        (conflict && !widget.allowOverwrite);
+    final blocked =
+        trimmed.isEmpty || reserved || (conflict && !widget.allowOverwrite);
     return AlertDialog(
       title: Text(widget.title),
       content: TextField(
@@ -1107,8 +1153,8 @@ class _PresetNameDialogState extends State<_PresetNameDialog> {
           helperText: reserved
               ? '该名称为内置预设保留'
               : (conflict
-                  ? (widget.allowOverwrite ? '同名预设将被覆盖' : '已存在同名预设')
-                  : null),
+                    ? (widget.allowOverwrite ? '同名预设将被覆盖' : '已存在同名预设')
+                    : null),
         ),
         onChanged: (_) => setState(() {}),
       ),
@@ -1118,8 +1164,7 @@ class _PresetNameDialogState extends State<_PresetNameDialog> {
           child: const Text('取消'),
         ),
         FilledButton(
-          onPressed:
-              blocked ? null : () => Navigator.of(context).pop(trimmed),
+          onPressed: blocked ? null : () => Navigator.of(context).pop(trimmed),
           child: Text(widget.confirmLabel),
         ),
       ],
@@ -1164,8 +1209,9 @@ class _ImportNamesDialogState extends State<_ImportNamesDialog> {
 
   /// 输入框标题：单档显示「预设名称」，多档显示序号，并附带来源平台标签。
   String _labelFor(int index, bool single) {
-    final platform =
-        index < widget.platformLabels.length ? widget.platformLabels[index] : '';
+    final platform = index < widget.platformLabels.length
+        ? widget.platformLabels[index]
+        : '';
     if (single) {
       return platform.isEmpty ? '预设名称' : '预设名称（$platform）';
     }
@@ -1175,10 +1221,12 @@ class _ImportNamesDialogState extends State<_ImportNamesDialog> {
   @override
   Widget build(BuildContext context) {
     final single = _controllers.length == 1;
-    final sourceLabels =
-        widget.platformLabels.where((label) => label.isNotEmpty).toSet();
-    final sourceHint =
-        sourceLabels.isEmpty ? '' : '来源平台：${sourceLabels.join(' / ')}。';
+    final sourceLabels = widget.platformLabels
+        .where((label) => label.isNotEmpty)
+        .toSet();
+    final sourceHint = sourceLabels.isEmpty
+        ? ''
+        : '来源平台：${sourceLabels.join(' / ')}。';
     return AlertDialog(
       title: const Text('导入预设'),
       content: SizedBox(

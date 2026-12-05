@@ -49,7 +49,7 @@ ArtistPhotoHashPick pickArtistPhotoHash(
     if (names.length != 1) continue;
     final identified =
         (wantId.isNotEmpty && (song.artistId ?? '').trim() == wantId) ||
-            (wantName.isNotEmpty && names.first.toLowerCase() == wantName);
+        (wantName.isNotEmpty && names.first.toLowerCase() == wantName);
     if (identified) {
       return (hash: song.id, isSolo: true);
     }
@@ -60,10 +60,7 @@ ArtistPhotoHashPick pickArtistPhotoHash(
   if (soloUnverifiedHash != null) {
     return (hash: soloUnverifiedHash, isSolo: true);
   }
-  return (
-    hash: pickFirstNonEmptyHash(songs.map((s) => s.id)),
-    isSolo: false,
-  );
+  return (hash: pickFirstNonEmptyHash(songs.map((s) => s.id)), isSolo: false);
 }
 
 /// 底缘羽化带高：min(160dp, 容器高 × 0.35)（AM 竖屏底带比例复用）。
@@ -100,6 +97,7 @@ LinearGradient _bottomFade({
     final t = (yPx / h).clamp(0.0, 1.0);
     points[(t * 1e6).roundToDouble() / 1e6] = a;
   }
+
   for (var i = 0; i <= samples; i++) {
     final f = math.min(i / samples, zoneScale);
     final a = innerAlpha * (1 - _smoothStep(f / zoneScale));
@@ -395,7 +393,8 @@ class ArtistPhotoBannerState extends State<ArtistPhotoBanner> {
                 child: PageView.builder(
                   controller: _pageController,
                   itemCount: _shown.length,
-                  onPageChanged: (index) => setState(() => _currentIndex = index),
+                  onPageChanged: (index) =>
+                      setState(() => _currentIndex = index),
                   itemBuilder: (context, index) => _page(index, h),
                 ),
               )
@@ -424,8 +423,9 @@ class ArtistPhotoBannerState extends State<ArtistPhotoBanner> {
               // IgnorePointer：ColoredBox 吸收命中测试，不穿透 PageView 收不到横滑
               IgnorePointer(
                 child: Container(
-                  color: colorScheme.surface
-                      .withValues(alpha: widget.scrimOpacity),
+                  color: colorScheme.surface.withValues(
+                    alpha: widget.scrimOpacity,
+                  ),
                 ),
               ),
           ],

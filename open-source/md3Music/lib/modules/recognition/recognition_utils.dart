@@ -106,7 +106,9 @@ Uint8List downsamplePcm(Uint8List input, int fromHz, int toHz) {
       final idx = centerSrcIdx + j;
       if (idx >= 0 && idx < inputSamples) {
         final byteIdx = idx * 2;
-        final sample = (input[byteIdx] | (input[byteIdx + 1] << 8)).toSigned(16);
+        final sample = (input[byteIdx] | (input[byteIdx + 1] << 8)).toSigned(
+          16,
+        );
         sum += sample;
         count++;
       }
@@ -122,8 +124,11 @@ Uint8List downsamplePcm(Uint8List input, int fromHz, int toHz) {
 }
 
 /// 增益归一化：去除 DC 偏移并放大到目标振幅，提升指纹识别率。
-Uint8List normalizeGain(Uint8List input, int currentMaxAmplitude,
-    {int targetAmplitude = 25000}) {
+Uint8List normalizeGain(
+  Uint8List input,
+  int currentMaxAmplitude, {
+  int targetAmplitude = 25000,
+}) {
   if (input.isEmpty || input.length < 2) return input;
 
   // 1. 计算 DC 偏移（直流分量）
@@ -138,8 +143,7 @@ Uint8List normalizeGain(Uint8List input, int currentMaxAmplitude,
   // 2. 去除 DC 偏移后重新计算最大振幅
   int adjustedMax = 0;
   for (int i = 0; i < input.length - 1; i += 2) {
-    final sample =
-        (input[i] | (input[i + 1] << 8)).toSigned(16) - dcOffset;
+    final sample = (input[i] | (input[i + 1] << 8)).toSigned(16) - dcOffset;
     final abs = sample.abs();
     if (abs > adjustedMax) adjustedMax = abs;
   }
@@ -153,13 +157,14 @@ Uint8List normalizeGain(Uint8List input, int currentMaxAmplitude,
     return input;
   }
 
-  print('[SongRecognition] applying gain=$gain (${adjustedMax} -> $targetAmplitude)');
+  print(
+    '[SongRecognition] applying gain=$gain (${adjustedMax} -> $targetAmplitude)',
+  );
 
   // 4. 应用增益
   final output = Uint8List(input.length);
   for (int i = 0; i < input.length - 1; i += 2) {
-    final sample =
-        (input[i] | (input[i + 1] << 8)).toSigned(16) - dcOffset;
+    final sample = (input[i] | (input[i + 1] << 8)).toSigned(16) - dcOffset;
     final amplified = (sample * gain).round().clamp(-32768, 32767);
     output[i] = amplified & 0xFF;
     output[i + 1] = (amplified >> 8) & 0xFF;
@@ -203,7 +208,8 @@ WavFormatInfo? parseWavInfo(Uint8List bytes) {
   var offset = 12;
   while (offset + 8 <= bytes.length) {
     final chunkId = String.fromCharCodes(bytes, offset, offset + 4);
-    final size = bytes[offset + 4] |
+    final size =
+        bytes[offset + 4] |
         (bytes[offset + 5] << 8) |
         (bytes[offset + 6] << 16) |
         (bytes[offset + 7] << 24);
@@ -211,7 +217,8 @@ WavFormatInfo? parseWavInfo(Uint8List bytes) {
     final bodyStart = offset + 8;
     if (chunkId == 'fmt ' && bodyStart + 16 <= bytes.length) {
       final channels = bytes[bodyStart + 2] | (bytes[bodyStart + 3] << 8);
-      final sampleRate = bytes[bodyStart + 4] |
+      final sampleRate =
+          bytes[bodyStart + 4] |
           (bytes[bodyStart + 5] << 8) |
           (bytes[bodyStart + 6] << 16) |
           (bytes[bodyStart + 7] << 24);
@@ -266,13 +273,15 @@ const List<({int sampleRate, int channels})> kWindowsCaptureFormats = [
 String describeRecordingStartError(Object? error, {required bool windows}) {
   final text = error?.toString() ?? '';
   final lower = text.toLowerCase();
-  final denied = lower.contains('0x80070005') ||
+  final denied =
+      lower.contains('0x80070005') ||
       lower.contains('access is denied') ||
       lower.contains('access denied');
   if (denied) {
     return '麦克风被系统禁止访问：设置 → 隐私和安全性 → 麦克风，打开「允许桌面应用访问麦克风」后重试';
   }
-  final unavailable = lower.contains('0xc00d36fa') ||
+  final unavailable =
+      lower.contains('0xc00d36fa') ||
       lower.contains('0xc00d36e6') ||
       lower.contains('0xc00d36b4');
   if (unavailable) {
@@ -290,21 +299,25 @@ bool hasSongData(Map<String, dynamic> response) {
   if (data is List && data.isNotEmpty) {
     final first = data.first;
     if (first is Map) {
-      final hasName = first.containsKey('songname') ||
+      final hasName =
+          first.containsKey('songname') ||
           first.containsKey('song_name') ||
           first.containsKey('name') ||
           first.containsKey('SongName');
-      final hasHash = first.containsKey('hash') ||
+      final hasHash =
+          first.containsKey('hash') ||
           first.containsKey('FileHash') ||
           first.containsKey('album_audio_id');
       return hasName || hasHash;
     }
   }
   if (data is Map) {
-    final hasName = data.containsKey('songname') ||
+    final hasName =
+        data.containsKey('songname') ||
         data.containsKey('song_name') ||
         data.containsKey('name');
-    final hasHash = data.containsKey('hash') ||
+    final hasHash =
+        data.containsKey('hash') ||
         data.containsKey('FileHash') ||
         data.containsKey('album_audio_id');
     return hasName || hasHash;
@@ -350,12 +363,23 @@ Future<void> playRecognizedSong(
   void Function(String message)? onError,
 }) async {
   if (audioInfo == null) return;
-  final songName = extractField(audioInfo, ['songname', 'song_name', 'name', 'SongName']) ?? '';
-  final singerName = extractField(audioInfo, ['singername', 'singer_name', 'SingerName', 'author_name']) ?? '';
-  final albumAudioId = audioInfo['album_audio_id']?.toString() ??
+  final songName =
+      extractField(audioInfo, ['songname', 'song_name', 'name', 'SongName']) ??
+      '';
+  final singerName =
+      extractField(audioInfo, [
+        'singername',
+        'singer_name',
+        'SingerName',
+        'author_name',
+      ]) ??
+      '';
+  final albumAudioId =
+      audioInfo['album_audio_id']?.toString() ??
       audioInfo['MixSongID']?.toString() ??
       audioInfo['mixsongid']?.toString();
-  final hash = audioInfo['hash']?.toString() ??
+  final hash =
+      audioInfo['hash']?.toString() ??
       audioInfo['FileHash']?.toString() ??
       audioInfo['file_hash']?.toString();
 
@@ -438,7 +462,8 @@ void _playWithHash(
     artist: singerName,
     album: '',
     duration: Duration.zero,
-    artworkUri: audioInfo['imgurl']?.toString() ??
+    artworkUri:
+        audioInfo['imgurl']?.toString() ??
         audioInfo['sizable_cover']?.toString() ??
         audioInfo['union_cover']?.toString().replaceAll('{size}', '480'),
     albumAudioId: albumAudioId,

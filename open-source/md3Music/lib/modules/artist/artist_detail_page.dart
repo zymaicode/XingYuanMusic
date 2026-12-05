@@ -42,6 +42,7 @@ class ArtistDetailPage extends StatefulWidget {
   final String artistId;
   final String artistName;
   final String? avatarUrl;
+
   /// 初始关注状态（从收藏列表进入时传 true）
   final bool initialIsFollowed;
 
@@ -63,16 +64,18 @@ enum _ArtistTab { songs, albums, mv }
 // 与 MD 播放器上一曲/下一曲（MD3ETransportRow）同色取色；禁用态 alpha 沿用
 // m3e_core 按钮默认口径（背景 0.12 / 前景 0.38）。
 WidgetStateProperty<Color?> _photoButtonBackground(ColorScheme cs) =>
-    WidgetStateProperty.resolveWith((states) =>
-        states.contains(WidgetState.disabled)
-            ? cs.primaryContainer.withValues(alpha: 0.12)
-            : cs.primaryContainer);
+    WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? cs.primaryContainer.withValues(alpha: 0.12)
+          : cs.primaryContainer,
+    );
 
 WidgetStateProperty<Color?> _photoButtonForeground(ColorScheme cs) =>
-    WidgetStateProperty.resolveWith((states) =>
-        states.contains(WidgetState.disabled)
-            ? cs.onPrimaryContainer.withValues(alpha: 0.38)
-            : cs.onPrimaryContainer);
+    WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? cs.onPrimaryContainer.withValues(alpha: 0.38)
+          : cs.onPrimaryContainer,
+    );
 
 class _ArtistDetailPageState extends State<ArtistDetailPage> {
   static const _prefArtistSongSortKey = 'pref_artist_song_sort';
@@ -84,6 +87,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
   String? _error;
   bool _isFollowing = false;
   bool _isFollowLoading = false;
+
   /// 「屏蔽歌手」切换进行中（防重复提交；ensureFullyLoaded + 增删两段）。
   bool _isBlacklistToggling = false;
   String? _description;
@@ -102,6 +106,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
   /// 滚动监听：用于 SliverAppBar pinned 后 fade-in 显示歌手名
   final ScrollController _scrollController = ScrollController();
   double _scrollOffset = 0;
+
   /// header 高度缓存：build 时写入，供滚动闸门换算淡入窗口。
   double _bannerH = 0;
   final ArtistScrollGate _scrollGate = ArtistScrollGate();
@@ -472,8 +477,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
 
       // 获取歌手简介与头像（头像用于无写真时的 banner 兜底）
       if (detail != null) {
-        if (detail.description != null &&
-            detail.description!.isNotEmpty) {
+        if (detail.description != null && detail.description!.isNotEmpty) {
           _description = detail.description;
         }
         if (detail.avatarUrl != null && detail.avatarUrl!.isNotEmpty) {
@@ -514,7 +518,10 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
 
       // API 返回不足时，用搜索补充
       final expectedTotal = firstPage?.total ?? 0;
-      if (allSongs.isEmpty || (expectedTotal > 0 && allSongs.length < expectedTotal && allSongs.length < 30)) {
+      if (allSongs.isEmpty ||
+          (expectedTotal > 0 &&
+              allSongs.length < expectedTotal &&
+              allSongs.length < 30)) {
         final searchSongs = await _searchArtistSongs(api, artistId, artistName);
         if (!mounted || token != _fetchToken) return;
         if (searchSongs.isNotEmpty) {
@@ -635,8 +642,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
       try {
         final prefs = await SharedPreferences.getInstance();
         final savedSort = prefs.getString(_prefArtistAlbumSortKey);
-        if (savedSort != null &&
-            (savedSort == 'hot' || savedSort == 'new')) {
+        if (savedSort != null && (savedSort == 'hot' || savedSort == 'new')) {
           _albumSort = savedSort;
         }
       } catch (_) {}
@@ -666,15 +672,17 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
       );
       if (!mounted || token != _albumsToken) return;
       // 上游字段口径与网格/详情页一致：统一转成 Album 再累加
-      final fetched =
-          result?.albums.map((brief) => brief.toAlbum()).toList(growable: false);
+      final fetched = result?.albums
+          .map((brief) => brief.toAlbum())
+          .toList(growable: false);
       setState(() {
         if (fetched != null && fetched.isNotEmpty) {
           _albums.addAll(fetched);
           _albumsPage = page;
           _invalidateDisplayAlbums();
         }
-        _albumsHasMore = fetched != null &&
+        _albumsHasMore =
+            fetched != null &&
             fetched.length >= _mediaPageSize &&
             (_albumCount <= 0 || _albums.length < _albumCount);
         _albumsLoaded = true;
@@ -731,7 +739,8 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
           _mvPage = page;
         }
         if ((result?.total ?? 0) > 0) _mvTotal = result!.total;
-        _mvHasMore = fetched != null &&
+        _mvHasMore =
+            fetched != null &&
             fetched.isNotEmpty &&
             (_mvTotal > 0
                 ? _mvs.length < _mvTotal
@@ -813,7 +822,8 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
       // result 为 null（网络错误），或 status/error_code 表示失败时，回滚
       final status = result?['status'];
       final errCode = result?['error_code'];
-      final isFailed = result == null ||
+      final isFailed =
+          result == null ||
           (status != null && status != 1) ||
           (errCode != null && errCode != 0);
 
@@ -854,8 +864,10 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
         await blacklist.ensureFullyLoaded('singer');
       }
       if (blacklist.statusFor('singer', singerId) == BlacklistStatus.present) {
-        final matches =
-            blacklist.entries('singer').where((e) => e.key == singerId).toList();
+        final matches = blacklist
+            .entries('singer')
+            .where((e) => e.key == singerId)
+            .toList();
         final ok = matches.isNotEmpty && await blacklist.remove(matches.first);
         if (!mounted) return;
         showToast(ok ? '已取消屏蔽歌手' : '操作失败，请稍后重试');
@@ -889,28 +901,32 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
         builder: (context, scrollController) => ListView(
           controller: scrollController,
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
+            AppSpacing.xl,
+            0,
+            AppSpacing.xl,
+            AppSpacing.xxl,
+          ),
           children: [
             Text(
               widget.artistName,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const Gap(AppSpacing.sm),
             Text(
               '${_songs.length} 首歌曲 · ${_artistSongSort == "hot" ? "热门" : "最新"}',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const Gap(AppSpacing.md),
             Text(
               description,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    height: 1.6,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+                height: 1.6,
+              ),
             ),
           ],
         ),
@@ -943,10 +959,10 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
     final bool glass = kLiquidGlassSupported && kLiquidGlassEnabled.value;
     // tv: onSelect 与 onPressed 取同一个动作（null 时两边同时置灰），
     // 避免焦点落在点不动的按钮上。
-    final VoidCallback? infoAction =
-        _description != null ? _showArtistInfoSheet : null;
-    final VoidCallback? playAction =
-        _displaySongs.isNotEmpty ? _playAll : null;
+    final VoidCallback? infoAction = _description != null
+        ? _showArtistInfoSheet
+        : null;
+    final VoidCallback? playAction = _displaySongs.isNotEmpty ? _playAll : null;
     final VoidCallback? followAction = _isFollowLoading ? null : _toggleFollow;
 
     final Widget infoButton = _tvFocusableButton(
@@ -1009,18 +1025,18 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
           ? GlassCircleButton(
               onPressed: followAction,
               side: 56,
-              iconColor: _isFollowing ? colorScheme.error : colorScheme.onSurface,
+              iconColor: _isFollowing
+                  ? colorScheme.error
+                  : colorScheme.onSurface,
               tooltip: _isFollowing ? '取消关注' : '关注歌手',
               icon: _isFollowLoading
                   ? const M3ELoadingIndicator(
                       constraints: BoxConstraints.tightFor(
-                          width: 24, height: 24),
+                        width: 24,
+                        height: 24,
+                      ),
                     )
-                  : Icon(
-                      _isFollowing
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                    ),
+                  : Icon(_isFollowing ? Icons.favorite : Icons.favorite_border),
             )
           : M3EFilledButton.tonal(
               onPressed: followAction,
@@ -1034,8 +1050,10 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
               ),
               child: _isFollowLoading
                   ? const M3ELoadingIndicator(
-                      constraints:
-                          BoxConstraints.tightFor(width: 24, height: 24),
+                      constraints: BoxConstraints.tightFor(
+                        width: 24,
+                        height: 24,
+                      ),
                     )
                   : Icon(
                       _isFollowing ? Icons.favorite : Icons.favorite_border,
@@ -1100,7 +1118,11 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              0,
+            ),
             child: TvScrollRegion(
               memoryKey: 'tv/artist-tab',
               horizontalEdge: DpadEdgeBehavior.leave,
@@ -1126,10 +1148,11 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
         ),
         if (_tab == _ArtistTab.albums && _albumsLoaded)
           _buildMediaCountSliver(
-              '专辑', _albumCount > 0 ? _albumCount : _albums.length),
+            '专辑',
+            _albumCount > 0 ? _albumCount : _albums.length,
+          ),
         if (_tab == _ArtistTab.mv && _mvLoaded)
-          _buildMediaCountSliver(
-              'MV', _mvTotal > 0 ? _mvTotal : _mvs.length),
+          _buildMediaCountSliver('MV', _mvTotal > 0 ? _mvTotal : _mvs.length),
       ],
     );
   }
@@ -1145,16 +1168,13 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
             Text(
               label,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
             ),
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 6,
-                vertical: 2,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHighest,
                 borderRadius: AppRadius.smAll,
@@ -1162,8 +1182,8 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
               child: Text(
                 '$count',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -1260,10 +1280,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
     }
     return SliverMainAxisGroup(
       slivers: [
-        ArtistMvGridSliver(
-          mvs: _mvs,
-          onTap: (index) => _playMv(_mvs[index]),
-        ),
+        ArtistMvGridSliver(mvs: _mvs, onTap: (index) => _playMv(_mvs[index])),
         if (_mvLoadingMore) _buildLoadingSliver(small: true),
       ],
     );
@@ -1273,8 +1290,9 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final themeProvider = context.watch<ThemeProvider>();
-    final bannerH = _bannerH =
-        artistBannerHeightFor(MediaQuery.sizeOf(context).height);
+    final bannerH = _bannerH = artistBannerHeightFor(
+      MediaQuery.sizeOf(context).height,
+    );
     // 标题与顶栏遮罩共用同一淡入进度：banner 底缘进入顶栏前 60px 起，
     // 到 banner 完全滚入后渐显到 1。遮罩跟随标题一起淡入/淡出，不再常驻。
     final titleFade = ((_scrollOffset - (bannerH - kToolbarHeight)) / 60.0)
@@ -1298,7 +1316,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
               if (!kugou.isLoggedIn) return const SizedBox.shrink();
               final present =
                   blacklist.statusFor('singer', widget.artistId) ==
-                      BlacklistStatus.present;
+                  BlacklistStatus.present;
               return AppIconButton(
                 icon: _isBlacklistToggling
                     ? const SizedBox(
@@ -1355,8 +1373,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
                       : ArtistSongSortField.duration;
                   setState(() {
                     // 换字段回到正序；同字段仅刷新（方向由分段控件切换）
-                    _sortAscending =
-                        _sortBy == sortBy ? _sortAscending : true;
+                    _sortAscending = _sortBy == sortBy ? _sortAscending : true;
                     _sortBy = sortBy;
                     _invalidateDisplaySongs();
                   });
@@ -1412,8 +1429,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
                   (value: _mvTags[i], label: _mvTagLabels[i]),
               ],
               // 再点当前分类时 _onMvTagChanged 内部按同值早退，天然不动作
-              onPicked: (value) =>
-                  _onMvTagChanged(_mvTags.indexOf(value)),
+              onPicked: (value) => _onMvTagChanged(_mvTags.indexOf(value)),
             ),
         ],
         // 顶栏在「banner 底缘即将进入顶栏」前 60px 起从透明渐变到
@@ -1424,8 +1440,9 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
         backgroundColor: kLiquidGlassSupported && kLiquidGlassEnabled.value
             ? Colors.transparent
             : colorScheme.surface.withValues(
-                alpha: ((_scrollOffset - (bannerH - kToolbarHeight - 60)) / 60.0)
-                    .clamp(0.0, 1.0),
+                alpha:
+                    ((_scrollOffset - (bannerH - kToolbarHeight - 60)) / 60.0)
+                        .clamp(0.0, 1.0),
               ),
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -1433,10 +1450,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
         // 标题行向下渐隐。跟随标题进度 [titleFade] 一起淡入/淡出——
         // 顶部写真完整可见时遮罩为 0（不挡写真），滚入顶栏后随标题渐显。
         flexibleSpace: kLiquidGlassSupported && kLiquidGlassEnabled.value
-            ? Opacity(
-                opacity: titleFade,
-                child: const GlassTopMask(),
-              )
+            ? Opacity(opacity: titleFade, child: const GlassTopMask())
             : null,
         // 顶栏标题：顶栏变实底后再 fade-in 显示歌手名
         title: Opacity(
@@ -1454,187 +1468,189 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
       ),
       body: SecondaryMiniPlayerHost(
         child: _isLoading
-          ? const Center(child: M3ELoadingIndicator())
-          : _error != null
-              ? _buildError(context, colorScheme)
-              : CustomScrollView(
-                  controller: _scrollController,
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: ArtistPhotoHeader(
-                        photoHash: _photoHash,
-                        artistName: widget.artistName,
-                        // 写真归属过滤：剔除合作曲响应里其他歌手的写真
-                        artistId: widget.artistId,
-                        intervalSeconds: themeProvider.artistPhotoInterval,
-                        // 无写真时 banner 以歌手头像单页兜底
-                        fallbackUrl: _toHttps(_resolvedAvatarUrl),
-                        // banner 完全滚出屏幕（顶栏盖住）后停表
-                        // tv: 透传翻页 key，左右键由三按钮行驱动（见 _tvFocusableButton）
-                        flipKey: _photoFlipKey,
-                        active: _scrollOffset < bannerH,
-                        // A 方案三按钮行：ⓘ 详情 / ▶ 播放全部 / ☆ 关注。
-                        // 叠加在写真底缘淡出区内（header.actions 槽）。
-                        actions: _buildPhotoActionRow(colorScheme),
-                      ),
+            ? const Center(child: M3ELoadingIndicator())
+            : _error != null
+            ? _buildError(context, colorScheme)
+            : CustomScrollView(
+                controller: _scrollController,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: ArtistPhotoHeader(
+                      photoHash: _photoHash,
+                      artistName: widget.artistName,
+                      // 写真归属过滤：剔除合作曲响应里其他歌手的写真
+                      artistId: widget.artistId,
+                      intervalSeconds: themeProvider.artistPhotoInterval,
+                      // 无写真时 banner 以歌手头像单页兜底
+                      fallbackUrl: _toHttps(_resolvedAvatarUrl),
+                      // banner 完全滚出屏幕（顶栏盖住）后停表
+                      // tv: 透传翻页 key，左右键由三按钮行驱动（见 _tvFocusableButton）
+                      flipKey: _photoFlipKey,
+                      active: _scrollOffset < bannerH,
+                      // A 方案三按钮行：ⓘ 详情 / ▶ 播放全部 / ☆ 关注。
+                      // 叠加在写真底缘淡出区内（header.actions 槽）。
+                      actions: _buildPhotoActionRow(colorScheme),
                     ),
-                    // Tab 行：歌曲 / 专辑 / MV（专辑与 MV 首次切入才拉第一页）
-                    _buildTabBarSliver(),
-                    // 歌曲列表控制栏
-                    if (_tab == _ArtistTab.songs &&
-                        (_songs.isNotEmpty || _isLoading))
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                          child: Row(
-                            children: [
-                              Text(
-                                _artistSongSort == 'hot' ? '热门歌曲' : '最新歌曲',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSurface,
-                                    ),
-                              ),
-                              if (_songs.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
+                  ),
+                  // Tab 行：歌曲 / 专辑 / MV（专辑与 MV 首次切入才拉第一页）
+                  _buildTabBarSliver(),
+                  // 歌曲列表控制栏
+                  if (_tab == _ArtistTab.songs &&
+                      (_songs.isNotEmpty || _isLoading))
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: Row(
+                          children: [
+                            Text(
+                              _artistSongSort == 'hot' ? '热门歌曲' : '最新歌曲',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurface,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerHighest,
-                                    borderRadius: AppRadius.smAll,
-                                  ),
-                                  child: Text(
-                                    '${_displaySongs.length}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
+                            ),
+                            if (_songs.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
                                 ),
-                              ],
-                              const Spacer(),
-                              IconButton(
-                                onPressed: _displaySongs.isNotEmpty
-                                    ? () {
-                                        final shuffled =
-                                            List<Song>.from(_displaySongs)
-                                              ..shuffle();
-                                        context
-                                            .read<PlayerProvider>()
-                                            .playOnlinePlaylist(shuffled, 0);
-                                      }
-                                    : null,
-                                icon: const Icon(Icons.shuffle),
-                                tooltip: '随机播放',
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surfaceContainerHighest,
+                                  borderRadius: AppRadius.smAll,
+                                ),
+                                child: Text(
+                                  '${_displaySongs.length}',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
                               ),
                             ],
-                          ),
-                        ),
-                      ),
-                    // 搜索栏（MV Tab 不显示：它按分类筛选，无搜索语义）
-                    if (_isSearching && _tab != _ArtistTab.mv)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0,
-                        ),
-                          child: TextField(
-                            controller: _searchController,
-                            focusNode: _searchFocusNode,
-                            contextMenuBuilder: buildAppTextContextMenu,
-                            decoration: InputDecoration(
-                              hintText: _tab == _ArtistTab.albums
-                                  ? '搜索专辑名称...'
-                                  : '搜索歌手的歌曲...',
-                              prefixIcon: const Icon(Icons.search),
-                              suffixIcon: _searchQuery.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(Icons.clear),
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() {
-                                          _searchQuery = '';
-                                          _invalidateDisplaySongs();
-                                        });
-                                      },
-                                    )
-                                  : null,
-                              filled: true,
-                              fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                              border: OutlineInputBorder(
-                                borderRadius: AppRadius.xlAll,
-                                borderSide: BorderSide.none,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md,
-                            ),
-                            ),
-                            onChanged: (value) {
-                              setState(() {
-                                _searchQuery = value;
-                                _invalidateDisplaySongs();
-                              });
-                            },
-                          ),
-                        ),
-                      ),
-                    // ── 内容区：按 Tab 分支，歌曲分支保持原样 ──
-                    // 搜索无结果
-                    if (_tab == _ArtistTab.songs &&
-                        _isSearching &&
-                        _displaySongs.isEmpty &&
-                        _songs.isNotEmpty)
-                      SliverToBoxAdapter(
-                        child: AppEmptyState(
-                          icon: Icons.search_off,
-                          title: '没有找到「$_searchQuery」相关的歌曲',
-                        ),
-                      )
-                    else if (_tab == _ArtistTab.songs && _songs.isEmpty)
-                      const SliverToBoxAdapter(
-                        child: AppEmptyState(
-                          icon: Icons.music_off,
-                          title: '暂无歌曲',
-                        ),
-                      )
-                    else if (_tab == _ArtistTab.songs)
-                      SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final song = _displaySongs[index];
-                            final isHighlighted = _highlightSongId == song.id;
-                            return AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              color: isHighlighted
-                                  ? colorScheme.primaryContainer.withValues(alpha: 0.5,
-                                )
-                                  : Colors.transparent,
-                              child: SongListItem(
-                                song: song,
-                                onTap: () {
-                                  context.read<PlayerProvider>().playOnlinePlaylist(
+                            const Spacer(),
+                            IconButton(
+                              onPressed: _displaySongs.isNotEmpty
+                                  ? () {
+                                      final shuffled = List<Song>.from(
                                         _displaySongs,
-                                        index,
-                                      );
-                                },
-                                onMoreTap: () {},
-                              ),
-                            );
+                                      )..shuffle();
+                                      context
+                                          .read<PlayerProvider>()
+                                          .playOnlinePlaylist(shuffled, 0);
+                                    }
+                                  : null,
+                              icon: const Icon(Icons.shuffle),
+                              tooltip: '随机播放',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  // 搜索栏（MV Tab 不显示：它按分类筛选，无搜索语义）
+                  if (_isSearching && _tab != _ArtistTab.mv)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.lg,
+                          0,
+                        ),
+                        child: TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          contextMenuBuilder: buildAppTextContextMenu,
+                          decoration: InputDecoration(
+                            hintText: _tab == _ArtistTab.albums
+                                ? '搜索专辑名称...'
+                                : '搜索歌手的歌曲...',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _searchQuery = '';
+                                        _invalidateDisplaySongs();
+                                      });
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.5),
+                            border: OutlineInputBorder(
+                              borderRadius: AppRadius.xlAll,
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                              vertical: AppSpacing.md,
+                            ),
+                          ),
+                          onChanged: (value) {
+                            setState(() {
+                              _searchQuery = value;
+                              _invalidateDisplaySongs();
+                            });
                           },
-                          childCount: _displaySongs.length),
-                      )
-                    else if (_tab == _ArtistTab.albums)
-                      _buildAlbumsContent()
-                    else
-                      _buildMvContent(),
-                    ],
-                  ),
+                        ),
+                      ),
+                    ),
+                  // ── 内容区：按 Tab 分支，歌曲分支保持原样 ──
+                  // 搜索无结果
+                  if (_tab == _ArtistTab.songs &&
+                      _isSearching &&
+                      _displaySongs.isEmpty &&
+                      _songs.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: AppEmptyState(
+                        icon: Icons.search_off,
+                        title: '没有找到「$_searchQuery」相关的歌曲',
+                      ),
+                    )
+                  else if (_tab == _ArtistTab.songs && _songs.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: AppEmptyState(
+                        icon: Icons.music_off,
+                        title: '暂无歌曲',
+                      ),
+                    )
+                  else if (_tab == _ArtistTab.songs)
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final song = _displaySongs[index];
+                        final isHighlighted = _highlightSongId == song.id;
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          color: isHighlighted
+                              ? colorScheme.primaryContainer.withValues(
+                                  alpha: 0.5,
+                                )
+                              : Colors.transparent,
+                          child: SongListItem(
+                            song: song,
+                            onTap: () {
+                              context.read<PlayerProvider>().playOnlinePlaylist(
+                                _displaySongs,
+                                index,
+                              );
+                            },
+                            onMoreTap: () {},
+                          ),
+                        );
+                      }, childCount: _displaySongs.length),
+                    )
+                  else if (_tab == _ArtistTab.albums)
+                    _buildAlbumsContent()
+                  else
+                    _buildMvContent(),
+                ],
+              ),
       ),
     );
   }
@@ -1655,15 +1671,15 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
             Text(
               '加载失败',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const Gap(AppSpacing.sm),
             Text(
               _error ?? '未知错误',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
             const Gap(AppSpacing.lg),

@@ -30,10 +30,7 @@ class SettingsTwoPaneBody extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: AppLayout.twoPaneMasterWidth,
-          child: master,
-        ),
+        SizedBox(width: AppLayout.twoPaneMasterWidth, child: master),
         VerticalDivider(thickness: 1, width: 1, color: dividerColor),
         Expanded(
           child: Center(

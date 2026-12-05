@@ -4,10 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// 这里单独使用页面级偏好键，不与发现页内嵌 FM 的电台索引混用。
 class PersonalFmPageSelection {
-  const PersonalFmPageSelection({
-    required this.mode,
-    required this.songPoolId,
-  });
+  const PersonalFmPageSelection({required this.mode, required this.songPoolId});
 
   final String mode;
   final int songPoolId;

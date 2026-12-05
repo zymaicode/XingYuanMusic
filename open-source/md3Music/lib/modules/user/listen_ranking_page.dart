@@ -46,7 +46,10 @@ class _ListenRankingPageState extends State<ListenRankingPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // ignore: discarded_futures
-      context.read<ListenStatsProvider>().loadRanking(_currentType, force: true);
+      context.read<ListenStatsProvider>().loadRanking(
+        _currentType,
+        force: true,
+      );
     });
   }
 
@@ -151,10 +154,7 @@ class _ListenRankingPageState extends State<ListenRankingPage> {
     final stats = context.watch<ListenStatsProvider>();
     final int week = stats.rankingSongs(0).length;
     final int all = stats.rankingSongs(1).length;
-    return <int, String>{
-      if (week > 0) 0: '$week',
-      if (all > 0) 1: '$all',
-    };
+    return <int, String>{if (week > 0) 0: '$week', if (all > 0) 1: '$all'};
   }
 
   Widget _buildBody(BuildContext context, ColorScheme cs) {
@@ -219,9 +219,9 @@ class _ListenRankingPageState extends State<ListenRankingPage> {
         children: [
           Text(
             '共 ${songs.length} 首',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const Spacer(),
           // 手机/桌面玻璃态下「播放全部」已上提到顶栏右上角，行内不再重复；
@@ -284,7 +284,10 @@ class _ListenRankingPageState extends State<ListenRankingPage> {
                 song: song,
                 onTap: () {
                   final list = songs.map((r) => r.song).toList();
-                  context.read<PlayerProvider>().playOnlinePlaylist(list, index);
+                  context.read<PlayerProvider>().playOnlinePlaylist(
+                    list,
+                    index,
+                  );
                 },
                 onMoreTap: () {},
               ),
@@ -319,9 +322,9 @@ class _ListenRankingPageState extends State<ListenRankingPage> {
           const SizedBox(height: 12),
           Text(
             '登录后可查看云端听歌排行',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -341,9 +344,9 @@ class _ListenRankingPageState extends State<ListenRankingPage> {
           const SizedBox(height: 12),
           Text(
             '排行加载失败',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
@@ -365,9 +368,9 @@ class _ListenRankingPageState extends State<ListenRankingPage> {
           const SizedBox(height: 12),
           Text(
             _currentType == 0 ? '最近一周暂无听歌记录' : '暂无听歌记录',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           Text(

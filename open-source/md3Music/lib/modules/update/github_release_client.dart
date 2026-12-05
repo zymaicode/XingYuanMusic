@@ -102,8 +102,7 @@ class GithubReleaseClient implements ReleaseSource {
       Map<String, dynamic>? windowsAsset;
       if (assets is List) {
         for (final value in assets) {
-          if (value is Map<String, dynamic> &&
-              value['name'] == assetName) {
+          if (value is Map<String, dynamic> && value['name'] == assetName) {
             windowsAsset = value;
             break;
           }
@@ -142,9 +141,7 @@ class GithubReleaseClient implements ReleaseSource {
         response.headers.value('location'),
       );
       if (tagName == null) {
-        debugPrint(
-          '[UpdateCheck] 回退链路未解析出 tag（status=${response.statusCode}）',
-        );
+        debugPrint('[UpdateCheck] 回退链路未解析出 tag（status=${response.statusCode}）');
         return null;
       }
       return ReleaseInfo.fromTag(

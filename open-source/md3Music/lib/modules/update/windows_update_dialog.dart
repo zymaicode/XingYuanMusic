@@ -13,16 +13,15 @@ Future<void> showWindowsUpdateDialog(
   ReleaseInfo release, {
   required Future<void> Function() onExitForUpdate,
   WindowsUpdateService? service,
-}) =>
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _WindowsUpdateDialog(
-        release: release,
-        onExitForUpdate: onExitForUpdate,
-        service: service ?? WindowsUpdateService.instance,
-      ),
-    );
+}) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => _WindowsUpdateDialog(
+    release: release,
+    onExitForUpdate: onExitForUpdate,
+    service: service ?? WindowsUpdateService.instance,
+  ),
+);
 
 class _WindowsUpdateDialog extends StatefulWidget {
   const _WindowsUpdateDialog({
@@ -173,9 +172,11 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
               ),
             ] else if (_archive != null) ...[
               const SizedBox(height: 10),
-              Text(_installing
-                  ? '正在解压并校验更新包，请勿关闭。准备完成后将自动退出、安装并重新打开；成功或失败均会通知。'
-                  : '更新包已下载完成。点击立即更新，校验通过后自动重启并覆盖便携版；失败时保留原版本。'),
+              Text(
+                _installing
+                    ? '正在解压并校验更新包，请勿关闭。准备完成后将自动退出、安装并重新打开；成功或失败均会通知。'
+                    : '更新包已下载完成。点击立即更新，校验通过后自动重启并覆盖便携版；失败时保留原版本。',
+              ),
             ] else ...[
               const SizedBox(height: 10),
               const Text('发现新版本，可先下载，稍后再重启安装。'),
@@ -189,11 +190,15 @@ class _WindowsUpdateDialogState extends State<_WindowsUpdateDialog> {
       ),
       actions: [
         M3ETextButton(
-          onPressed: _installing ? null : () => openUpdateWebPage(updateProjectUrl),
+          onPressed: _installing
+              ? null
+              : () => openUpdateWebPage(updateProjectUrl),
           child: const Text('项目地址'),
         ),
         M3ETextButton(
-          onPressed: _installing ? null : () => openUpdateWebPage(updateOfficialWebsiteUrl),
+          onPressed: _installing
+              ? null
+              : () => openUpdateWebPage(updateOfficialWebsiteUrl),
           child: const Text('官网'),
         ),
         if (_downloading)

@@ -232,18 +232,17 @@ class _SheetSquarePageState extends State<SheetSquarePage>
   Widget _buildPages(BuildContext context) {
     final pages = TabBarView(
       controller: _tabController,
-      children: [
-        _buildListTab(0),
-        _buildListTab(1),
-      ],
+      children: [_buildListTab(0), _buildListTab(1)],
     );
     return glassAppBarFloats()
         ? pages
-        : Column(children: [
-            _buildFilterBar(context),
-            const Divider(height: 1),
-            Expanded(child: pages),
-          ]);
+        : Column(
+            children: [
+              _buildFilterBar(context),
+              const Divider(height: 1),
+              Expanded(child: pages),
+            ],
+          );
   }
 
   @override
@@ -280,7 +279,10 @@ class _SheetSquarePageState extends State<SheetSquarePage>
           onSelect: (index) => _tabController.animateTo(index),
           materialBuilder: () => TabBar(
             controller: _tabController,
-            tabs: const [Tab(text: '广场'), Tab(text: '排行榜')],
+            tabs: const [
+              Tab(text: '广场'),
+              Tab(text: '排行榜'),
+            ],
           ),
         ),
       ),
@@ -393,23 +395,22 @@ class _SheetSquarePageState extends State<SheetSquarePage>
     int selected,
   ) {
     return [
-      for (final item in items)
-        item.copyWith(selected: item.value == selected),
+      for (final item in items) item.copyWith(selected: item.value == selected),
     ];
   }
 
   /// 难度选项（随乐器变化，每次 build 从 `_levelOptions` 生成稳定顺序）。
   List<M3EDropdownItem<int>> get _levelItems => [
-        for (final e in _levelOptions.entries)
-          M3EDropdownItem(label: e.value, value: e.key),
-      ];
+    for (final e in _levelOptions.entries)
+      M3EDropdownItem(label: e.value, value: e.key),
+  ];
 
   /// 标签选项（"全部" + /sheet/tags 返回）。
   List<M3EDropdownItem<int>> get _tagItems => [
-        const M3EDropdownItem(label: '全部', value: 0),
-        for (final t in _tags)
-          M3EDropdownItem(label: t.name, value: int.tryParse(t.id) ?? 0),
-      ];
+    const M3EDropdownItem(label: '全部', value: 0),
+    for (final t in _tags)
+      M3EDropdownItem(label: t.name, value: int.tryParse(t.id) ?? 0),
+  ];
 
   Widget _buildListTab(int tab) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -425,9 +426,12 @@ class _SheetSquarePageState extends State<SheetSquarePage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_errors[tab]!,
-                style: textTheme.bodyMedium
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              _errors[tab]!,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () {
@@ -444,12 +448,18 @@ class _SheetSquarePageState extends State<SheetSquarePage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.library_music_outlined,
-                size: 40, color: colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.library_music_outlined,
+              size: 40,
+              color: colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: 12),
-            Text('暂无曲谱',
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Text(
+              '暂无曲谱',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       );
@@ -465,10 +475,13 @@ class _SheetSquarePageState extends State<SheetSquarePage>
               // （浮顶栏 + 页签条 + 筛选栏实测高度），这里读它，不再写死
               // `_topInset + _filterBarHeight`；非玻璃态筛选栏在 Column 里
               // 正常占位，列表只需 4dp，沿用原值。
-              top: glassAppBarFloats() ? 4 + MediaQuery.paddingOf(context).top : 4,
+              top: glassAppBarFloats()
+                  ? 4 + MediaQuery.paddingOf(context).top
+                  : 4,
               bottom: glassBottomContentInset(context, min: 24),
             ),
-            itemCount: items.length + (loading || (_hasMore[tab] ?? false) ? 1 : 0),
+            itemCount:
+                items.length + (loading || (_hasMore[tab] ?? false) ? 1 : 0),
             itemBuilder: (ctx, i) {
               if (i >= items.length) {
                 return const Padding(
@@ -564,8 +577,9 @@ class _SheetCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     meta,
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.onSurfaceVariant),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -582,8 +596,9 @@ class _SheetCard extends StatelessWidget {
             ),
             child: Text(
               _levelBadge(item.instruments, item.opernLevel),
-              style: textTheme.labelMedium
-                  ?.copyWith(color: colorScheme.onPrimaryContainer),
+              style: textTheme.labelMedium?.copyWith(
+                color: colorScheme.onPrimaryContainer,
+              ),
             ),
           ),
         ],
@@ -612,7 +627,11 @@ class _SheetCard extends StatelessWidget {
   String _levelBadge(int instruments, int level) {
     switch (instruments) {
       case 1:
-        return switch (level) { 1 => '进阶', 2 => '基础', _ => '中级' };
+        return switch (level) {
+          1 => '进阶',
+          2 => '基础',
+          _ => '中级',
+        };
       case 2:
       case 3:
         return level == 1 ? '进阶' : '基础';

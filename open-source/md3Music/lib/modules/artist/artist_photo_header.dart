@@ -117,28 +117,23 @@ class ArtistPhotoHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: photoHash == null
-                          ? colorScheme.onSurface
-                          : Colors.white,
-                      shadows: const [
-                        Shadow(
-                          blurRadius: 12,
-                          color: Color(0x99000000),
-                          offset: Offset(0, 2),
-                        ),
-                      ],
+                  fontWeight: FontWeight.bold,
+                  color: photoHash == null
+                      ? colorScheme.onSurface
+                      : Colors.white,
+                  shadows: const [
+                    Shadow(
+                      blurRadius: 12,
+                      color: Color(0x99000000),
+                      offset: Offset(0, 2),
                     ),
+                  ],
+                ),
               ),
             ),
             // 三按钮叠加在写真淡出区（「底部按钮区域也被写真覆盖」的落点）
             if (actions != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 12,
-                child: actions!,
-              ),
+              Positioned(left: 0, right: 0, bottom: 12, child: actions!),
           ],
         ),
       ),

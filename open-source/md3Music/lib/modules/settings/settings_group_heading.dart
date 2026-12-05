@@ -4,11 +4,7 @@ import '../../core/theme/app_dimens.dart';
 
 /// 设置分类与详情页共用的分组标题，不额外制造独立卡片。
 class SettingsGroupHeading extends StatelessWidget {
-  const SettingsGroupHeading(
-    this.title, {
-    super.key,
-    this.first = false,
-  });
+  const SettingsGroupHeading(this.title, {super.key, this.first = false});
 
   final String title;
   final bool first;

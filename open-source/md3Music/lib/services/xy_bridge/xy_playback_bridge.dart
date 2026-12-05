@@ -188,8 +188,8 @@ class XyPlaybackBridge {
       final r = await XyScheduler.instance.resolve(
         group: target,
         quality: q,
-          songId: songId,
-          title: name,
+        songId: songId,
+        title: name,
         onLog: onLog,
       );
       if (r.ok) {

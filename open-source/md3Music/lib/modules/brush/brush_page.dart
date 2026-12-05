@@ -52,6 +52,7 @@ class _BrushPageState extends State<BrushPage> {
   bool _isLoading = true;
   bool _loadingMore = false;
   String? _error;
+
   /// 下次请求的批次游标（刷刷 feed 用 page 作为游标，每次随机返回 0~3 条）。
   int _nextPage = 1;
   final ScrollController _scrollController = ScrollController();
@@ -155,7 +156,11 @@ class _BrushPageState extends State<BrushPage> {
     if (_isLoading || _loadingMore) return;
     _loadingMore = true;
     try {
-      final res = await _fetchPages(startPage: _nextPage, minCount: 4, maxPages: 3);
+      final res = await _fetchPages(
+        startPage: _nextPage,
+        minCount: 4,
+        maxPages: 3,
+      );
       if (!mounted) return;
       setState(() {
         _cards = _merge(_cards, res.cards);
@@ -172,7 +177,11 @@ class _BrushPageState extends State<BrushPage> {
   /// 供竖屏视频流页滑到末尾时加载更多：推进 page 游标并返回新卡片（不直接改列表）。
   Future<List<BrushCard>> _loadMoreForVertical() async {
     if (_isLoading) return const [];
-    final res = await _fetchPages(startPage: _nextPage, minCount: 3, maxPages: 2);
+    final res = await _fetchPages(
+      startPage: _nextPage,
+      minCount: 3,
+      maxPages: 2,
+    );
     _nextPage += res.consumed;
     return res.cards;
   }
@@ -235,7 +244,9 @@ class _BrushPageState extends State<BrushPage> {
       }
       if (result.length >= minCount) break;
     }
-    debugPrint('[Brush] fetchPages(start=$startPage)=${result.length} consumed=$consumed');
+    debugPrint(
+      '[Brush] fetchPages(start=$startPage)=${result.length} consumed=$consumed',
+    );
     return (cards: result, consumed: consumed);
   }
 
@@ -255,7 +266,8 @@ class _BrushPageState extends State<BrushPage> {
     final d = r['data'];
     List<dynamic> raw = const [];
     if (d is Map<String, dynamic>) {
-      final list = d['feed'] ?? d['dataset'] ?? d['list'] ?? d['items'] ?? d['data'];
+      final list =
+          d['feed'] ?? d['dataset'] ?? d['list'] ?? d['items'] ?? d['data'];
       if (list is List) raw = list;
     } else if (d is List) {
       raw = d;
@@ -280,18 +292,29 @@ class _BrushPageState extends State<BrushPage> {
       return item;
     }();
 
-    final title = _str(body, ['video_name', 'title', 'name', 'songname', 'song_name', 'audio_name', 'intro'])
-        ?.replaceAll(RegExp(r'<[^>]*>'), '')
-        .trim();
+    final title = _str(body, [
+      'video_name',
+      'title',
+      'name',
+      'songname',
+      'song_name',
+      'audio_name',
+      'intro',
+    ])?.replaceAll(RegExp(r'<[^>]*>'), '').trim();
     if (title == null || title.isEmpty) return null;
 
     final cover = _coverOf(body, item);
-    final subtitle = _str(body, ['user_name', 'author_name', 'singer_name', 'singername', 'desc'])
-        ?.replaceAll(RegExp(r'<[^>]*>'), '')
-        .trim();
+    final subtitle = _str(body, [
+      'user_name',
+      'author_name',
+      'singer_name',
+      'singername',
+      'desc',
+    ])?.replaceAll(RegExp(r'<[^>]*>'), '').trim();
 
     // 直接视频地址（优先），不命中再从 hp_mv_info 嵌套结构提取
-    final videoUrl = _str(body, ['video_url', 'play_url', 'url', 'mp4_url', 'src']) ??
+    final videoUrl =
+        _str(body, ['video_url', 'play_url', 'url', 'mp4_url', 'src']) ??
         _nestedVideoUrl(item);
     final videoHash = _str(body, ['video_hash', 'hash', 'mv_hash']);
 
@@ -313,7 +336,8 @@ class _BrushPageState extends State<BrushPage> {
         duration: Duration.zero,
         isOnline: true,
         albumId: (body['album_id'] ?? '').toString(),
-        albumAudioId: (body['album_audio_id'] ?? body['mixsongid'] ?? '').toString(),
+        albumAudioId: (body['album_audio_id'] ?? body['mixsongid'] ?? '')
+            .toString(),
         artworkUri: cover,
       );
     }
@@ -371,7 +395,8 @@ class _BrushPageState extends State<BrushPage> {
   }
 
   String? _coverOf(Map<String, dynamic> body, Map<String, dynamic> item) {
-    final v = body['cover'] ??
+    final v =
+        body['cover'] ??
         body['cover_url'] ??
         body['album_cover'] ??
         body['author_cover'] ??
@@ -393,7 +418,8 @@ class _BrushPageState extends State<BrushPage> {
 
   void _playCard(BrushCard card) {
     if (card.videoUrl != null && card.videoUrl!.isNotEmpty) {
-      final song = card.song ??
+      final song =
+          card.song ??
           Song(
             id: card.title,
             title: card.title,
@@ -405,7 +431,8 @@ class _BrushPageState extends State<BrushPage> {
           );
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute(
-          builder: (_) => MvPlayerPage(song: song, directVideoUrl: card.videoUrl),
+          builder: (_) =>
+              MvPlayerPage(song: song, directVideoUrl: card.videoUrl),
         ),
       );
       return;
@@ -437,44 +464,47 @@ class _BrushPageState extends State<BrushPage> {
       body: _isLoading
           ? const Center(child: M3ELoadingIndicator())
           : _error != null
-              ? _buildMessage(cs, _error!, Icons.error_outline)
-              : _cards.isEmpty
-                  ? _buildMessage(cs, '暂无内容', Icons.video_library_outlined)
-                  : Md3PullToRefresh(
-                      onRefresh: _load,
-                      // tv: 纵向 feed 列表补区域语义（memoryKey + 横向 leave）。
-                      child: TvScrollRegion(
-                        memoryKey: 'tv/brush-list',
-                        horizontalEdge: DpadEdgeBehavior.leave,
-                        child: ListView.builder(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        // 液态玻璃：显式 padding 关掉自动补白，补顶栏 / 底栏让位。
-                        padding: EdgeInsets.only(
-                          top: glassTopContentInset(context),
-                          bottom: glassBottomContentInset(context, min: 8),
-                        ),
-                        itemCount: _cards.length + 1,
-                        itemBuilder: (context, i) {
-                          if (i == _cards.length) {
-                            return _loadingMore
-                                ? const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 16),
-                                    child: Center(
-                                      child: SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: M3ECircularProgressIndicator(size: 22, strokeWidth: 2),
-                                      ),
-                                    ),
-                                  )
-                                : const SizedBox(height: 8);
-                          }
-                          return _buildCard(cs, _cards[i]);
-                        },
-                      ),
-                      ),
-                    ),
+          ? _buildMessage(cs, _error!, Icons.error_outline)
+          : _cards.isEmpty
+          ? _buildMessage(cs, '暂无内容', Icons.video_library_outlined)
+          : Md3PullToRefresh(
+              onRefresh: _load,
+              // tv: 纵向 feed 列表补区域语义（memoryKey + 横向 leave）。
+              child: TvScrollRegion(
+                memoryKey: 'tv/brush-list',
+                horizontalEdge: DpadEdgeBehavior.leave,
+                child: ListView.builder(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  // 液态玻璃：显式 padding 关掉自动补白，补顶栏 / 底栏让位。
+                  padding: EdgeInsets.only(
+                    top: glassTopContentInset(context),
+                    bottom: glassBottomContentInset(context, min: 8),
+                  ),
+                  itemCount: _cards.length + 1,
+                  itemBuilder: (context, i) {
+                    if (i == _cards.length) {
+                      return _loadingMore
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 16),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: M3ECircularProgressIndicator(
+                                    size: 22,
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const SizedBox(height: 8);
+                    }
+                    return _buildCard(cs, _cards[i]);
+                  },
+                ),
+              ),
+            ),
     );
   }
 
@@ -485,36 +515,38 @@ class _BrushPageState extends State<BrushPage> {
       onSelect: () => _playCard(card),
       debugLabel: 'brush-row',
       child: ListTile(
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox(
-          width: 56,
-          height: 56,
-          child: card.coverUrl != null
-              ? CachedNetworkImage(
-                  imageUrl: card.coverUrl!,
-                  fit: BoxFit.cover,
-                  // P0-A: 56dp 缩略图按 3× 档解码，避免原图全分辨率位图。
-                  memCacheWidth: 168,
-                  errorWidget: (_, _, _) => _placeholder(cs),
-                )
-              : _placeholder(cs),
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: card.coverUrl != null
+                ? CachedNetworkImage(
+                    imageUrl: card.coverUrl!,
+                    fit: BoxFit.cover,
+                    // P0-A: 56dp 缩略图按 3× 档解码，避免原图全分辨率位图。
+                    memCacheWidth: 168,
+                    errorWidget: (_, _, _) => _placeholder(cs),
+                  )
+                : _placeholder(cs),
+          ),
         ),
-      ),
-      title: Text(
-        card.title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      subtitle: card.subtitle != null && card.subtitle!.isNotEmpty
-          ? Text(card.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis)
-          : null,
-      trailing: Icon(
-        card.videoUrl != null ? Icons.play_circle_outline : Icons.music_note,
-        color: cs.primary,
-      ),
-      onTap: () => _playCard(card),
+        title: Text(
+          card.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        subtitle: card.subtitle != null && card.subtitle!.isNotEmpty
+            ? Text(card.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : null,
+        trailing: Icon(
+          card.videoUrl != null ? Icons.play_circle_outline : Icons.music_note,
+          color: cs.primary,
+        ),
+        onTap: () => _playCard(card),
       ),
     );
   }
@@ -531,9 +563,18 @@ class _BrushPageState extends State<BrushPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 64, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
+          Icon(
+            icon,
+            size: 64,
+            color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+          ),
           const SizedBox(height: 12),
-          Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
+          Text(
+            text,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
+          ),
         ],
       ),
     );

@@ -56,70 +56,69 @@ class _NewAlbumBrowsePageState extends State<NewAlbumBrowsePage> {
         return Scaffold(
           extendBodyBehindAppBar: glass,
           // 与听书页同款 ScrollAwareAppBar（遮罩无断层，返回键自动玻璃化）。
-          appBar: ScrollAwareAppBar(
-            title: '新碟上架',
-            opaque: true,
-          ),
+          appBar: ScrollAwareAppBar(title: '新碟上架', opaque: true),
           body: _isLoading
               ? const Center(child: M3ELoadingIndicator())
               : Selector<KugouProvider, List<KugouAlbumBrief>>(
-              selector: (_, kugou) => kugou.topAlbums,
-              builder: (context, list, _) {
-                if (list.isEmpty) return const Center(child: Text('暂无数据'));
-                final hasCurrentSong = context.select<PlayerProvider, bool>(
-                  (player) => player.currentSong != null,
-                );
-                final miniPlayerInset =
-                    BottomChromeScope.playerContentBottomInsetOf(
-                      context,
-                      hasPlayer: hasCurrentSong &&
-                          !kTvBuild &&
-                          !isDesktopLayout(context),
+                  selector: (_, kugou) => kugou.topAlbums,
+                  builder: (context, list, _) {
+                    if (list.isEmpty) return const Center(child: Text('暂无数据'));
+                    final hasCurrentSong = context.select<PlayerProvider, bool>(
+                      (player) => player.currentSong != null,
                     );
-                // 一次构造喂给卡片、tag、详情页三处：id 口径必须与 AlbumDetailPage
-                // 收到的 widget.album.id 逐字一致，对不上就是静默不飞。
-                final albums = [for (final a in list) a.toAlbum()];
-                // Hero tag 唯一性防护：完整列表来自服务端，可能出现重复专辑 id；
-                // 同一路由子树重复 tag 会在转场收集阶段抛 FlutterError。只给每个
-                // id 首次出现的卡片挂 Hero（与 PlaylistPage 相似歌单同口径）。
-                final firstId = firstIndexById(
-                  [for (final a in albums) a.id],
-                );
-                return TvScrollRegion(
-                  memoryKey: 'tv/browse-albums',
-                  horizontalEdge: DpadEdgeBehavior.leave,
-                  child: PinchableGridView(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      // 与听书页同口径：内容紧贴栏底，遮罩平滑渐隐无断层。
-                      glassTopContentInsetWithMask(context),
-                      AppSpacing.lg,
-                      AppSpacing.lg +
-                          math.max(
-                            MediaQuery.paddingOf(context).bottom,
-                            miniPlayerInset,
-                          ),
-                    ),
-                    childAspectRatio: 0.8,
-                    spacing: 12,
-                    itemCount: albums.length,
-                    itemBuilder: (context, i) {
-                      final album = albums[i];
-                      return AlbumCard(
-                        album: album,
-                        heroTag: firstId[album.id] == i && album.id.isNotEmpty
-                            ? albumCoverHeroTag(album.id)
-                            : null,
-                        onTap: () => AdaptiveNav.openDetail(
+                    final miniPlayerInset =
+                        BottomChromeScope.playerContentBottomInsetOf(
                           context,
-                          (_) => AlbumDetailPage(album: album),
+                          hasPlayer:
+                              hasCurrentSong &&
+                              !kTvBuild &&
+                              !isDesktopLayout(context),
+                        );
+                    // 一次构造喂给卡片、tag、详情页三处：id 口径必须与 AlbumDetailPage
+                    // 收到的 widget.album.id 逐字一致，对不上就是静默不飞。
+                    final albums = [for (final a in list) a.toAlbum()];
+                    // Hero tag 唯一性防护：完整列表来自服务端，可能出现重复专辑 id；
+                    // 同一路由子树重复 tag 会在转场收集阶段抛 FlutterError。只给每个
+                    // id 首次出现的卡片挂 Hero（与 PlaylistPage 相似歌单同口径）。
+                    final firstId = firstIndexById([
+                      for (final a in albums) a.id,
+                    ]);
+                    return TvScrollRegion(
+                      memoryKey: 'tv/browse-albums',
+                      horizontalEdge: DpadEdgeBehavior.leave,
+                      child: PinchableGridView(
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          // 与听书页同口径：内容紧贴栏底，遮罩平滑渐隐无断层。
+                          glassTopContentInsetWithMask(context),
+                          AppSpacing.lg,
+                          AppSpacing.lg +
+                              math.max(
+                                MediaQuery.paddingOf(context).bottom,
+                                miniPlayerInset,
+                              ),
                         ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
+                        childAspectRatio: 0.8,
+                        spacing: 12,
+                        itemCount: albums.length,
+                        itemBuilder: (context, i) {
+                          final album = albums[i];
+                          return AlbumCard(
+                            album: album,
+                            heroTag:
+                                firstId[album.id] == i && album.id.isNotEmpty
+                                ? albumCoverHeroTag(album.id)
+                                : null,
+                            onTap: () => AdaptiveNav.openDetail(
+                              context,
+                              (_) => AlbumDetailPage(album: album),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
         );
       },
     );

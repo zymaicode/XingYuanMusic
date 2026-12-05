@@ -70,7 +70,8 @@ class McpHttpServer {
 
   /// 向所有打开了 SSE 下行的会话广播一条通知。
   void notifyToolsListChanged() {
-    const frame = 'event: message\n'
+    const frame =
+        'event: message\n'
         'data: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n\n';
     for (final entry in _sessions.entries) {
       final req = entry.value;
@@ -109,8 +110,11 @@ class McpHttpServer {
 
     // 路径精确匹配 /mcp：既不接受 /mcp/ 也不接受子路径，避免内部端点被误暴露。
     if (req.uri.path != '/mcp') {
-      await _writeJsonRpcError(response, HttpStatus.notFound,
-          const JsonRpcError(-32000, 'Not Found'));
+      await _writeJsonRpcError(
+        response,
+        HttpStatus.notFound,
+        const JsonRpcError(-32000, 'Not Found'),
+      );
       return;
     }
 
@@ -128,16 +132,22 @@ class McpHttpServer {
 
     if (req.method == 'GET') {
       if (reqSession == null) {
-        await _writeJsonRpcError(response, HttpStatus.badRequest,
-            const JsonRpcError(-32000, 'Missing Mcp-Session-Id header'));
+        await _writeJsonRpcError(
+          response,
+          HttpStatus.badRequest,
+          const JsonRpcError(-32000, 'Missing Mcp-Session-Id header'),
+        );
         return;
       }
       // GET 分支在既有分支顺序里位于统一鉴权之前，SSE 下行不能绕过 Bearer
       // 校验，这里补一次与 POST 相同的鉴权。
       if (requireAuth && !_authorized(req, token)) {
         response.headers.set('WWW-Authenticate', 'Bearer realm="md3music-mcp"');
-        await _writeJsonRpcError(response, HttpStatus.unauthorized,
-            const JsonRpcError(-32000, 'Unauthorized'));
+        await _writeJsonRpcError(
+          response,
+          HttpStatus.unauthorized,
+          const JsonRpcError(-32000, 'Unauthorized'),
+        );
         return;
       }
       if (!_sessions.containsKey(reqSession)) {
@@ -149,8 +159,11 @@ class McpHttpServer {
         return;
       }
       response.statusCode = HttpStatus.ok;
-      response.headers.contentType =
-          ContentType('text', 'event-stream', charset: 'utf-8');
+      response.headers.contentType = ContentType(
+        'text',
+        'event-stream',
+        charset: 'utf-8',
+      );
       response.headers.set('Cache-Control', 'no-cache');
       response.headers.set('Connection', 'keep-alive');
       // dart:io 在写出首个 body chunk 之前不会真正把响应头推到网络上，
@@ -160,15 +173,20 @@ class McpHttpServer {
       await response.flush();
       _sessions[reqSession] = req;
       // 挂住响应直到客户端断开（done future 完成即清理）。
-      unawaited(response.done.whenComplete(() {
-        if (_sessions[reqSession] == req) _sessions[reqSession] = null;
-      }));
+      unawaited(
+        response.done.whenComplete(() {
+          if (_sessions[reqSession] == req) _sessions[reqSession] = null;
+        }),
+      );
       return;
     }
 
     if (req.method != 'POST') {
-      await _writeJsonRpcError(response, HttpStatus.methodNotAllowed,
-          const JsonRpcError(-32000, 'Only POST is supported on /mcp'));
+      await _writeJsonRpcError(
+        response,
+        HttpStatus.methodNotAllowed,
+        const JsonRpcError(-32000, 'Only POST is supported on /mcp'),
+      );
       return;
     }
 
@@ -177,15 +195,20 @@ class McpHttpServer {
         response,
         HttpStatus.notAcceptable,
         const JsonRpcError(
-            -32000, 'Accept must include application/json or text/event-stream'),
+          -32000,
+          'Accept must include application/json or text/event-stream',
+        ),
       );
       return;
     }
 
     if (requireAuth && !_authorized(req, token)) {
       response.headers.set('WWW-Authenticate', 'Bearer realm="md3music-mcp"');
-      await _writeJsonRpcError(response, HttpStatus.unauthorized,
-          const JsonRpcError(-32000, 'Unauthorized'));
+      await _writeJsonRpcError(
+        response,
+        HttpStatus.unauthorized,
+        const JsonRpcError(-32000, 'Unauthorized'),
+      );
       return;
     }
 
@@ -204,8 +227,11 @@ class McpHttpServer {
     try {
       message = jsonDecode(body);
     } catch (_) {
-      await _writeJsonRpcError(response, HttpStatus.badRequest,
-          const JsonRpcError(kJsonRpcParseError, 'Parse error'));
+      await _writeJsonRpcError(
+        response,
+        HttpStatus.badRequest,
+        const JsonRpcError(kJsonRpcParseError, 'Parse error'),
+      );
       return;
     }
 
@@ -254,8 +280,14 @@ class McpHttpServer {
   void _applyCors(HttpRequest req, HttpResponse response) {
     final origin = req.headers.value('origin');
     response.headers.set('Access-Control-Allow-Origin', origin ?? '*');
-    response.headers.set('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
-    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, MCP-Protocol-Version');
+    response.headers.set(
+      'Access-Control-Allow-Methods',
+      'POST, GET, DELETE, OPTIONS',
+    );
+    response.headers.set(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, MCP-Protocol-Version',
+    );
     response.headers.set('Access-Control-Max-Age', '86400');
   }
 

@@ -658,10 +658,11 @@ class _PersonalFmSectionState extends State<PersonalFmSection> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (currentTrack.artistName?.isNotEmpty ?? false) ...[
+                            if (currentTrack.artistName?.isNotEmpty ??
+                                false) ...[
                               const SizedBox(height: 3),
                               Text(
-                              currentTrack.artistName!,
+                                currentTrack.artistName!,
                                 style: textTheme.bodySmall?.copyWith(
                                   color: cs.onSurfaceVariant,
                                 ),
@@ -767,8 +768,7 @@ class _PersonalFmSectionState extends State<PersonalFmSection> {
         // 最后一张右边不需要间距，所以先补一份再按「封面 + 间距」整除。
         final slot = _kNextCoverSize + _kNextCoverGap;
         final available =
-            constraints.maxWidth -
-            (_kNextCoverSize + _kNextCoverGap) * 2;
+            constraints.maxWidth - (_kNextCoverSize + _kNextCoverGap) * 2;
         final fits = ((available + _kNextCoverGap) / slot).floor();
         final count = fits.clamp(0, nextTracks.length);
         return Row(

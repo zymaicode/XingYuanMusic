@@ -76,11 +76,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _navigateToLogin() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const LoginPage(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const LoginPage()));
   }
 
   @override
@@ -129,10 +127,7 @@ class _HomePageState extends State<HomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _getGreeting(),
-                      style: textTheme.headlineMedium,
-                    ),
+                    Text(_getGreeting(), style: textTheme.headlineMedium),
                     const Gap(AppSpacing.xs),
                     Text(
                       '发现你喜欢的音乐',
@@ -149,38 +144,29 @@ class _HomePageState extends State<HomePage> {
                 child: Center(
                   child: Padding(
                     padding: EdgeInsets.all(64),
-                    child: M3ELoadingIndicator(constraints: BoxConstraints.tightFor(width: 64, height: 64)),
+                    child: M3ELoadingIndicator(
+                      constraints: BoxConstraints.tightFor(
+                        width: 64,
+                        height: 64,
+                      ),
+                    ),
                   ),
                 ),
               )
             else if (_error != null)
-              SliverToBoxAdapter(
-                child: _buildErrorState(_error!, _loadData),
-              )
+              SliverToBoxAdapter(child: _buildErrorState(_error!, _loadData))
             else ...[
-              SliverToBoxAdapter(
-                child: _SectionTitle(title: '热门歌单'),
-              ),
-              SliverToBoxAdapter(
-                child: _buildPlaylistSection(),
-              ),
-              SliverToBoxAdapter(
-                child: _SectionTitle(title: '排行榜'),
-              ),
-              SliverToBoxAdapter(
-                child: _buildRankSection(),
-              ),
-              SliverToBoxAdapter(
-                child: _SectionTitle(title: '每日推荐'),
-              ),
+              SliverToBoxAdapter(child: _SectionTitle(title: '热门歌单')),
+              SliverToBoxAdapter(child: _buildPlaylistSection()),
+              SliverToBoxAdapter(child: _SectionTitle(title: '排行榜')),
+              SliverToBoxAdapter(child: _buildRankSection()),
+              SliverToBoxAdapter(child: _SectionTitle(title: '每日推荐')),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 sliver: _buildDailyRecommendations(context),
               ),
             ],
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 80),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 80)),
           ],
         ),
       ),
@@ -246,22 +232,19 @@ class _HomePageState extends State<HomePage> {
             Text(
               '加载失败',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const Gap(AppSpacing.sm),
             Text(
               error,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
             const Gap(AppSpacing.lg),
-            FilledButton.tonal(
-              onPressed: onRetry,
-              child: const Text('重试'),
-            ),
+            FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
           ],
         ),
       ),
@@ -277,25 +260,25 @@ class _HomePageState extends State<HomePage> {
       child: TvScrollRegion(
         memoryKey: 'tv/home-row-1',
         child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        itemCount: _playlists.length,
-        itemBuilder: (context, index) {
-          final pl = _playlists[index];
-          return _PlaylistHorizontalCard(
-            name: pl.name,
-            artworkUri: pl.coverUrl,
-            songCount: pl.songCount,
-            onTap: () {
-              final playlist = pl.toPlaylist();
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => _PlaylistDetailPage(playlist: playlist),
-                ),
-              );
-            },
-          );
-        },
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          itemCount: _playlists.length,
+          itemBuilder: (context, index) {
+            final pl = _playlists[index];
+            return _PlaylistHorizontalCard(
+              name: pl.name,
+              artworkUri: pl.coverUrl,
+              songCount: pl.songCount,
+              onTap: () {
+                final playlist = pl.toPlaylist();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => _PlaylistDetailPage(playlist: playlist),
+                  ),
+                );
+              },
+            );
+          },
         ),
       ),
     );
@@ -310,28 +293,31 @@ class _HomePageState extends State<HomePage> {
       child: TvScrollRegion(
         memoryKey: 'tv/home-row-2',
         child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        itemCount: _rankAlbums.length,
-        itemBuilder: (context, index) {
-          final album = _rankAlbums[index];
-          return Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.md),
-            child: SizedBox(
-              width: 150,
-              child: AlbumCard(
-                album: album,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => _RankDetailPage(rankId: album.id, rankName: album.name),
-                    ),
-                  );
-                },
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          itemCount: _rankAlbums.length,
+          itemBuilder: (context, index) {
+            final album = _rankAlbums[index];
+            return Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: SizedBox(
+                width: 150,
+                child: AlbumCard(
+                  album: album,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => _RankDetailPage(
+                          rankId: album.id,
+                          rankName: album.name,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
         ),
       ),
     );
@@ -344,9 +330,9 @@ class _HomePageState extends State<HomePage> {
       child: Center(
         child: Text(
           text,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
       ),
     );
@@ -354,9 +340,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildDailyRecommendations(BuildContext context) {
     if (_dailyRecommendations.isEmpty) {
-      return SliverToBoxAdapter(
-        child: _buildEmptySection('暂无数据'),
-      );
+      return SliverToBoxAdapter(child: _buildEmptySection('暂无数据'));
     }
 
     // 大屏「重组而非拉伸」：按面板实际宽度平滑决定列数，而非粗档 1/2/4。
@@ -367,28 +351,23 @@ class _HomePageState extends State<HomePage> {
         final width = constraints.crossAxisExtent;
         final crossAxisCount = width < 520
             ? 1
-            : gridColumnsForWidth(
-                width,
-                targetExtent: 360,
-                min: 2,
-                max: 5,
-              );
+            : gridColumnsForWidth(width, targetExtent: 360, min: 2, max: 5);
 
         if (crossAxisCount == 1) {
           return SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final song = _dailyRecommendations[index];
-                return SongListItem(
-                  song: song,
-                  onTap: () {
-                    context.read<PlayerProvider>().playOnlinePlaylist(_dailyRecommendations, index);
-                  },
-                  onMoreTap: () {},
-                );
-              },
-              childCount: _dailyRecommendations.length,
-            ),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final song = _dailyRecommendations[index];
+              return SongListItem(
+                song: song,
+                onTap: () {
+                  context.read<PlayerProvider>().playOnlinePlaylist(
+                    _dailyRecommendations,
+                    index,
+                  );
+                },
+                onMoreTap: () {},
+              );
+            }, childCount: _dailyRecommendations.length),
           );
         }
 
@@ -399,19 +378,19 @@ class _HomePageState extends State<HomePage> {
             crossAxisSpacing: AppSpacing.sm,
             mainAxisSpacing: AppSpacing.xs,
           ),
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final song = _dailyRecommendations[index];
-              return SongListItem(
-                song: song,
-                onTap: () {
-                  context.read<PlayerProvider>().playOnlinePlaylist(_dailyRecommendations, index);
-                },
-                onMoreTap: () {},
-              );
-            },
-            childCount: _dailyRecommendations.length,
-          ),
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final song = _dailyRecommendations[index];
+            return SongListItem(
+              song: song,
+              onTap: () {
+                context.read<PlayerProvider>().playOnlinePlaylist(
+                  _dailyRecommendations,
+                  index,
+                );
+              },
+              onMoreTap: () {},
+            );
+          }, childCount: _dailyRecommendations.length),
         );
       },
     );
@@ -444,14 +423,8 @@ class _SectionTitle extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          TextButton(
-            onPressed: () {},
-            child: const Text('查看更多'),
-          ),
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          TextButton(onPressed: () {}, child: const Text('查看更多')),
         ],
       ),
     );
@@ -481,80 +454,79 @@ class _PlaylistHorizontalCard extends StatelessWidget {
       onSelect: onTap,
       debugLabel: 'home-playlist-card',
       child: Padding(
-      padding: const EdgeInsets.only(right: 12),
-      child: SizedBox(
-        width: 150,
-        child: Material(
-          color: colorScheme.surfaceContainerLow,
-          borderRadius: AppRadius.lgAll,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Column(
-              children: [
-                Expanded(
-                  child: artworkUri != null
-                      ? CachedNetworkImage(
-                          imageUrl: artworkUri!,
-                          memCacheWidth: 480,
-                          memCacheHeight: 480,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          placeholder: (_, _) => Container(
-                            color: colorScheme.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.queue_music,
-                              size: 40,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          errorWidget: (_, _, _) => Container(
-                            color: colorScheme.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.queue_music,
-                              size: 40,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      : Container(
-                          width: double.infinity,
-                          color: colorScheme.surfaceContainerHighest,
-                          child: Icon(
-                            Icons.queue_music,
-                            size: 40,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                ),
-                SizedBox(
-                  height: 44,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: colorScheme.onSurface,
+        padding: const EdgeInsets.only(right: 12),
+        child: SizedBox(
+          width: 150,
+          child: Material(
+            color: colorScheme.surfaceContainerLow,
+            borderRadius: AppRadius.lgAll,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: artworkUri != null
+                        ? CachedNetworkImage(
+                            imageUrl: artworkUri!,
+                            memCacheWidth: 480,
+                            memCacheHeight: 480,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            placeholder: (_, _) => Container(
+                              color: colorScheme.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.queue_music,
+                                size: 40,
+                                color: colorScheme.onSurfaceVariant,
                               ),
-                        ),
-                      ],
+                            ),
+                            errorWidget: (_, _, _) => Container(
+                              color: colorScheme.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.queue_music,
+                                size: 40,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            width: double.infinity,
+                            color: colorScheme.surfaceContainerHighest,
+                            child: Icon(
+                              Icons.queue_music,
+                              size: 40,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                  ),
+                  SizedBox(
+                    height: 44,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: colorScheme.onSurface),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -584,50 +556,51 @@ class _PlaylistDetailPageState extends State<_PlaylistDetailPage> {
       appBar: AppBar(title: Text(widget.playlist.name)),
       body: SecondaryMiniPlayerHost(
         child: Consumer<KugouProvider>(
-        builder: (context, kugouProvider, child) {
-          if (kugouProvider.isLoading) {
-            return const Center(child: M3ELoadingIndicator());
-          }
-          final songs = kugouProvider.currentPlaylistSongs;
-          if (songs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('暂无数据'),
-                  ElevatedButton(
-                    onPressed: () =>
-                        context.read<KugouProvider>().getPlaylistTrackAll(id: widget.playlist.id),
-                    child: const Text('重试'),
-                  ),
-                ],
-              ),
-            );
-          }
-          return ListView.builder(
-            padding: EdgeInsets.only(
-              left: AppSpacing.lg,
-              top: AppSpacing.lg,
-              right: AppSpacing.lg,
-              bottom: glassBottomContentInset(context, min: AppSpacing.lg),
-            ),
-            itemCount: songs.length,
-            itemBuilder: (context, index) {
-              final song = songs[index].toSong();
-              return SongListItem(
-                song: song,
-                onTap: () {
-                  context.read<PlayerProvider>().playOnlinePlaylist(
-                    songs.map((e) => e.toSong()).toList(),
-                    index,
-                  );
-                },
-                onMoreTap: () {},
+          builder: (context, kugouProvider, child) {
+            if (kugouProvider.isLoading) {
+              return const Center(child: M3ELoadingIndicator());
+            }
+            final songs = kugouProvider.currentPlaylistSongs;
+            if (songs.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('暂无数据'),
+                    ElevatedButton(
+                      onPressed: () => context
+                          .read<KugouProvider>()
+                          .getPlaylistTrackAll(id: widget.playlist.id),
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
               );
-            },
-          );
-        },
-      ),
+            }
+            return ListView.builder(
+              padding: EdgeInsets.only(
+                left: AppSpacing.lg,
+                top: AppSpacing.lg,
+                right: AppSpacing.lg,
+                bottom: glassBottomContentInset(context, min: AppSpacing.lg),
+              ),
+              itemCount: songs.length,
+              itemBuilder: (context, index) {
+                final song = songs[index].toSong();
+                return SongListItem(
+                  song: song,
+                  onTap: () {
+                    context.read<PlayerProvider>().playOnlinePlaylist(
+                      songs.map((e) => e.toSong()).toList(),
+                      index,
+                    );
+                  },
+                  onMoreTap: () {},
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -658,50 +631,51 @@ class _RankDetailPageState extends State<_RankDetailPage> {
       appBar: AppBar(title: Text(widget.rankName)),
       body: SecondaryMiniPlayerHost(
         child: Consumer<KugouProvider>(
-        builder: (context, kugouProvider, child) {
-          if (kugouProvider.isLoading) {
-            return const Center(child: M3ELoadingIndicator());
-          }
-          final songs = kugouProvider.rankSongs;
-          if (songs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('暂无数据'),
-                  ElevatedButton(
-                    onPressed: () =>
-                        context.read<KugouProvider>().getRankSongs(rankId: widget.rankId),
-                    child: const Text('重试'),
-                  ),
-                ],
-              ),
-            );
-          }
-          return ListView.builder(
-            padding: EdgeInsets.only(
-              left: AppSpacing.lg,
-              top: AppSpacing.lg,
-              right: AppSpacing.lg,
-              bottom: glassBottomContentInset(context, min: AppSpacing.lg),
-            ),
-            itemCount: songs.length,
-            itemBuilder: (context, index) {
-              final song = songs[index].toSong();
-              return SongListItem(
-                song: song,
-                onTap: () {
-                  context.read<PlayerProvider>().playOnlinePlaylist(
-                    songs.map((e) => e.toSong()).toList(),
-                    index,
-                  );
-                },
-                onMoreTap: () {},
+          builder: (context, kugouProvider, child) {
+            if (kugouProvider.isLoading) {
+              return const Center(child: M3ELoadingIndicator());
+            }
+            final songs = kugouProvider.rankSongs;
+            if (songs.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('暂无数据'),
+                    ElevatedButton(
+                      onPressed: () => context
+                          .read<KugouProvider>()
+                          .getRankSongs(rankId: widget.rankId),
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
               );
-            },
-          );
-        },
-      ),
+            }
+            return ListView.builder(
+              padding: EdgeInsets.only(
+                left: AppSpacing.lg,
+                top: AppSpacing.lg,
+                right: AppSpacing.lg,
+                bottom: glassBottomContentInset(context, min: AppSpacing.lg),
+              ),
+              itemCount: songs.length,
+              itemBuilder: (context, index) {
+                final song = songs[index].toSong();
+                return SongListItem(
+                  song: song,
+                  onTap: () {
+                    context.read<PlayerProvider>().playOnlinePlaylist(
+                      songs.map((e) => e.toSong()).toList(),
+                      index,
+                    );
+                  },
+                  onMoreTap: () {},
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

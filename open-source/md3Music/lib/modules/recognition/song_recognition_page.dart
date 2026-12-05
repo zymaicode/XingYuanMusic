@@ -53,17 +53,22 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
 
   /// 麦克风下拉条目。**稳定实例**，只在设备列表或选中项变化时整体重建
   /// （M3EDropdownMenu 以列表同一性判断是否 setItems）。
-  List<M3EDropdownItem<String>> _inputDeviceItems =
-      _buildInputDeviceItems(const <WindowsAudioInputDevice>[], null);
+  List<M3EDropdownItem<String>> _inputDeviceItems = _buildInputDeviceItems(
+    const <WindowsAudioInputDevice>[],
+    null,
+  );
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
   /// 录音采样率（44100Hz，安卓原生支持率）
   static const int _recordSampleRate = 44100;
+
   /// 目标采样率（酷狗指纹接口要求 8000Hz）
   static const int _targetSampleRate = 8000;
+
   /// 每段录制时长（秒）
   static const int _segmentDuration = 8;
+
   /// 最大总录制时长（秒），56s = 7 轮（每轮 8s）
   static const int _maxTotalDuration = 56;
 
@@ -71,7 +76,9 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
   void initState() {
     super.initState();
     // 监听悬浮窗识曲状态变化（开启/关闭）刷新入口按钮
-    FloatingRecognitionService.instance.addListener(_onFloatingRecognitionChanged);
+    FloatingRecognitionService.instance.addListener(
+      _onFloatingRecognitionChanged,
+    );
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -116,16 +123,10 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
   ) {
     final selectedId = selected?.id ?? '';
     return [
-      M3EDropdownItem(
-        label: '跟随系统默认',
-        value: '',
-        selected: selectedId.isEmpty,
-      ),
+      M3EDropdownItem(label: '跟随系统默认', value: '', selected: selectedId.isEmpty),
       for (final device in devices)
         M3EDropdownItem(
-          label: device.isSystemDefault
-              ? '${device.name}（系统默认）'
-              : device.name,
+          label: device.isSystemDefault ? '${device.name}（系统默认）' : device.name,
           value: device.id,
           selected: device.id == selectedId,
         ),
@@ -133,8 +134,10 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
   }
 
   void _rebuildInputDeviceItems() {
-    _inputDeviceItems =
-        _buildInputDeviceItems(_inputDevices, _selectedInputDevice);
+    _inputDeviceItems = _buildInputDeviceItems(
+      _inputDevices,
+      _selectedInputDevice,
+    );
   }
 
   void _onFloatingRecognitionChanged() {
@@ -143,7 +146,9 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
 
   @override
   void dispose() {
-    FloatingRecognitionService.instance.removeListener(_onFloatingRecognitionChanged);
+    FloatingRecognitionService.instance.removeListener(
+      _onFloatingRecognitionChanged,
+    );
     _pulseController.dispose();
     _recorder.dispose();
     super.dispose();
@@ -174,15 +179,17 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
     if (!isWindowsDesktop) {
       try {
         final session = await AudioSession.instance;
-        await session.configure(const AudioSessionConfiguration(
-          avAudioSessionCategory: AVAudioSessionCategory.playAndRecord,
-          avAudioSessionMode: AVAudioSessionMode.defaultMode,
-          androidAudioAttributes: AndroidAudioAttributes(
-            contentType: AndroidAudioContentType.music,
-            usage: AndroidAudioUsage.media,
+        await session.configure(
+          const AudioSessionConfiguration(
+            avAudioSessionCategory: AVAudioSessionCategory.playAndRecord,
+            avAudioSessionMode: AVAudioSessionMode.defaultMode,
+            androidAudioAttributes: AndroidAudioAttributes(
+              contentType: AndroidAudioContentType.music,
+              usage: AndroidAudioUsage.media,
+            ),
+            androidWillPauseWhenDucked: false,
           ),
-          androidWillPauseWhenDucked: false,
-        ));
+        );
       } catch (_) {}
     }
 
@@ -207,15 +214,19 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
     if (elapsed >= _maxTotalDuration) {
       await _stopLoop();
       if (_result == null && _error == null) {
-        setState(() => _error = _usesSystemAudio
-            ? '未识别出系统声音：请确认有音乐正在播放（DRM 保护音轨与独占模式播放无法内录）'
-            : '未能识别出歌曲，请换个环境重试');
+        setState(
+          () => _error = _usesSystemAudio
+              ? '未识别出系统声音：请确认有音乐正在播放（DRM 保护音轨与独占模式播放无法内录）'
+              : '未能识别出歌曲，请换个环境重试',
+        );
       }
       return;
     }
 
     _attemptCount++;
-    print('[SongRecognition] === 第 $_attemptCount 轮，已用 ${elapsed}s / ${_maxTotalDuration}s ===');
+    print(
+      '[SongRecognition] === 第 $_attemptCount 轮，已用 ${elapsed}s / ${_maxTotalDuration}s ===',
+    );
 
     if (_usesSystemAudio) {
       await _systemAudioSegment();
@@ -223,7 +234,8 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
     }
 
     final dir = await getTemporaryDirectory();
-    final filePath = '${dir.path}/recording_${DateTime.now().millisecondsSinceEpoch}.wav';
+    final filePath =
+        '${dir.path}/recording_${DateTime.now().millisecondsSinceEpoch}.wav';
     if (!await _startRecorder(filePath)) return;
 
     setState(() {
@@ -338,9 +350,11 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
           ),
           path: filePath,
         );
-        print('[SongRecognition] windows capture '
-            '${format.sampleRate}Hz/${format.channels}ch '
-            'device=${selected?.name ?? 'system-default'}');
+        print(
+          '[SongRecognition] windows capture '
+          '${format.sampleRate}Hz/${format.channels}ch '
+          'device=${selected?.name ?? 'system-default'}',
+        );
         return true;
       } catch (e) {
         lastError = e;
@@ -362,7 +376,8 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
       if (mounted) {
         setState(() {
           _isLooping = false;
-          _error = '无法开始内录：未找到默认播放设备；'
+          _error =
+              '无法开始内录：未找到默认播放设备；'
               'DRM 保护音轨或独占模式播放同样无法采集';
         });
       }
@@ -455,16 +470,22 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
       if (rustResult != null) {
         pcmData = rustResult.pcm;
         maxAmplitude = rustResult.maxAmplitude;
-        print('[SongRecognition] rust pcm: len=${pcmData.length} (${_targetSampleRate}Hz) maxAmp=$maxAmplitude');
+        print(
+          '[SongRecognition] rust pcm: len=${pcmData.length} (${_targetSampleRate}Hz) maxAmp=$maxAmplitude',
+        );
       } else {
         // 降级：Dart 实现（原逻辑）
         var rawPcm = isWavContainer ? _extractPcmFromWav(bytes) : bytes;
         final channels = wavInfo?.channels ?? 1;
         if (channels > 1) rawPcm = downmixToMono(rawPcm, channels);
-        print('[SongRecognition] bytes=${bytes.length}, '
-            'rawPcm=${rawPcm.length} (${fromHz}Hz/${channels}ch)');
+        print(
+          '[SongRecognition] bytes=${bytes.length}, '
+          'rawPcm=${rawPcm.length} (${fromHz}Hz/${channels}ch)',
+        );
         pcmData = downsamplePcm(rawPcm, fromHz, _targetSampleRate);
-        print('[SongRecognition] dart pcm fallback: ${pcmData.length} bytes (${_targetSampleRate}Hz)');
+        print(
+          '[SongRecognition] dart pcm fallback: ${pcmData.length} bytes (${_targetSampleRate}Hz)',
+        );
         maxAmplitude = computeMaxAmplitude(pcmData);
         if (maxAmplitude >= kSilenceAmplitudeThreshold) {
           pcmData = normalizeGain(pcmData, maxAmplitude);
@@ -542,8 +563,9 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
   Widget build(BuildContext context) {
     // 悬浮窗运行中时同步最新主题色（跟随设置页莫奈/动态取色）
     if (FloatingRecognitionService.instance.isActive) {
-      FloatingRecognitionService.instance
-          .pushThemeColors(Theme.of(context).colorScheme);
+      FloatingRecognitionService.instance.pushThemeColors(
+        Theme.of(context).colorScheme,
+      );
     }
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -556,10 +578,7 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
         return Scaffold(
           extendBodyBehindAppBar: glass,
           // 与听书页同款 ScrollAwareAppBar（遮罩无断层，返回键自动玻璃化）。
-          appBar: ScrollAwareAppBar(
-            title: '听歌识曲',
-            opaque: true,
-          ),
+          appBar: ScrollAwareAppBar(title: '听歌识曲', opaque: true),
           // 悬浮播放器宿主统一承载：二级形态渲染悬浮条，一级 Tab 形态自动退化
           // 交由主脚手架底部常驻 MiniPlayer（复用 isSecondaryRoutePage 路由栈判据）
           body: SecondaryMiniPlayerHost(
@@ -572,46 +591,44 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
 
   Widget _buildRecognitionBody(ColorScheme colorScheme, TextTheme textTheme) {
     return Column(
-        children: [
-          // 与听书页同口径：内容紧贴栏底，遮罩平滑渐隐无断层。
-          SizedBox(height: glassTopContentInsetWithMask(context)),
-          // 悬浮窗识曲依赖 Android 悬浮窗权限 + MediaProjection，桌面端不出现
-          if (supportsFloatingSongRecognition)
-            _buildFloatingEntry(colorScheme, textTheme),
-          if (isWindowsDesktop) _buildAudioSourceSelector(),
-          // 设备选择只对麦克风有意义；内录固定跟随默认播放设备
-          if (isWindowsDesktop && !_usesSystemAudio)
-            _buildInputDeviceSelector(),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 48,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const SizedBox(height: 32),
-                        _buildPulseCircle(colorScheme),
-                        const SizedBox(height: 32),
-                        _buildStatusText(textTheme, colorScheme),
-                        const SizedBox(height: 32),
-                        if (_result != null)
-                          _buildResult(colorScheme, textTheme),
-                        if (_error != null) _buildError(colorScheme, textTheme),
-                      ],
-                    ),
+      children: [
+        // 与听书页同口径：内容紧贴栏底，遮罩平滑渐隐无断层。
+        SizedBox(height: glassTopContentInsetWithMask(context)),
+        // 悬浮窗识曲依赖 Android 悬浮窗权限 + MediaProjection，桌面端不出现
+        if (supportsFloatingSongRecognition)
+          _buildFloatingEntry(colorScheme, textTheme),
+        if (isWindowsDesktop) _buildAudioSourceSelector(),
+        // 设备选择只对麦克风有意义；内录固定跟随默认播放设备
+        if (isWindowsDesktop && !_usesSystemAudio) _buildInputDeviceSelector(),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - 48,
                   ),
-                );
-              },
-            ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 32),
+                      _buildPulseCircle(colorScheme),
+                      const SizedBox(height: 32),
+                      _buildStatusText(textTheme, colorScheme),
+                      const SizedBox(height: 32),
+                      if (_result != null) _buildResult(colorScheme, textTheme),
+                      if (_error != null) _buildError(colorScheme, textTheme),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
-        ],
-      );
+        ),
+      ],
+    );
   }
 
   /// 悬浮窗识曲入口按钮（顶部横幅）。
@@ -687,11 +704,13 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
           selectedIndex: _source == RecognitionAudioSource.system ? 1 : 0,
           onSelectedIndexChanged: (index) {
             if (index == null) return;
-            unawaited(_selectAudioSource(
-              index == 1
-                  ? RecognitionAudioSource.system
-                  : RecognitionAudioSource.microphone,
-            ));
+            unawaited(
+              _selectAudioSource(
+                index == 1
+                    ? RecognitionAudioSource.system
+                    : RecognitionAudioSource.microphone,
+              ),
+            );
           },
         ),
       ),
@@ -792,8 +811,8 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
           color: _isRecording
               ? colorScheme.error
               : _isLooping
-                  ? colorScheme.tertiary
-                  : colorScheme.primaryContainer,
+              ? colorScheme.tertiary
+              : colorScheme.primaryContainer,
           boxShadow: _isRecording
               ? [
                   BoxShadow(
@@ -806,13 +825,15 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
         ),
         child: Center(
           child: Icon(
-            _isRecording ? Icons.mic : (_isLooping ? Icons.stop : Icons.mic_none),
+            _isRecording
+                ? Icons.mic
+                : (_isLooping ? Icons.stop : Icons.mic_none),
             size: 56,
             color: _isRecording
                 ? colorScheme.onError
                 : _isLooping
-                    ? colorScheme.onTertiary
-                    : colorScheme.onPrimaryContainer,
+                ? colorScheme.onTertiary
+                : colorScheme.onPrimaryContainer,
           ),
         ),
       ),
@@ -855,9 +876,24 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
       audioInfo = data;
     }
 
-    final songName = extractField(audioInfo, ['songname', 'song_name', 'name', 'SongName']) ?? '未知歌曲';
-    final artist = extractField(audioInfo, ['singername', 'singer_name', 'artist', 'SingerName']) ?? '未知歌手';
-    final albumName = extractField(audioInfo, ['album_name', 'AlbumName', 'albumname']) ?? '';
+    final songName =
+        extractField(audioInfo, [
+          'songname',
+          'song_name',
+          'name',
+          'SongName',
+        ]) ??
+        '未知歌曲';
+    final artist =
+        extractField(audioInfo, [
+          'singername',
+          'singer_name',
+          'artist',
+          'SingerName',
+        ]) ??
+        '未知歌手';
+    final albumName =
+        extractField(audioInfo, ['album_name', 'AlbumName', 'albumname']) ?? '';
     final score = audioInfo?['score']?.toString() ?? '';
     // 封面 URL（与播放逻辑中的字段顺序一致），union_cover 可能带 {size} 占位符
     final coverUrl = extractCoverUrl(audioInfo);
@@ -875,13 +911,17 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
         const SizedBox(height: 4),
         Text(
           artist,
-          style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+          style: textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
         ),
         if (albumName.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
             albumName,
-            style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],
@@ -911,14 +951,19 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
               if (score.isNotEmpty) ...[
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '匹配度 $score',
-                    style: textTheme.labelSmall?.copyWith(color: colorScheme.primary),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colorScheme.primary,
+                    ),
                   ),
                 ),
               ],
@@ -964,7 +1009,11 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
       width: 96,
       height: 96,
       color: colorScheme.surfaceContainerHighest,
-      child: Icon(Icons.music_note, color: colorScheme.onSurfaceVariant, size: 32),
+      child: Icon(
+        Icons.music_note,
+        color: colorScheme.onSurfaceVariant,
+        size: 32,
+      ),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -983,9 +1032,15 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
 
   Uint8List _extractPcmFromWav(List<int> bytes) {
     if (bytes.length < 44) return Uint8List.fromList(bytes);
-    if (bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46) {
+    if (bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46) {
       for (int i = 12; i < bytes.length - 4; i++) {
-        if (bytes[i] == 0x64 && bytes[i + 1] == 0x61 && bytes[i + 2] == 0x74 && bytes[i + 3] == 0x61) {
+        if (bytes[i] == 0x64 &&
+            bytes[i + 1] == 0x61 &&
+            bytes[i + 2] == 0x74 &&
+            bytes[i + 3] == 0x61) {
           final pcmStart = i + 8;
           if (pcmStart < bytes.length) {
             return Uint8List.fromList(bytes.sublist(pcmStart));
@@ -1013,7 +1068,9 @@ class _SongRecognitionPageState extends State<SongRecognitionPage>
             Expanded(
               child: Text(
                 _error!,
-                style: textTheme.bodyMedium?.copyWith(color: colorScheme.onErrorContainer),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onErrorContainer,
+                ),
               ),
             ),
           ],

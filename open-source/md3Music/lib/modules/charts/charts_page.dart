@@ -100,9 +100,8 @@ class _ChartsPageState extends State<ChartsPage> {
             icon: Icons.trending_up,
             title: '暂无排行榜数据',
             action: FilledButton.tonal(
-              onPressed: () => context.read<KugouProvider>().getRankList(
-                forceRefresh: true,
-              ),
+              onPressed: () =>
+                  context.read<KugouProvider>().getRankList(forceRefresh: true),
               child: const Text('重试'),
             ),
           );
@@ -114,121 +113,119 @@ class _ChartsPageState extends State<ChartsPage> {
             memoryKey: 'tv/charts-board',
             horizontalEdge: DpadEdgeBehavior.leave,
             child: ListView.builder(
-            controller: _scrollController,
-            // 液态玻璃：显式 padding 关掉了自动补白，这里补顶栏与底栏让位。
-            // 顶部留白与发现页二级页同口径：顶栏高 + 2×遮罩 overhang，
-            // 首行从遮罩完全透明处开始，不被半透明渐隐区压暗。
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              glassTopContentInsetWithMask(context),
-              AppSpacing.lg,
-              glassBottomContentInset(context, min: AppSpacing.lg),
-            ),
-            itemCount: ranks.ranks.length,
-            itemBuilder: (context, i) {
-              final rank = ranks.ranks[i];
-              // tv: 榜单行的动作抽成一份，InkWell 与遥控停点共用同一个入口，
-              // 避免两处各写一遍后语义漂移。
-              void openRank() => AdaptiveNav.openDetail(
-                context,
-                (_) => _RankSongPage(
-                    rankId: rank.id,
-                    rankName: rank.name),
-              );
-              final row = Container(
-                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                decoration: BoxDecoration(
-                  borderRadius: AppRadius.lgAll,
-                  color: cs.surfaceContainerLow,
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
+              controller: _scrollController,
+              // 液态玻璃：显式 padding 关掉了自动补白，这里补顶栏与底栏让位。
+              // 顶部留白与发现页二级页同口径：顶栏高 + 2×遮罩 overhang，
+              // 首行从遮罩完全透明处开始，不被半透明渐隐区压暗。
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                glassTopContentInsetWithMask(context),
+                AppSpacing.lg,
+                glassBottomContentInset(context, min: AppSpacing.lg),
+              ),
+              itemCount: ranks.ranks.length,
+              itemBuilder: (context, i) {
+                final rank = ranks.ranks[i];
+                // tv: 榜单行的动作抽成一份，InkWell 与遥控停点共用同一个入口，
+                // 避免两处各写一遍后语义漂移。
+                void openRank() => AdaptiveNav.openDetail(
+                  context,
+                  (_) => _RankSongPage(rankId: rank.id, rankName: rank.name),
+                );
+                final row = Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  decoration: BoxDecoration(
                     borderRadius: AppRadius.lgAll,
-                    onTap: openRank,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.md,
-                      ),
-                      child: Row(
-                        children: [
-                          // 排名徽章
-                          Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: i < 3
-                                  ? cs.primary.withValues(alpha: 0.12)
-                                  : cs.surfaceContainerHighest,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${i + 1}',
-                              style: tt.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                    color: cs.surfaceContainerLow,
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: AppRadius.lgAll,
+                      onTap: openRank,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.md,
+                        ),
+                        child: Row(
+                          children: [
+                            // 排名徽章
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
                                 color: i < 3
-                                    ? cs.primary
-                                    : cs.onSurfaceVariant,
+                                    ? cs.primary.withValues(alpha: 0.12)
+                                    : cs.surfaceContainerHighest,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                '${i + 1}',
+                                style: tt.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: i < 3
+                                      ? cs.primary
+                                      : cs.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                          const Gap(AppSpacing.md),
-                          // 封面
-                          ClipRRect(
-                            borderRadius: AppRadius.mdAll,
-                            child: SizedBox(
-                              width: 52,
-                              height: 52,
-                              child: rank.coverUrl != null
-                                  ? CachedNetworkImage(
-                                      imageUrl: rank.coverUrl!,
-                                      memCacheWidth: 156,
-                                      memCacheHeight: 156,
-                                      fit: BoxFit.cover,
-                                    )
-                                  : Container(
-                                      color: cs.surfaceContainerHighest,
-                                      child: Icon(
-                                        Icons.album,
-                                        color: cs.onSurfaceVariant,
-                                        size: 24,
+                            const Gap(AppSpacing.md),
+                            // 封面
+                            ClipRRect(
+                              borderRadius: AppRadius.mdAll,
+                              child: SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: rank.coverUrl != null
+                                    ? CachedNetworkImage(
+                                        imageUrl: rank.coverUrl!,
+                                        memCacheWidth: 156,
+                                        memCacheHeight: 156,
+                                        fit: BoxFit.cover,
+                                      )
+                                    : Container(
+                                        color: cs.surfaceContainerHighest,
+                                        child: Icon(
+                                          Icons.album,
+                                          color: cs.onSurfaceVariant,
+                                          size: 24,
+                                        ),
                                       ),
-                                    ),
-                            ),
-                          ),
-                          const Gap(AppSpacing.md),
-                          // 标题
-                          Expanded(
-                            child: Text(
-                              rank.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            color: cs.onSurfaceVariant.withValues(alpha: 0.5),
-                            size: 22,
-                          ),
-                        ],
+                            const Gap(AppSpacing.md),
+                            // 标题
+                            Expanded(
+                              child: Text(
+                                rank.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tt.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+                              size: 22,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-              // tv: 行单停点（OK = 进入榜单页）。裸 InkWell 行遥控无反馈（2026-10-08）。
-              return TvCardFocus(
-                onSelect: openRank,
-                debugLabel: 'charts-board-row',
-                child: row,
-              );
-            },
-          ),
+                );
+                // tv: 行单停点（OK = 进入榜单页）。裸 InkWell 行遥控无反馈（2026-10-08）。
+                return TvCardFocus(
+                  onSelect: openRank,
+                  debugLabel: 'charts-board-row',
+                  child: row,
+                );
+              },
+            ),
           ),
         );
       },
@@ -245,9 +242,8 @@ class _ChartsPageState extends State<ChartsPage> {
             icon: Icons.trending_up,
             title: '暂无排行榜数据',
             action: FilledButton.tonal(
-              onPressed: () => context.read<KugouProvider>().getRankList(
-                forceRefresh: true,
-              ),
+              onPressed: () =>
+                  context.read<KugouProvider>().getRankList(forceRefresh: true),
               child: const Text('重试'),
             ),
           );
@@ -261,31 +257,31 @@ class _ChartsPageState extends State<ChartsPage> {
             memoryKey: 'tv/charts-grid-1',
             horizontalEdge: DpadEdgeBehavior.leave,
             child: PinchableGridView(
-            controller: _scrollController,
-            // 液态玻璃：显式 padding 关掉了自动补白，这里补顶栏与底栏让位。
-            // 顶部留白与发现页二级页同口径：顶栏高 + 2×遮罩 overhang。
-            padding: EdgeInsets.only(
-              left: AppSpacing.md,
-              top: glassTopContentInsetWithMask(context),
-              right: AppSpacing.md,
-              bottom: glassBottomContentInset(context, min: AppSpacing.sm),
+              controller: _scrollController,
+              // 液态玻璃：显式 padding 关掉了自动补白，这里补顶栏与底栏让位。
+              // 顶部留白与发现页二级页同口径：顶栏高 + 2×遮罩 overhang。
+              padding: EdgeInsets.only(
+                left: AppSpacing.md,
+                top: glassTopContentInsetWithMask(context),
+                right: AppSpacing.md,
+                bottom: glassBottomContentInset(context, min: AppSpacing.sm),
+              ),
+              spacing: 12.0,
+              childAspectRatio: 0.78,
+              itemCount: ranks.ranks.length,
+              itemBuilder: (context, i) {
+                final rank = ranks.ranks[i];
+                return _RankGridCard(
+                  name: rank.name,
+                  coverUrl: rank.coverUrl,
+                  songCount: rank.songCount,
+                  onTap: () => AdaptiveNav.openDetail(
+                    context,
+                    (_) => _RankSongPage(rankId: rank.id, rankName: rank.name),
+                  ),
+                );
+              },
             ),
-            spacing: 12.0,
-            childAspectRatio: 0.78,
-            itemCount: ranks.ranks.length,
-            itemBuilder: (context, i) {
-              final rank = ranks.ranks[i];
-              return _RankGridCard(
-                name: rank.name,
-                coverUrl: rank.coverUrl,
-                songCount: rank.songCount,
-                onTap: () => AdaptiveNav.openDetail(context,
-                  (_) =>
-                        _RankSongPage(rankId: rank.id, rankName: rank.name),
-                ),
-              );
-            },
-          ),
           ),
         );
       },
@@ -336,7 +332,12 @@ class _RankGridCard extends StatelessWidget {
                     : _buildPlaceholder(colorScheme),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.sm),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -458,69 +459,69 @@ class _RankSongPageState extends State<_RankSongPage> {
       ),
       body: SecondaryMiniPlayerHost(
         child: _isLoading
-          ? const Center(child: M3ELoadingIndicator())
-          : Selector<KugouProvider, List<KugouSongDetail>>(
-              selector: (_, kugou) => kugou.rankSongs,
-              builder: (context, songs, _) {
-                if (songs.isEmpty) {
-                  return AppEmptyState(
-                    icon: Icons.music_off,
-                    title: '暂无数据',
-                    action: FilledButton.tonal(
-                      onPressed: () async {
-                        setState(() => _isLoading = true);
-                        await context.read<KugouProvider>().getRankSongs(
-                          rankId: widget.rankId,
-                          forceRefresh: true,
+            ? const Center(child: M3ELoadingIndicator())
+            : Selector<KugouProvider, List<KugouSongDetail>>(
+                selector: (_, kugou) => kugou.rankSongs,
+                builder: (context, songs, _) {
+                  if (songs.isEmpty) {
+                    return AppEmptyState(
+                      icon: Icons.music_off,
+                      title: '暂无数据',
+                      action: FilledButton.tonal(
+                        onPressed: () async {
+                          setState(() => _isLoading = true);
+                          await context.read<KugouProvider>().getRankSongs(
+                            rankId: widget.rankId,
+                            forceRefresh: true,
+                          );
+                          if (mounted) setState(() => _isLoading = false);
+                        },
+                        child: const Text('重试'),
+                      ),
+                    );
+                  }
+                  return TvScrollRegion(
+                    memoryKey: 'tv/charts-rank-songs',
+                    horizontalEdge: DpadEdgeBehavior.leave,
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      // 左右补 6：SongListItem 自带 10dp 内衬，6+10=16 才是页面边距；
+                      // 原来给 16 会变成 26（双重缩进），与其它列表页不一致。
+                      //
+                      // 顶部：玻璃态叠加「顶栏高 + 2×遮罩 overhang」，首行从遮罩
+                      // 完全透明处开始、不被半透明渐隐区压暗（与排行榜根页、发现页
+                      // 二级页同口径）；玻璃关闭时该 helper 返回 0，顶部仍是原来的
+                      // AppSpacing.lg，逐像素不变。
+                      //
+                      // 底部**保持原样**：显式 padding 会关掉 ScrollView 对
+                      // MediaQuery 的自动补白，故系统手势条高度仍要显式相加；
+                      // 玻璃态的悬浮胶囊预留也由宿主注入在 padding.bottom 里，
+                      // 这里读到的就是含预留后的值，不能再叠一次。
+                      padding: EdgeInsets.fromLTRB(
+                        6,
+                        // 玻璃态用完整内衬（顶栏总高 + 2×遮罩 overhang）替换原来的
+                        // 16dp：两者相加会让首行落到栏底外多出一段无用留白。
+                        _listTopInset,
+                        6,
+                        AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      itemCount: songs.length,
+                      itemBuilder: (context, i) {
+                        final song = songs[i].toSong();
+                        return SongListItem(
+                          song: song,
+                          onTap: () =>
+                              context.read<PlayerProvider>().playOnlinePlaylist(
+                                songs.map((e) => e.toSong()).toList(),
+                                i,
+                              ),
+                          onMoreTap: () {},
                         );
-                        if (mounted) setState(() => _isLoading = false);
                       },
-                      child: const Text('重试'),
                     ),
                   );
-                }
-                return TvScrollRegion(
-                  memoryKey: 'tv/charts-rank-songs',
-                  horizontalEdge: DpadEdgeBehavior.leave,
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    // 左右补 6：SongListItem 自带 10dp 内衬，6+10=16 才是页面边距；
-                    // 原来给 16 会变成 26（双重缩进），与其它列表页不一致。
-                    //
-                    // 顶部：玻璃态叠加「顶栏高 + 2×遮罩 overhang」，首行从遮罩
-                    // 完全透明处开始、不被半透明渐隐区压暗（与排行榜根页、发现页
-                    // 二级页同口径）；玻璃关闭时该 helper 返回 0，顶部仍是原来的
-                    // AppSpacing.lg，逐像素不变。
-                    //
-                    // 底部**保持原样**：显式 padding 会关掉 ScrollView 对
-                    // MediaQuery 的自动补白，故系统手势条高度仍要显式相加；
-                    // 玻璃态的悬浮胶囊预留也由宿主注入在 padding.bottom 里，
-                    // 这里读到的就是含预留后的值，不能再叠一次。
-                    padding: EdgeInsets.fromLTRB(
-                      6,
-                      // 玻璃态用完整内衬（顶栏总高 + 2×遮罩 overhang）替换原来的
-                      // 16dp：两者相加会让首行落到栏底外多出一段无用留白。
-                      _listTopInset,
-                      6,
-                      AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    itemCount: songs.length,
-                    itemBuilder: (context, i) {
-                      final song = songs[i].toSong();
-                      return SongListItem(
-                        song: song,
-                        onTap: () =>
-                            context.read<PlayerProvider>().playOnlinePlaylist(
-                              songs.map((e) => e.toSong()).toList(),
-                              i,
-                            ),
-                        onMoreTap: () {},
-                      );
-                    },
-                ),
-                );
-              },
-            ),
+                },
+              ),
       ),
     );
   }

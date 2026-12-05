@@ -41,23 +41,25 @@ class _LicenseViewPageState extends State<LicenseViewPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(leading: glassBackLeading(context), title: const Text('本应用许可证')),
+      appBar: AppBar(
+        leading: glassBackLeading(context),
+        title: const Text('本应用许可证'),
+      ),
       body: ContentWidth(
         maxWidth: AppLayout.readableMaxWidth,
         child: _error != null
-          ? Center(child: Text(_error!))
-          : _text.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  child: SelectableText(
-                    _text,
-                    contextMenuBuilder: buildAppTextContextMenu,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      height: 1.5),
-                    ),
-                  ),
+            ? Center(child: Text(_error!))
+            : _text.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: SelectableText(
+                  _text,
+                  contextMenuBuilder: buildAppTextContextMenu,
+                  style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
                 ),
+              ),
+      ),
     );
   }
 }

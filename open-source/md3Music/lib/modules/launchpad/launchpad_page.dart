@@ -115,10 +115,12 @@ class _LaunchPadPageState extends State<LaunchPadPage> {
     final tabs = tabConfig.allTabs
         .where((t) => t.id != 'user' && t.id != 'launchpad')
         .toList();
-    final pinned =
-        tabs.where((t) => !tabConfig.hiddenTabs.contains(t.id)).toList();
-    final unpinned =
-        tabs.where((t) => tabConfig.hiddenTabs.contains(t.id)).toList();
+    final pinned = tabs
+        .where((t) => !tabConfig.hiddenTabs.contains(t.id))
+        .toList();
+    final unpinned = tabs
+        .where((t) => tabConfig.hiddenTabs.contains(t.id))
+        .toList();
 
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
@@ -159,7 +161,11 @@ class _LaunchPadPageState extends State<LaunchPadPage> {
               _buildGrid(tabConfig, unpinned, minColumns),
             ],
             if (pinned.isNotEmpty) ...[
-              _buildSectionHeader('已固定', pinned.length, first: unpinned.isEmpty),
+              _buildSectionHeader(
+                '已固定',
+                pinned.length,
+                first: unpinned.isEmpty,
+              ),
               _buildGrid(tabConfig, pinned, minColumns),
             ],
             // 玻璃模式下底部还要让出悬浮 Dock 与悬浮播放器（取较大者）。
@@ -195,29 +201,38 @@ class _LaunchPadPageState extends State<LaunchPadPage> {
         ),
         child: Row(
           children: [
-            Text(title,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                      color: cs.onSurface,
-                    )),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+                color: cs.onSurface,
+              ),
+            ),
             const Gap(AppSpacing.sm),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xxs),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xxs,
+              ),
               decoration: ShapeDecoration(
                 color: cs.surfaceContainerHighest,
                 shape: const StadiumBorder(),
               ),
-              child: Text('$count',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      )),
+              child: Text(
+                '$count',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             const Gap(AppSpacing.md),
             Expanded(
-              child: Divider(color: cs.outlineVariant.withValues(alpha: 0.6), height: 1),
+              child: Divider(
+                color: cs.outlineVariant.withValues(alpha: 0.6),
+                height: 1,
+              ),
             ),
           ],
         ),
@@ -225,15 +240,23 @@ class _LaunchPadPageState extends State<LaunchPadPage> {
     );
   }
 
-  Widget _buildGrid(TabConfigProvider tabConfig, List<TabItem> items, int minColumns) {
+  Widget _buildGrid(
+    TabConfigProvider tabConfig,
+    List<TabItem> items,
+    int minColumns,
+  ) {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       sliver: SliverLayoutBuilder(
         builder: (context, constraints) {
           // 列数仍按宽度自适应（不动壁纸模式的布局口径）；只把格子改成
           // 正方形（宽=高），外观回到一周前大色块那种高度，间距 12。
-          final columns = gridColumnsForWidth(constraints.crossAxisExtent,
-              targetExtent: 148, min: minColumns, max: 7);
+          final columns = gridColumnsForWidth(
+            constraints.crossAxisExtent,
+            targetExtent: 148,
+            min: minColumns,
+            max: 7,
+          );
           return SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
@@ -245,20 +268,20 @@ class _LaunchPadPageState extends State<LaunchPadPage> {
               final tab = items[i];
               final hidden = tabConfig.hiddenTabs.contains(tab.id);
               return LaunchPadCard(
-            icon: homeTabIcon(tab.id),
-            label: tab.label,
-            hidden: hidden,
-            onTap: hidden
-                ? () => widget.onTabOpened(tab.id)
-                : () => widget.onTabSelected(tab.id),
-            onLongPressStart: () => _onLongPressStart(tab.id, hidden),
-            onLongPressEnd: () => _onLongPressEnd(tab.id),
+                icon: homeTabIcon(tab.id),
+                label: tab.label,
+                hidden: hidden,
+                onTap: hidden
+                    ? () => widget.onTabOpened(tab.id)
+                    : () => widget.onTabSelected(tab.id),
+                onLongPressStart: () => _onLongPressStart(tab.id, hidden),
+                onLongPressEnd: () => _onLongPressEnd(tab.id),
+              );
+            }, childCount: items.length),
           );
-        }, childCount: items.length),
-      );
-    },
+        },
       ),
-  );
+    );
   }
 }
 

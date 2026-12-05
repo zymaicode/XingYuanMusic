@@ -51,6 +51,7 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
   String? _error;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+
   /// 批量删除多选模式：true 时列表进入勾选态（按当前过滤列表下标选中）。
   bool _isSelectMode = false;
   final Set<int> _selectedIndices = {};
@@ -58,6 +59,7 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
   /// 云盘已用容量（按列表条目 filesize 求和）与云端歌曲总数。
   int _usedBytes = 0;
   int _cloudTotal = 0;
+
   /// 云盘总配额（get_list 响应内嵌配额字段时才有值；未见字段则只显示已用）。
   int? _quotaBytes;
 
@@ -68,8 +70,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
 
   /// tv: 上传菜单弹层首项（从音乐库选择）的焦点节点。弹层此前漏接首焦点，
   /// TV 上打开后遥控无任何落点。
-  final FocusNode _tvUploadMenuFirstNode =
-      FocusNode(debugLabel: 'upload_menu_pick_songs');
+  final FocusNode _tvUploadMenuFirstNode = FocusNode(
+    debugLabel: 'upload_menu_pick_songs',
+  );
 
   @override
   void initState() {
@@ -145,8 +148,11 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
       int? serverMax;
       int? serverCount;
       for (int page = 1; page <= maxPages; page++) {
-        final result =
-            await api.getUserCloud(page: page, pagesize: pageSize, noCache: true);
+        final result = await api.getUserCloud(
+          page: page,
+          pagesize: pageSize,
+          noCache: true,
+        );
         if (!mounted) return;
 
         if (result == null) {
@@ -172,8 +178,7 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
           final dm = _asMap(data);
           serverUsed = _intOf(dm?['used_size']);
           serverMax = _intOf(dm?['max_size']);
-          serverCount =
-              _intOf(dm?['list_count']) ?? _intOf(dm?['total']);
+          serverCount = _intOf(dm?['list_count']) ?? _intOf(dm?['total']);
         }
 
         for (final e in list) {
@@ -244,7 +249,12 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                 return Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.sm),
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        0,
+                        20,
+                        AppSpacing.sm,
+                      ),
                       child: Row(
                         children: [
                           Text(
@@ -261,7 +271,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                                   } else {
                                     selected.addAll(
                                       List.generate(
-                                          localSongs.length, (i) => i),
+                                        localSongs.length,
+                                        (i) => i,
+                                      ),
                                     );
                                   }
                                 });
@@ -275,13 +287,11 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                           else
                             Text(
                               '长按可多选',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
                           const Gap(AppSpacing.sm),
@@ -289,13 +299,11 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                             inSelectMode
                                 ? '已选 ${selected.length} 首'
                                 : '${localSongs.length} 首',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                           ),
                         ],
@@ -323,9 +331,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                                         .textTheme
                                         .bodyMedium
                                         ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                         ),
                                   ),
                                 ],
@@ -348,9 +356,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                                           });
                                         }
                                       : () {
-                                           Navigator.of(sheetContext).pop();
-                                           _enqueueSongs([song]);
-                                         },
+                                          Navigator.of(sheetContext).pop();
+                                          _enqueueSongs([song]);
+                                        },
                                   onLongPress: inSelectMode
                                       ? null
                                       : () {
@@ -389,14 +397,19 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                       SafeArea(
                         top: false,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.md),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            AppSpacing.xs,
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                          ),
                           child: SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
                               onPressed: () {
-                                final batch = selected.map(
-                                  (i) => localSongs[i],
-                                ).toList();
+                                final batch = selected
+                                    .map((i) => localSongs[i])
+                                    .toList();
                                 Navigator.of(sheetContext).pop();
                                 _enqueueSongs(batch);
                               },
@@ -426,44 +439,42 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
       builder: (sheetContext) {
         return SafeArea(
           child: TvSheetFocus(
-          targetNode: _tvUploadMenuFirstNode,
-          child: Consumer<CloudUploadProvider>(
-            builder: (context, up, _) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    focusNode: _tvUploadMenuFirstNode,
-                    leading: const Icon(Icons.library_music_outlined),
-                    title: const Text('从音乐库选择'),
-                    subtitle: const Text('上传已扫描的本地歌曲，支持多选'),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _showLocalSongPicker();
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.folder_open),
-                    title: const Text('上传文件夹'),
-                    subtitle: const Text('选择文件夹，音频文件全部加入上传队列'),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _uploadFromFolder();
-                    },
-                  ),
-                  const Divider(height: 1),
-                  AppSwitchTile(
-                    value: up.matchEnabled,
-                    onChanged: (v) => up.setMatchEnabled(v),
-                    title: const Text('匹配官方曲库'),
-                    subtitle: const Text(
-                      '上传前按文件哈希匹配，命中后显示官方歌名、歌手与歌词',
+            targetNode: _tvUploadMenuFirstNode,
+            child: Consumer<CloudUploadProvider>(
+              builder: (context, up, _) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      focusNode: _tvUploadMenuFirstNode,
+                      leading: const Icon(Icons.library_music_outlined),
+                      title: const Text('从音乐库选择'),
+                      subtitle: const Text('上传已扫描的本地歌曲，支持多选'),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _showLocalSongPicker();
+                      },
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
+                    ListTile(
+                      leading: const Icon(Icons.folder_open),
+                      title: const Text('上传文件夹'),
+                      subtitle: const Text('选择文件夹，音频文件全部加入上传队列'),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _uploadFromFolder();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    AppSwitchTile(
+                      value: up.matchEnabled,
+                      onChanged: (v) => up.setMatchEnabled(v),
+                      title: const Text('匹配官方曲库'),
+                      subtitle: const Text('上传前按文件哈希匹配，命中后显示官方歌名、歌手与歌词'),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         );
       },
@@ -635,7 +646,6 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
     return null;
   }
 
-
   @override
   Widget build(BuildContext context) {
     // 液态玻璃开关翻转（含冷启动从持久化载入）时本页必须自己重建：
@@ -657,9 +667,7 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
       appBar: glassAppBar(
         context,
         leading: glassBackLeading(context),
-        title: Text(
-          _isSelectMode ? '已选 ${_selectedIndices.length} 首' : '云盘音乐',
-        ),
+        title: Text(_isSelectMode ? '已选 ${_selectedIndices.length} 首' : '云盘音乐'),
         actions: _isSelectMode
             ? [
                 AppIconButton(
@@ -701,9 +709,7 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
                     // 显式 padding 关掉了自动补白，系统净空也要补回来。
                     padding: EdgeInsets.only(
                       top: glass ? _glassTopInset : 0,
-                      bottom: glass
-                          ? MediaQuery.paddingOf(context).bottom
-                          : 0,
+                      bottom: glass ? MediaQuery.paddingOf(context).bottom : 0,
                     ),
                     children: [_buildEmpty()],
                   ),
@@ -829,8 +835,7 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
       if (_selectedIndices.length == _filteredSongs.length) {
         _selectedIndices.clear();
       } else {
-        _selectedIndices
-            .addAll(List.generate(_filteredSongs.length, (i) => i));
+        _selectedIndices.addAll(List.generate(_filteredSongs.length, (i) => i));
       }
     });
   }
@@ -862,10 +867,7 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
             ),
             ListTile(
               leading: Icon(Icons.delete_outline, color: colorScheme.error),
-              title: Text(
-                '删除',
-                style: TextStyle(color: colorScheme.error),
-              ),
+              title: Text('删除', style: TextStyle(color: colorScheme.error)),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 _confirmDelete([song]);
@@ -883,7 +885,12 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.sm),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.lg,
+          AppSpacing.sm,
+        ),
         child: SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
@@ -965,7 +972,10 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
   Widget _buildHeader() {
     if (_cloudTotal <= _songs.length) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
       child: Row(
         children: [
           Flexible(
@@ -974,8 +984,8 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -991,10 +1001,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
       contextMenuBuilder: buildAppTextContextMenu,
       decoration: InputDecoration(
         hintText: '搜索云盘歌曲',
-        hintStyle: Theme.of(context)
-            .textTheme
-            .bodyMedium
-            ?.copyWith(color: colorScheme.onSurfaceVariant),
+        hintStyle: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
         prefixIcon: Icon(
           Icons.search,
           size: 20,
@@ -1068,9 +1077,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
           const Gap(AppSpacing.md),
           Text(
             '没有匹配 "${_searchQuery.trim()}" 的歌曲',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -1091,9 +1100,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
           const Gap(AppSpacing.md),
           Text(
             '云盘暂无音乐',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
           ),
           const Gap(AppSpacing.sm),
           Padding(
@@ -1101,8 +1110,8 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
             child: Text(
               '在酷狗音乐 App 中上传歌曲后即可在此查看',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                  ),
+                color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -1131,9 +1140,9 @@ class _CloudMusicPageState extends State<CloudMusicPage> {
           const Gap(AppSpacing.md),
           Text(
             _error!,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
           const Gap(AppSpacing.lg),

@@ -134,182 +134,184 @@ class _UserAgreementPageState extends State<UserAgreementPage>
         body: ContentWidth(
           maxWidth: AppLayout.readableMaxWidth,
           child: SafeArea(
-          child: Column(
-            children: [
-              if (!widget.isReview) ...[
-                const SizedBox(height: 24),
-                // 顶部图标 + 标题（仅首次启动展示）
-                Icon(
-                  Icons.shield_outlined,
-                  size: 56,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '用户协议',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+            child: Column(
+              children: [
+                if (!widget.isReview) ...[
+                  const SizedBox(height: 24),
+                  // 顶部图标 + 标题（仅首次启动展示）
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 56,
+                    color: colorScheme.primary,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '请在使用本应用前仔细阅读以下用户协议。',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 12),
+                  Text(
+                    '用户协议',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-              ] else
-                const SizedBox(height: 8),
-              // 协议正文（可滚动）
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '用户协议',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 12),
-                      _Clause(
-                        index: '一、',
-                        text: '本应用"MD3Music"是作为个人兴趣业余开发，不具有任何商业行为。',
-                      ),
-                      _Clause(
-                        index: '二、',
-                        text:
-                            '本应用不是破解工具，仅是一个简化的浏览器。相关付费内容仍需对应平台会员身份/购买，本应用不提供任何付费内容。',
-                      ),
-                      _Clause(
-                        index: '三、',
-                        text: '本应用中相关资源、音乐的版权归酷狗原公司及原创作者所有。本应用不对其中的内容负责。',
-                      ),
-                      _Clause(
-                        index: '四、',
-                        text:
-                            '本应用从未收集任何用户隐私数据。应用内所有内容直接请求酷狗官方接口，所有操作产生的数据都保留在用户本地',
-                      ),
-                      _Clause(
-                        index: '五、',
-                        text: '如果用户不再需要使用本应用，可以随时通过设备的应用管理功能将其卸载。',
-                      ),
-                      _Clause(
-                        index: '六、',
-                        text: '该软件仅供交流学习，严禁用于商业用途，请于下载后的 24 小时内卸载。',
-                      ),
-                      const SizedBox(height: 16),
-                      // 底部超链接：免责声明
-                      Center(
-                        child: RichText(
-                          textAlign: TextAlign.center,
-                          text: TextSpan(
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 8),
+                  Text(
+                    '请在使用本应用前仔细阅读以下用户协议。',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ] else
+                  const SizedBox(height: 8),
+                // 协议正文（可滚动）
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '用户协议',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 12),
+                        _Clause(
+                          index: '一、',
+                          text: '本应用"MD3Music"是作为个人兴趣业余开发，不具有任何商业行为。',
+                        ),
+                        _Clause(
+                          index: '二、',
+                          text:
+                              '本应用不是破解工具，仅是一个简化的浏览器。相关付费内容仍需对应平台会员身份/购买，本应用不提供任何付费内容。',
+                        ),
+                        _Clause(
+                          index: '三、',
+                          text: '本应用中相关资源、音乐的版权归酷狗原公司及原创作者所有。本应用不对其中的内容负责。',
+                        ),
+                        _Clause(
+                          index: '四、',
+                          text:
+                              '本应用从未收集任何用户隐私数据。应用内所有内容直接请求酷狗官方接口，所有操作产生的数据都保留在用户本地',
+                        ),
+                        _Clause(
+                          index: '五、',
+                          text: '如果用户不再需要使用本应用，可以随时通过设备的应用管理功能将其卸载。',
+                        ),
+                        _Clause(
+                          index: '六、',
+                          text: '该软件仅供交流学习，严禁用于商业用途，请于下载后的 24 小时内卸载。',
+                        ),
+                        const SizedBox(height: 16),
+                        // 底部超链接：免责声明
+                        Center(
+                          child: RichText(
+                            textAlign: TextAlign.center,
+                            text: TextSpan(
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
-                            children: [
-                              const TextSpan(text: '查看完整'),
-                              TextSpan(
-                                text: '免责声明',
-                                style: TextStyle(
-                                  color: colorScheme.primary,
-                                  decoration: TextDecoration.underline,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                recognizer: TapGestureRecognizer()
-                                  ..onTap = () =>
-                                      UserAgreementPage.showDisclaimerDialog(
-                                        context,
-                                      ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
-                ),
-              ),
-              // 底部勾选 + 下一步（review 模式不展示）
-              if (!widget.isReview)
-                Builder(
-                  builder: (context) {
-                    // 壁纸开启时透明，与正文区透明度一致（公开版偏好 8.6）
-                    final useBackgroundImage =
-                        context.watch<ThemeProvider>().useBackgroundImage;
-                    return Container(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                      decoration: BoxDecoration(
-                        color: useBackgroundImage
-                            ? colorScheme.surface.withValues(alpha: 0.2)
-                            : colorScheme.surface,
-                        border: Border(
-                          top: BorderSide(
-                            color: colorScheme.outlineVariant,
-                            width: 0.5,
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          InkWell(
-                            onTap: () => setState(() => _agreed = !_agreed),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: Checkbox(
-                                      value: _agreed,
-                                      onChanged: (v) =>
-                                          setState(() => _agreed = v ?? false,
+                              children: [
+                                const TextSpan(text: '查看完整'),
+                                TextSpan(
+                                  text: '免责声明',
+                                  style: TextStyle(
+                                    color: colorScheme.primary,
+                                    decoration: TextDecoration.underline,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  recognizer: TapGestureRecognizer()
+                                    ..onTap = () =>
+                                        UserAgreementPage.showDisclaimerDialog(
+                                          context,
                                         ),
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '我已阅读并同意 用户协议',
-                                    style:
-                                        Theme.of(context,
-                                      ).textTheme.bodyMedium,
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                              // TV：主动作拿首焦点，避免首停点落在勾选框上
-                              autofocus: kTvBuild,
-                              // 始终可点：按下即自动勾选并同意协议
-                              onPressed: _onAgree,
-                              style: FilledButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14,
-                                  ),
-                              ),
-                              child: const Text('下一步'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
                 ),
-            ],
+                // 底部勾选 + 下一步（review 模式不展示）
+                if (!widget.isReview)
+                  Builder(
+                    builder: (context) {
+                      // 壁纸开启时透明，与正文区透明度一致（公开版偏好 8.6）
+                      final useBackgroundImage = context
+                          .watch<ThemeProvider>()
+                          .useBackgroundImage;
+                      return Container(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                        decoration: BoxDecoration(
+                          color: useBackgroundImage
+                              ? colorScheme.surface.withValues(alpha: 0.2)
+                              : colorScheme.surface,
+                          border: Border(
+                            top: BorderSide(
+                              color: colorScheme.outlineVariant,
+                              width: 0.5,
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            InkWell(
+                              onTap: () => setState(() => _agreed = !_agreed),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: Checkbox(
+                                        value: _agreed,
+                                        onChanged: (v) => setState(
+                                          () => _agreed = v ?? false,
+                                        ),
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '我已阅读并同意 用户协议',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                // TV：主动作拿首焦点，避免首停点落在勾选框上
+                                autofocus: kTvBuild,
+                                // 始终可点：按下即自动勾选并同意协议
+                                onPressed: _onAgree,
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                ),
+                                child: const Text('下一步'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
             ),
           ),
         ),

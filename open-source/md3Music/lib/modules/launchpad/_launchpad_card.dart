@@ -104,8 +104,13 @@ class LaunchPadCard extends StatelessWidget {
         final double sBlock;
         if (blockMode) {
           final hBudget =
-              constraints.maxHeight - _blockLabelReserve - 2 * (AppSpacing.sm * 1.35);
-          sBlock = math.min(s, (hBudget / _blockIconSlotHeight).clamp(0.6, 1.35));
+              constraints.maxHeight -
+              _blockLabelReserve -
+              2 * (AppSpacing.sm * 1.35);
+          sBlock = math.min(
+            s,
+            (hBudget / _blockIconSlotHeight).clamp(0.6, 1.35),
+          );
         } else {
           sBlock = s;
         }
@@ -181,14 +186,16 @@ class LaunchPadCard extends StatelessWidget {
                           iconWidget,
                           Gap(AppSpacing.sm * sBlock),
                           Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                            ),
                             child: Text(
                               label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: hidden
                                         ? cs.onSurfaceVariant
@@ -212,7 +219,8 @@ class LaunchPadCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: hidden
                                         ? cs.onSurfaceVariant

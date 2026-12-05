@@ -55,7 +55,11 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
 
   /// 当前角色可见的来源（自建/收藏歌单仅房主可见）。
   List<_PickerSource> get _visibleSources => _PickerSource.values
-      .where((s) => _isOwner || (s != _PickerSource.created && s != _PickerSource.favorites))
+      .where(
+        (s) =>
+            _isOwner ||
+            (s != _PickerSource.created && s != _PickerSource.favorites),
+      )
       .toList();
 
   @override
@@ -70,8 +74,13 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
   Future<void> _loadRecent() async {
     final list = await HistoryRepository().getHistory();
     if (!mounted) return;
-    setState(() => _recent =
-        list.where(_eligible).toList().take(SongPickerSheet.batchLimit).toList());
+    setState(
+      () => _recent = list
+          .where(_eligible)
+          .toList()
+          .take(SongPickerSheet.batchLimit)
+          .toList(),
+    );
   }
 
   /// 「我喜欢」用云端整表：FavoritesProvider.favorites 只含 App 内点红心的
@@ -79,8 +88,9 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
   Future<void> _loadMine() async {
     setState(() => _loading = true);
     try {
-      final songs =
-          await context.read<FavoritesProvider>().loadCloudFavoriteSongs();
+      final songs = await context
+          .read<FavoritesProvider>()
+          .loadCloudFavoriteSongs();
       if (!mounted) return;
       setState(() => _mine = songs.where(_eligible).toList());
     } catch (_) {
@@ -93,7 +103,10 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
   Future<void> _loadPlaylists() async {
     setState(() => _loading = true);
     try {
-      final result = await KugouApiClient().getUserPlaylist(page: 1, pagesize: 100);
+      final result = await KugouApiClient().getUserPlaylist(
+        page: 1,
+        pagesize: 100,
+      );
       final data = result?['data'];
       List<dynamic>? list;
       if (data is List) {
@@ -105,14 +118,20 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
       _playlists = (list ?? const [])
           .whereType<Map<String, dynamic>>()
           // 过滤「收藏的专辑」类条目（与收藏页口径一致：type==1 && source==2）
-          .where((e) => !((e['type'] as int? ?? 0) == 1 && (e['source'] as int? ?? 0) == 2))
+          .where(
+            (e) =>
+                !((e['type'] as int? ?? 0) == 1 &&
+                    (e['source'] as int? ?? 0) == 2),
+          )
           .map(KugouPlaylistBrief.fromJson)
-          .where((p) => (_source == _PickerSource.created
-              ? p.type == 0
-              : p.type == 1))
+          .where(
+            (p) =>
+                (_source == _PickerSource.created ? p.type == 0 : p.type == 1),
+          )
           .toList();
       _selectedPlaylist = _playlists.isNotEmpty ? _playlists.first : null;
-      if (_selectedPlaylist != null) await _loadPlaylistSongs(_selectedPlaylist!);
+      if (_selectedPlaylist != null)
+        await _loadPlaylistSongs(_selectedPlaylist!);
     } catch (_) {
       showToast('歌单加载失败，请稍后重试');
     } finally {
@@ -125,11 +144,23 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     try {
       final api = KugouApiClient();
       final details = playlist.type == 0 && playlist.listId.isNotEmpty
-          ? await api.getPlaylistTrackAllNew(listid: playlist.listId, page: 1, pagesize: 300)
-          : await api.getPlaylistTrackAll(id: playlist.id, page: 1, pagesize: 300);
+          ? await api.getPlaylistTrackAllNew(
+              listid: playlist.listId,
+              page: 1,
+              pagesize: 300,
+            )
+          : await api.getPlaylistTrackAll(
+              id: playlist.id,
+              page: 1,
+              pagesize: 300,
+            );
       if (!mounted) return;
-      setState(() => _playlistSongs =
-          (details ?? const <KugouSongDetail>[]).map((e) => e.toSong()).where(_eligible).toList());
+      setState(
+        () => _playlistSongs = (details ?? const <KugouSongDetail>[])
+            .map((e) => e.toSong())
+            .where(_eligible)
+            .toList(),
+      );
     } catch (_) {
       showToast('歌单歌曲加载失败，请稍后重试');
     } finally {
@@ -144,8 +175,12 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     try {
       final result = await KugouApiClient().search(keyword);
       if (!mounted) return;
-      setState(() => _searchResults =
-          (result?.songs ?? const <KugouSongDetail>[]).map((e) => e.toSong()).where(_eligible).toList());
+      setState(
+        () => _searchResults = (result?.songs ?? const <KugouSongDetail>[])
+            .map((e) => e.toSong())
+            .where(_eligible)
+            .toList(),
+      );
     } catch (_) {
       showToast('搜索失败，请稍后重试');
     } finally {
@@ -171,9 +206,11 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
         _filter.isNotEmpty) {
       final kw = _filter.toLowerCase();
       return base
-          .where((s) =>
-              s.displayName.toLowerCase().contains(kw) ||
-              s.artist.toLowerCase().contains(kw))
+          .where(
+            (s) =>
+                s.displayName.toLowerCase().contains(kw) ||
+                s.artist.toLowerCase().contains(kw),
+          )
           .toList();
     }
     return base;
@@ -198,7 +235,9 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     setState(() => _submitting = true);
     try {
       final session = context.read<ListenTogetherProvider>().session;
-      final songs = _candidates.where((s) => _selectedKeys.contains(_keyOf(s))).toList();
+      final songs = _candidates
+          .where((s) => _selectedKeys.contains(_keyOf(s)))
+          .toList();
       await session?.ownerAddSongs(songs.map(RoomSong.fromSong).toList());
       if (mounted) Navigator.pop(context);
     } catch (_) {
@@ -236,13 +275,22 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
             children: [
               const SizedBox(height: 10),
               Container(
-                width: 36, height: 4,
-                decoration: BoxDecoration(color: cs.outlineVariant, borderRadius: BorderRadius.circular(2)),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: cs.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(_isOwner ? '添加歌曲' : '点歌',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                child: Text(
+                  _isOwner ? '添加歌曲' : '点歌',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               // 来源切换（设置页深色模式同款 M3EToggleButtonGroup，带挤压动效）：
               // 房主 5 个来源，成员 3 个（自建/收藏歌单仅房主可见）
@@ -271,7 +319,9 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                     ],
                     selectedIndex: _visibleSources.indexOf(_source),
                     onSelectedIndexChanged: (index) {
-                      if (index == null || index < 0 || index >= _visibleSources.length) {
+                      if (index == null ||
+                          index < 0 ||
+                          index >= _visibleSources.length) {
                         return;
                       }
                       final s = _visibleSources[index];
@@ -284,7 +334,8 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                         _filter = '';
                         _filterCtrl.clear();
                       });
-                      if (s == _PickerSource.created || s == _PickerSource.favorites) {
+                      if (s == _PickerSource.created ||
+                          s == _PickerSource.favorites) {
                         _loadPlaylists();
                       }
                     },
@@ -292,7 +343,8 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                 ),
               ),
               // 最近播放/我喜欢：本地过滤框（歌名/歌手，不发起网络请求）
-              if (_source == _PickerSource.recent || _source == _PickerSource.mine)
+              if (_source == _PickerSource.recent ||
+                  _source == _PickerSource.mine)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                   child: TextField(
@@ -316,7 +368,8 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                     ),
                   ),
                 ),
-              if (_source == _PickerSource.created || _source == _PickerSource.favorites)
+              if (_source == _PickerSource.created ||
+                  _source == _PickerSource.favorites)
                 Padding(
                   padding: const EdgeInsets.all(12),
                   // M3EDropdownMenu 没有 initialSelection 参数：初始选中值由
@@ -335,7 +388,10 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                     showChipAnimation: false,
                     fieldStyle: const M3EDropdownFieldStyle(
                       hintText: '选择歌单',
-                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
                     onSelectionChanged: (selected) {
                       // 单选下再次点击已选中项会被取消选中：强制重建以恢复原值
@@ -364,34 +420,48 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                           controller: _searchCtrl,
                           contextMenuBuilder: buildAppTextContextMenu,
                           decoration: const InputDecoration(
-                            hintText: '搜索歌名或歌手', isDense: true, border: OutlineInputBorder()),
+                            hintText: '搜索歌名或歌手',
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
                           onSubmitted: (_) => _search(),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton.filled(onPressed: _searching ? null : _search, icon: const Icon(Icons.search)),
+                      IconButton.filled(
+                        onPressed: _searching ? null : _search,
+                        icon: const Icon(Icons.search),
+                      ),
                     ],
                   ),
                 ),
               if (_isOwner && candidates.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
                       Checkbox(
-                        value: _selectedKeys.length == candidates.length &&
-                                candidates.isNotEmpty,
+                        value:
+                            _selectedKeys.length == candidates.length &&
+                            candidates.isNotEmpty,
                         tristate: false,
                         onChanged: (v) => setState(() {
                           _selectedKeys.clear();
                           if (v == true) {
-                            for (final s in candidates.take(SongPickerSheet.batchLimit)) {
+                            for (final s in candidates.take(
+                              SongPickerSheet.batchLimit,
+                            )) {
                               _selectedKeys.add(_keyOf(s));
                             }
                           }
                         }),
                       ),
-                      Text('${_selectedKeys.length}/${SongPickerSheet.batchLimit}'),
+                      Text(
+                        '${_selectedKeys.length}/${SongPickerSheet.batchLimit}',
+                      ),
                     ],
                   ),
                 ),
@@ -399,47 +469,60 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                 child: _loading || _searching
                     ? const Center(child: M3ELoadingIndicator())
                     : candidates.isEmpty
-                        ? Center(child: Text(
-                            _source == _PickerSource.search
-                                ? '输入歌名或歌手搜索'
-                                : (_filter.isNotEmpty ? '没有匹配的歌曲' : '暂无可选歌曲')))
-                        : ListView.builder(
-                            controller: scrollController,
-                            itemCount: candidates.length,
-                            itemBuilder: (context, index) {
-                              final song = candidates[index];
-                              final key = _keyOf(song);
-                              final ordering = _orderingHash == key;
-                              return ListTile(
-                                // 封面统一走 RoomCoverImage：磁盘缓存 + 圆角与音符占位由组件承担
-                                leading: SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: RoomCoverImage(
-                                    url: song.artworkUri,
-                                    iconSize: 24,
+                    ? Center(
+                        child: Text(
+                          _source == _PickerSource.search
+                              ? '输入歌名或歌手搜索'
+                              : (_filter.isNotEmpty ? '没有匹配的歌曲' : '暂无可选歌曲'),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: scrollController,
+                        itemCount: candidates.length,
+                        itemBuilder: (context, index) {
+                          final song = candidates[index];
+                          final key = _keyOf(song);
+                          final ordering = _orderingHash == key;
+                          return ListTile(
+                            // 封面统一走 RoomCoverImage：磁盘缓存 + 圆角与音符占位由组件承担
+                            leading: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: RoomCoverImage(
+                                url: song.artworkUri,
+                                iconSize: 24,
+                              ),
+                            ),
+                            // displayName：剥离 .mp3/.flac 等文件名后缀
+                            title: Text(
+                              song.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              song.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: _isOwner
+                                ? Checkbox(
+                                    value: _selectedKeys.contains(key),
+                                    onChanged: _submitting
+                                        ? null
+                                        : (_) => _toggle(song),
+                                  )
+                                : TextButton(
+                                    onPressed: ordering
+                                        ? null
+                                        : () => _submitOrder(song),
+                                    child: Text(ordering ? '点歌中' : '点歌'),
                                   ),
-                                ),
-                                // displayName：剥离 .mp3/.flac 等文件名后缀
-                                title: Text(song.displayName,
-                                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                                subtitle: Text(song.artist,
-                                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                                trailing: _isOwner
-                                    ? Checkbox(
-                                        value: _selectedKeys.contains(key),
-                                        onChanged: _submitting ? null : (_) => _toggle(song),
-                                      )
-                                    : TextButton(
-                                        onPressed: ordering ? null : () => _submitOrder(song),
-                                        child: Text(ordering ? '点歌中' : '点歌'),
-                                      ),
-                                onTap: _isOwner
-                                    ? (_submitting ? null : () => _toggle(song))
-                                    : (ordering ? null : () => _submitOrder(song)),
-                              );
-                            },
-                          ),
+                            onTap: _isOwner
+                                ? (_submitting ? null : () => _toggle(song))
+                                : (ordering ? null : () => _submitOrder(song)),
+                          );
+                        },
+                      ),
               ),
               if (_isOwner)
                 SafeArea(
@@ -447,8 +530,14 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                     padding: const EdgeInsets.all(12),
                     child: Center(
                       child: M3EFilledButton(
-                        onPressed: _selectedKeys.isEmpty || _submitting ? null : _submitBatch,
-                        child: Text(_submitting ? '添加中…' : '批量添加（${_selectedKeys.length}）'),
+                        onPressed: _selectedKeys.isEmpty || _submitting
+                            ? null
+                            : _submitBatch,
+                        child: Text(
+                          _submitting
+                              ? '添加中…'
+                              : '批量添加（${_selectedKeys.length}）',
+                        ),
                       ),
                     ),
                   ),

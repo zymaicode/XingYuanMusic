@@ -31,8 +31,11 @@ class RemoteStoragePage extends StatelessWidget {
       builder: (_) => RemoteStorageEditSheet(initial: initial),
     );
     if (saved != true || !context.mounted) return;
-    await _scan(context, provider,
-        initial == null ? '已保存，正在扫描远程存储...' : '已保存，正在重新扫描...');
+    await _scan(
+      context,
+      provider,
+      initial == null ? '已保存，正在扫描远程存储...' : '已保存，正在重新扫描...',
+    );
   }
 
   /// 触发全量扫描并持久化结果，结束时提示成功或失败原因。
@@ -62,10 +65,7 @@ class RemoteStoragePage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
           child: Row(
             children: [
-              Text(
-                '远程存储',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
+              Text('远程存储', style: Theme.of(context).textTheme.titleSmall),
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.add),
@@ -76,9 +76,7 @@ class RemoteStoragePage extends StatelessWidget {
           ),
         ),
         if (configs.isEmpty)
-          Expanded(
-            child: _EmptyRemote(onAdd: () => _openEditSheet(context)),
-          )
+          Expanded(child: _EmptyRemote(onAdd: () => _openEditSheet(context)))
         else ...[
           // 配置列表：条目数量有限，shrinkWrap 自适应高度
           Flexible(
@@ -108,10 +106,8 @@ class RemoteStoragePage extends StatelessWidget {
                             : '点击配置右侧菜单中的「扫描音乐」获取远程歌曲',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   )
@@ -149,16 +145,16 @@ class _EmptyRemote extends StatelessWidget {
             Text(
               '还没有远程存储',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               '添加 WebDAV 或 FTP 服务器，直接播放远程音乐',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                  ),
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
             ),
             const SizedBox(height: 20),
             M3EButton.icon(
@@ -265,9 +261,9 @@ class _TypeBadge extends StatelessWidget {
       child: Text(
         type == RemoteStorageType.webdav ? 'WebDAV' : 'FTP',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSecondaryContainer,
-              fontWeight: FontWeight.w600,
-            ),
+          color: colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

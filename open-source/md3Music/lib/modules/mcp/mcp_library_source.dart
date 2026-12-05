@@ -14,17 +14,25 @@ abstract interface class KugouLibraryGateway {
 
   Future<KugouLyric?> lyric(String hash);
 
-  Future<List<KugouAlbumBrief>?> searchAlbums(String keywords,
-      {int pagesize = 20});
+  Future<List<KugouAlbumBrief>?> searchAlbums(
+    String keywords, {
+    int pagesize = 20,
+  });
 
-  Future<List<KugouArtistBrief>?> searchArtists(String keywords,
-      {int pagesize = 20});
+  Future<List<KugouArtistBrief>?> searchArtists(
+    String keywords, {
+    int pagesize = 20,
+  });
 
-  Future<List<KugouPlaylistBrief>?> searchPlaylists(String keywords,
-      {int pagesize = 20});
+  Future<List<KugouPlaylistBrief>?> searchPlaylists(
+    String keywords, {
+    int pagesize = 20,
+  });
 
-  Future<KugouPlaylistSongs?> getPlaylistSongs(String globalCollectionId,
-      {int pagesize = 30});
+  Future<KugouPlaylistSongs?> getPlaylistSongs(
+    String globalCollectionId, {
+    int pagesize = 30,
+  });
 
   /// 当前账号的歌单列表原始响应（`/user/playlist`；条目含可写的 `listid`）。
   Future<Map<String, dynamic>?> userPlaylist(int pagesize);
@@ -35,8 +43,10 @@ abstract interface class KugouLibraryGateway {
 
   Future<KugouRankList?> getRankList();
 
-  Future<List<KugouSongDetail>?> getRankAudio(String rankId,
-      {int pagesize = 30});
+  Future<List<KugouSongDetail>?> getRankAudio(
+    String rankId, {
+    int pagesize = 30,
+  });
 
   Future<Map<String, dynamic>?> getUserListen({int type = 0});
 }
@@ -45,7 +55,7 @@ abstract interface class KugouLibraryGateway {
 /// （即本地 Rust 服务器 → 酷狗上游），不新增任何网络通道。
 class KugouApiClientLibrarySource implements McpLibrarySource {
   KugouApiClientLibrarySource([KugouLibraryGateway? gateway])
-      : _gateway = gateway ?? _KugouApiClientGateway();
+    : _gateway = gateway ?? _KugouApiClientGateway();
 
   final KugouLibraryGateway _gateway;
 
@@ -136,24 +146,30 @@ class KugouApiClientLibrarySource implements McpLibrarySource {
   }
 
   @override
-  Future<List<KugouAlbumBrief>?> searchAlbums(String keyword,
-      {int limit = 10}) async {
+  Future<List<KugouAlbumBrief>?> searchAlbums(
+    String keyword, {
+    int limit = 10,
+  }) async {
     final clamped = limit.clamp(1, 20);
     final r = await _gateway.searchAlbums(keyword, pagesize: clamped);
     return r?.take(clamped).toList(growable: false);
   }
 
   @override
-  Future<List<KugouArtistBrief>?> searchArtists(String keyword,
-      {int limit = 10}) async {
+  Future<List<KugouArtistBrief>?> searchArtists(
+    String keyword, {
+    int limit = 10,
+  }) async {
     final clamped = limit.clamp(1, 20);
     final r = await _gateway.searchArtists(keyword, pagesize: clamped);
     return r?.take(clamped).toList(growable: false);
   }
 
   @override
-  Future<List<KugouPlaylistBrief>?> searchPlaylists(String keyword,
-      {int limit = 10}) async {
+  Future<List<KugouPlaylistBrief>?> searchPlaylists(
+    String keyword, {
+    int limit = 10,
+  }) async {
     final clamped = limit.clamp(1, 20);
     final r = await _gateway.searchPlaylists(keyword, pagesize: clamped);
     return r?.take(clamped).toList(growable: false);
@@ -175,8 +191,9 @@ class KugouApiClientLibrarySource implements McpLibrarySource {
     final out = <KugouPlaylistBrief>[];
     for (final item in rows) {
       if (item is! Map) continue;
-      final brief =
-          KugouPlaylistBrief.fromJson(Map<String, dynamic>.from(item));
+      final brief = KugouPlaylistBrief.fromJson(
+        Map<String, dynamic>.from(item),
+      );
       // 只暴露当前账号自己创建的歌单：收藏页里 type=1 的订阅歌单不可写，
       // 拿它的 id 去 add_song 必然失败（实测「上游无响应」就是这种 id）。
       if (brief.type != 0) continue;
@@ -188,8 +205,10 @@ class KugouApiClientLibrarySource implements McpLibrarySource {
   }
 
   @override
-  Future<KugouPlaylistSongs?> getPlaylistSongs(String globalCollectionId,
-      {int limit = 30}) async {
+  Future<KugouPlaylistSongs?> getPlaylistSongs(
+    String globalCollectionId, {
+    int limit = 30,
+  }) async {
     final clamped = limit.clamp(1, 30);
     return _gateway.getPlaylistSongs(globalCollectionId, pagesize: clamped);
   }
@@ -205,8 +224,10 @@ class KugouApiClientLibrarySource implements McpLibrarySource {
   Future<KugouRankList?> getRankList() => _gateway.getRankList();
 
   @override
-  Future<List<KugouSongDetail>?> getRankAudio(String rankId,
-      {int limit = 30}) async {
+  Future<List<KugouSongDetail>?> getRankAudio(
+    String rankId, {
+    int limit = 30,
+  }) async {
     final clamped = limit.clamp(1, 30);
     final songs = await _gateway.getRankAudio(rankId, pagesize: clamped);
     return songs?.take(clamped).toList(growable: false);
@@ -228,29 +249,35 @@ class _KugouApiClientGateway implements KugouLibraryGateway {
       client.search(keyword, page: 1, pagesize: pagesize);
 
   @override
-  Future<KugouSongDetail?> songDetail(String hash) => client.getSongDetail(hash);
+  Future<KugouSongDetail?> songDetail(String hash) =>
+      client.getSongDetail(hash);
 
   @override
   Future<KugouLyric?> lyric(String hash) => client.getLyric(hash);
 
   @override
-  Future<List<KugouAlbumBrief>?> searchAlbums(String keywords,
-          {int pagesize = 20}) =>
-      client.searchAlbums(keywords, page: 1, pagesize: pagesize);
+  Future<List<KugouAlbumBrief>?> searchAlbums(
+    String keywords, {
+    int pagesize = 20,
+  }) => client.searchAlbums(keywords, page: 1, pagesize: pagesize);
 
   @override
-  Future<List<KugouArtistBrief>?> searchArtists(String keywords,
-          {int pagesize = 20}) =>
-      client.searchArtists(keywords, page: 1, pagesize: pagesize);
+  Future<List<KugouArtistBrief>?> searchArtists(
+    String keywords, {
+    int pagesize = 20,
+  }) => client.searchArtists(keywords, page: 1, pagesize: pagesize);
 
   @override
-  Future<List<KugouPlaylistBrief>?> searchPlaylists(String keywords,
-          {int pagesize = 20}) =>
-      client.searchPlaylists(keywords, page: 1, pagesize: pagesize);
+  Future<List<KugouPlaylistBrief>?> searchPlaylists(
+    String keywords, {
+    int pagesize = 20,
+  }) => client.searchPlaylists(keywords, page: 1, pagesize: pagesize);
 
   @override
-  Future<KugouPlaylistSongs?> getPlaylistSongs(String globalCollectionId,
-          {int pagesize = 30}) =>
+  Future<KugouPlaylistSongs?> getPlaylistSongs(
+    String globalCollectionId, {
+    int pagesize = 30,
+  }) =>
       client.getPlaylistSongs(globalCollectionId, page: 1, pagesize: pagesize);
 
   @override
@@ -268,9 +295,10 @@ class _KugouApiClientGateway implements KugouLibraryGateway {
   Future<KugouRankList?> getRankList() => client.getRankList();
 
   @override
-  Future<List<KugouSongDetail>?> getRankAudio(String rankId,
-          {int pagesize = 30}) =>
-      client.getRankAudio(rankId: rankId, page: 1, pagesize: pagesize);
+  Future<List<KugouSongDetail>?> getRankAudio(
+    String rankId, {
+    int pagesize = 30,
+  }) => client.getRankAudio(rankId: rankId, page: 1, pagesize: pagesize);
 
   @override
   Future<Map<String, dynamic>?> getUserListen({int type = 0}) =>
@@ -318,13 +346,16 @@ class _KugouApiClientWriteGateway implements KugouLibraryWriteGateway {
 /// （酷狗 cloudlist 系成功码为 1，兼容 200 防御其它响应形态）。
 class KugouApiClientLibraryWriteSource implements McpLibraryWriteSource {
   KugouApiClientLibraryWriteSource([KugouLibraryWriteGateway? gateway])
-      : _gateway = gateway ?? _KugouApiClientWriteGateway();
+    : _gateway = gateway ?? _KugouApiClientWriteGateway();
 
   final KugouLibraryWriteGateway _gateway;
 
   @override
-  Future<void> addSongToPlaylist(String hash, String listid,
-      {KugouSongDetail? enriched}) async {
+  Future<void> addSongToPlaylist(
+    String hash,
+    String listid, {
+    KugouSongDetail? enriched,
+  }) async {
     // data 契约：`名称|hash|专辑id|mixsongid`（Rust 端 playlist.rs
     // handle_tracks_add 按竖线切分，专辑 id/mixsongid 缺省 0）。
     // 歌名走 toSong() 的清洗结果，与播放/搜索回执口径一致；格式与既有调用方

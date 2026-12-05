@@ -53,7 +53,9 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
     }
     // 本地音乐没有可上报上游的 hash：房间歌单建不起来，提前给出可操作的原因，
     // 不要把「服务端未返回新房间 ID」之类的内部错误丢给用户
-    final audios = roomAudioPayload(roomAudiosFromPlaylist(playerProvider.playlist));
+    final audios = roomAudioPayload(
+      roomAudiosFromPlaylist(playerProvider.playlist),
+    );
     if (audios.isEmpty) {
       setState(() => _error = '当前播放队列里只有本地音乐，本机文件无法加入房间歌单；请先播放任意在线歌曲');
       return;
@@ -102,7 +104,9 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
     final usableCount = roomAudiosFromPlaylist(player.playlist).length;
     final localCount = player.playlist.length - usableCount;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -154,16 +158,17 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
               child: Text(
-                isPrivate
-                    ? '私密房：仅凭房间号进入，可设置人数上限'
-                    : '公开房：会出现在广场列表中，人数由服务端管理',
+                isPrivate ? '私密房：仅凭房间号进入，可设置人数上限' : '公开房：会出现在广场列表中，人数由服务端管理',
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
             ),
             // 人数上限仅对私密房生效（公开房由服务端管理人数）
             if (isPrivate)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 4,
+                ),
                 child: Row(
                   children: [
                     Text('人数上限', style: TextStyle(color: cs.onSurfaceVariant)),
@@ -209,7 +214,10 @@ class _CreateRoomSheetState extends State<CreateRoomSheet> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: Text(_error!, style: TextStyle(color: cs.error, fontSize: 13)),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: cs.error, fontSize: 13),
+                ),
               ),
             Padding(
               padding: const EdgeInsets.all(20),

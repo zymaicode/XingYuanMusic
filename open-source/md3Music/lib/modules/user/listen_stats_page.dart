@@ -224,17 +224,15 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
               const Gap(AppSpacing.lg),
               _buildAlbumBanner(agg.topAlbum!),
             ],
-            if (agg.historyTimeAvailable &&
-                agg.historySampleCount > 0) ...[
+            if (agg.historyTimeAvailable && agg.historySampleCount > 0) ...[
               const Gap(AppSpacing.md),
               Text(
                 '时间维度基于最近 ${agg.historySampleCount} 条云端记录聚合',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurfaceVariant
-                      .withValues(alpha: 0.6),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                 ),
               ),
             ],
@@ -274,9 +272,7 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
               hint: grade == null
                   ? null
                   : '成长值 ${grade.pCurrentPoint ?? 0}/${grade.pNextGradePoint ?? 0}',
-              progress: grade == null
-                  ? null
-                  : _gradeProgress(grade),
+              progress: grade == null ? null : _gradeProgress(grade),
             ),
           ),
         ],
@@ -317,10 +313,9 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
   ///
   /// 无数字或目标值为 0 时直接原样显示，不套动画（避免 0→0 空转）。
   Widget _animatedValueText(String value, Color fg) {
-    final style = Theme.of(context).textTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w800,
-      color: fg,
-    );
+    final style = Theme.of(
+      context,
+    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: fg);
     // 分组：前缀 / 数字 / 后缀（"LV.5" → "LV." / 5 / ""，"123 次" → "" / 123 / " 次"）
     final match = RegExp(r'^(\D*)(\d+)(.*)$').firstMatch(value);
     final numericValue = match == null ? 0 : int.parse(match.group(2)!);
@@ -426,7 +421,7 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
     final days = agg.last7Days;
     final maxPlays = days.fold<int>(1, (m, d) => d.plays > m ? d.plays : m);
     const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    
+
     return _sectionCard(
       title: '最近 7 天',
       icon: Icons.calendar_view_week,
@@ -504,9 +499,8 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
       ('下午', '12-18'),
       ('夜晚', '18-24'),
     ];
-    final maxBucket =
-        agg.timeBuckets.fold<int>(1, (m, v) => v > m ? v : m);
-    
+    final maxBucket = agg.timeBuckets.fold<int>(1, (m, v) => v > m ? v : m);
+
     return _sectionCard(
       title: '时段偏好',
       icon: Icons.schedule,
@@ -524,16 +518,12 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
                       children: [
                         Text(
                           labels[i].$1,
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelMedium
+                          style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         Text(
                           labels[i].$2,
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
+                          style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 fontSize: 10,
                                 color: cs.onSurfaceVariant.withValues(
@@ -594,9 +584,8 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
 
   Widget _buildArtists(List<ListenStatsArtist> artists) {
     final cs = Theme.of(context).colorScheme;
-    final maxPlays =
-        artists.fold<int>(1, (m, a) => a.plays > m ? a.plays : m);
-    
+    final maxPlays = artists.fold<int>(1, (m, a) => a.plays > m ? a.plays : m);
+
     return _sectionCard(
       title: '常听歌手',
       icon: Icons.mic_none,
@@ -675,9 +664,7 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
                   height: 7,
                   child: Stack(
                     children: [
-                      Container(
-                        color: cs.onSurface.withValues(alpha: 0.06),
-                      ),
+                      Container(color: cs.onSurface.withValues(alpha: 0.06)),
                       StaggeredProgressBar(
                         index: index,
                         totalItems: totalItems,
@@ -695,9 +682,9 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
             const Gap(AppSpacing.sm),
             Text(
               '${artist.plays}次',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
         ),
@@ -744,9 +731,7 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: i < 3 ? FontWeight.w800 : FontWeight.w500,
-                        color: i < 3
-                            ? cs.primary
-                            : cs.onSurfaceVariant,
+                        color: i < 3 ? cs.primary : cs.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -755,9 +740,10 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
                       song: songs[i].song,
                       onTap: () {
                         final list = songs.map((r) => r.song).toList();
-                        context
-                            .read<PlayerProvider>()
-                            .playOnlinePlaylist(list, i);
+                        context.read<PlayerProvider>().playOnlinePlaylist(
+                          list,
+                          i,
+                        );
                       },
                       onMoreTap: () {},
                     ),
@@ -802,10 +788,7 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
                 color: cs.primaryContainer,
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-              child: Icon(
-                Icons.album_outlined,
-                color: cs.onPrimaryContainer,
-              ),
+              child: Icon(Icons.album_outlined, color: cs.onPrimaryContainer),
             ),
             const Gap(AppSpacing.md),
             Expanded(
@@ -823,10 +806,9 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
                     album.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -834,9 +816,9 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
             const Gap(AppSpacing.sm),
             Text(
               '${album.plays}次 · ${album.songCount}首',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
         ),
@@ -868,9 +850,9 @@ class _ListenStatsPageState extends State<ListenStatsPage> {
               const Gap(AppSpacing.xs),
               Text(
                 title,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),

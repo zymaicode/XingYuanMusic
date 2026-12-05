@@ -48,8 +48,9 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
   @override
   void initState() {
     super.initState();
-    _keywordCtrl =
-        TextEditingController(text: SongMatchProvider.buildSearchKeyword(widget.song));
+    _keywordCtrl = TextEditingController(
+      text: SongMatchProvider.buildSearchKeyword(widget.song),
+    );
     // 输入时刷新清空按钮的显隐
     _keywordCtrl.addListener(() {
       if (mounted) setState(() {});
@@ -71,8 +72,9 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
       _error = null;
     });
     try {
-      final candidates =
-          await context.read<SongMatchProvider>().searchCandidates(keyword);
+      final candidates = await context
+          .read<SongMatchProvider>()
+          .searchCandidates(keyword);
       if (!mounted) return;
       setState(() {
         _results = _rank(candidates);
@@ -91,11 +93,13 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
 
   /// 候选排序：标题相似度为主，歌手匹配与时长接近度加权。
   List<KugouSongDetail> _rank(List<KugouSongDetail> candidates) {
-    final normTitle =
-        SongMatchProvider.normalizeForMatch(widget.song.displayName);
+    final normTitle = SongMatchProvider.normalizeForMatch(
+      widget.song.displayName,
+    );
     final artistUnknown = isUnknownArtist(widget.song.artist);
-    final normArtist =
-        artistUnknown ? '' : SongMatchProvider.normalizeForMatch(widget.song.artist);
+    final normArtist = artistUnknown
+        ? ''
+        : SongMatchProvider.normalizeForMatch(widget.song.artist);
     final localDurMs = widget.song.duration.inMilliseconds;
     double score(KugouSongDetail c) {
       final titleSim = SongMatchProvider.bigramSimilarity(
@@ -106,12 +110,12 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
       final artistSim = artistUnknown
           ? 0.5
           : (cArtist.isEmpty
-              ? 0.4
-              : (cArtist == normArtist ||
+                ? 0.4
+                : (cArtist == normArtist ||
                       cArtist.contains(normArtist) ||
                       normArtist.contains(cArtist))
-                  ? 1.0
-                  : 0.0);
+                ? 1.0
+                : 0.0);
       final cDurMs = c.duration > 0 ? c.duration * 1000 : 0;
       final durSim = (cDurMs == 0 || localDurMs == 0)
           ? 0.0
@@ -119,11 +123,15 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
       return titleSim * 0.6 + artistSim * 0.25 + durSim * 0.15;
     }
 
-    final sorted = [...candidates]..sort((a, b) => score(b).compareTo(score(a)));
+    final sorted = [...candidates]
+      ..sort((a, b) => score(b).compareTo(score(a)));
     return sorted;
   }
 
-  Future<void> _confirmMatch(BuildContext ctx, KugouSongDetail candidate) async {
+  Future<void> _confirmMatch(
+    BuildContext ctx,
+    KugouSongDetail candidate,
+  ) async {
     AppHaptics.lightImpact(HapticCategory.control);
     await ctx.read<SongMatchProvider>().setManualMatch(widget.song, candidate);
     if (!ctx.mounted) return;
@@ -148,7 +156,9 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
     return SafeArea(
       child: Padding(
         // 键盘弹出时抬升内容，避免输入框被遮挡
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(context).height * 0.85,
@@ -173,9 +183,8 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
                           const SizedBox(height: 2),
                           Text(
                             '${widget.song.displayName} · ${widget.song.artist}',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -238,8 +247,8 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
                           Text(
                             '已匹配 · ${info.artist ?? ''}',
                             style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -347,9 +356,9 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
         child: Text(
           _searched ? '未找到候选，试试只搜歌名' : '输入关键词搜索在线歌曲',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
       );
     } else {
@@ -359,8 +368,7 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
         child: ListView.builder(
           shrinkWrap: true,
           itemCount: _results.length,
-          itemBuilder: (ctx, index) =>
-              _buildCandidateRow(ctx, _results[index]),
+          itemBuilder: (ctx, index) => _buildCandidateRow(ctx, _results[index]),
         ),
       );
     }
@@ -386,11 +394,7 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
       ),
       subtitle: subtitle.isEmpty
           ? null
-          : Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+          : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -398,8 +402,8 @@ class _SongMatchSheetState extends State<_SongMatchSheet> {
             Text(
               _formatDuration(candidate.duration),
               style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           IconButton(
             icon: const Icon(Icons.play_circle_outline),

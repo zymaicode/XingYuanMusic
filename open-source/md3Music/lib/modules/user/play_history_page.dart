@@ -33,9 +33,11 @@ class PlayHistoryPage extends StatefulWidget {
   /// 可选扩展：对本地显示列表应用变换（默认关闭，由宿主注入，用于筛选等）。
   /// [pageKey] 为页面标识（'history'），供扩展状态按页隔离。
   static List<Song> Function(String pageKey, List<Song> songs)? songFilterHook;
+
   /// 可选扩展：筛选状态变更的监听信号（默认关闭，由宿主注入，
   /// 用于筛选按钮切换后触发本页重建）。
   static Listenable? songFilterListenable;
+
   /// 可选扩展：顶栏额外操作按钮（默认关闭，由宿主注入；仅本地 Tab 显示）。
   static List<Widget> Function(BuildContext context)? extraAppBarActionsBuilder;
 
@@ -258,7 +260,9 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
                         },
                       ),
                     // 可选扩展：宿主注入的额外操作按钮（仅本地 Tab，默认无）
-                    ...?PlayHistoryPage.extraAppBarActionsBuilder?.call(context),
+                    ...?PlayHistoryPage.extraAppBarActionsBuilder?.call(
+                      context,
+                    ),
                     // 批量删除入口：进入多选编辑模式（保留「全选→删除」即清空全部）
                     if (_localSongs.isNotEmpty)
                       AppIconButton(
@@ -294,7 +298,10 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
   /// 用 `watch` 主动建依赖：历史条数与本地列表都是异步到的，只有订阅了这
   /// 两个 provider 才会在数据到达后重算角标。
   Map<int, String> _segmentBadges(BuildContext context) {
-    final int cloud = context.watch<ListenStatsProvider>().historyEntries.length;
+    final int cloud = context
+        .watch<ListenStatsProvider>()
+        .historyEntries
+        .length;
     final int local = _localSongs.length;
     return <int, String>{
       if (cloud > 0) 0: '$cloud',
@@ -399,9 +406,9 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
         children: [
           Text(
             hasMore ? '已加载 $count 条' : '共 $count 条',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const Spacer(),
           Text(
@@ -429,7 +436,10 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
       },
       child: Padding(
         // SongListItem 自带 10dp，补 6 凑成页面 16dp（原 8 是 18，比别处深 2）
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: AppSpacing.xs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 6,
+          vertical: AppSpacing.xs,
+        ),
         child: Row(
           children: [
             Expanded(
@@ -437,9 +447,10 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
                 song: entry.song,
                 onTap: () {
                   final songs = entries.map((e) => e.song).toList();
-                  context
-                      .read<PlayerProvider>()
-                      .playOnlinePlaylist(songs, index);
+                  context.read<PlayerProvider>().playOnlinePlaylist(
+                    songs,
+                    index,
+                  );
                 },
                 onMoreTap: () {},
               ),
@@ -461,16 +472,16 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
   }
 
   Widget _buildCloudNotLoggedIn() => const AppEmptyState(
-        icon: Icons.cloud_off_outlined,
-        title: '登录后可查看云端听歌历史',
-        subtitle: '播放记录将自动同步，其他设备也可查看',
-      );
+    icon: Icons.cloud_off_outlined,
+    title: '登录后可查看云端听歌历史',
+    subtitle: '播放记录将自动同步，其他设备也可查看',
+  );
 
   Widget _buildCloudEmpty() => const AppEmptyState(
-        icon: Icons.history,
-        title: '云端暂无听歌记录',
-        subtitle: '播放在线歌曲后会自动同步到云端',
-      );
+    icon: Icons.history,
+    title: '云端暂无听歌记录',
+    subtitle: '播放在线歌曲后会自动同步到云端',
+  );
 
   // ---- 本地歌曲 Tab ----
 
@@ -507,13 +518,12 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
                 isSelectMode: _editMode,
                 isSelected: _selectedIds.contains(song.id),
                 onSelectToggle: () => _toggleSelect(song.id),
-                onLongPress: _editMode
-                    ? null
-                    : () => _enterEditMode(song.id),
+                onLongPress: _editMode ? null : () => _enterEditMode(song.id),
                 onTap: () {
                   context.read<PlayerProvider>().playOnlinePlaylist(
                     displaySongs,
-                    index);
+                    index,
+                  );
                 },
                 onMoreTap: () {},
               ),
@@ -543,10 +553,10 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
   }
 
   Widget _buildLocalEmpty() => const AppEmptyState(
-        icon: Icons.library_music_outlined,
-        title: '暂无本地歌曲播放记录',
-        subtitle: '在线歌曲的播放记录请查看「云端历史」',
-      );
+    icon: Icons.library_music_outlined,
+    title: '暂无本地歌曲播放记录',
+    subtitle: '在线歌曲的播放记录请查看「云端历史」',
+  );
 
   Widget _buildErrorRetry({
     required String message,
@@ -575,8 +585,7 @@ class _PlayHistoryPageState extends State<PlayHistoryPage> {
           // 手机/桌面玻璃态下「播放全部」已上提到顶栏右上角（见 build 的
           // actions），行内不再重复；非玻璃态与 TV 构建保持行内原样
           // （TV 的遥控焦点语义不变）。
-          if (displaySongs.isNotEmpty &&
-              (kTvBuild || !glassAppBarFloats()))
+          if (displaySongs.isNotEmpty && (kTvBuild || !glassAppBarFloats()))
             TextButton.icon(
               onPressed: () {
                 context.read<PlayerProvider>().playOnlinePlaylist(

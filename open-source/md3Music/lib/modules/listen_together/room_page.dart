@@ -226,8 +226,20 @@ class _RoomPageState extends State<RoomPage> {
               top: _glassOn ? glassTopContentInset(context) + 8 : 0,
             ),
             child: isLandscape
-                ? _buildLandscape(session, player, song, hasUnreadChat, hasPendingOrders)
-                : _buildPortrait(session, player, song, hasUnreadChat, hasPendingOrders),
+                ? _buildLandscape(
+                    session,
+                    player,
+                    song,
+                    hasUnreadChat,
+                    hasPendingOrders,
+                  )
+                : _buildPortrait(
+                    session,
+                    player,
+                    song,
+                    hasUnreadChat,
+                    hasPendingOrders,
+                  ),
           ),
         ),
       ),
@@ -298,10 +310,7 @@ class _RoomPageState extends State<RoomPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          flex: 4,
-          child: Center(child: _cover(song, coverSize)),
-        ),
+        Expanded(flex: 4, child: Center(child: _cover(song, coverSize))),
         const SizedBox(width: 8),
         Expanded(
           flex: 5,
@@ -393,9 +402,9 @@ class _RoomPageState extends State<RoomPage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           if (lastError != null)
             Padding(
@@ -429,9 +438,9 @@ class _RoomPageState extends State<RoomPage> {
               session.isOwner
                   ? '你控制播放，成员自动跟随'
                   : session.playbackDetached
-                      // 脱离态（拖动进度/播放其他音乐）：中央按钮即恢复跟随入口
-                      ? '已脱离跟随，点下方按钮恢复'
-                      : (session.guestLocallyPaused ? '已暂停（仅本机）' : '跟随房主播放'),
+                  // 脱离态（拖动进度/播放其他音乐）：中央按钮即恢复跟随入口
+                  ? '已脱离跟随，点下方按钮恢复'
+                  : (session.guestLocallyPaused ? '已暂停（仅本机）' : '跟随房主播放'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
@@ -545,11 +554,7 @@ class _RoomPageState extends State<RoomPage> {
             session.markChatMessagesSeen();
           },
         ),
-        _BottomEntry(
-          icon: Icons.logout,
-          label: '离开',
-          onTap: _exit,
-        ),
+        _BottomEntry(icon: Icons.logout, label: '离开', onTap: _exit),
       ],
     );
   }

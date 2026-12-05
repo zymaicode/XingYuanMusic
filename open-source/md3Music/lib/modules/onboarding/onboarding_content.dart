@@ -340,7 +340,11 @@ class _PlayLyricsIllustration extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(Icons.play_arrow, size: 24, color: colorScheme.onSurface),
+                  Icon(
+                    Icons.play_arrow,
+                    size: 24,
+                    color: colorScheme.onSurface,
+                  ),
                 ],
               ),
             ),
@@ -463,11 +467,7 @@ class _FmFavoritesIllustration extends StatelessWidget {
         top: 130 - (i % 2) * 10,
         child: Opacity(
           opacity: itemProgress * 0.5,
-          child: Icon(
-            Icons.graphic_eq,
-            size: 24,
-            color: colorScheme.primary,
-          ),
+          child: Icon(Icons.graphic_eq, size: 24, color: colorScheme.primary),
         ),
       );
     });
@@ -541,10 +541,7 @@ class _LongPressDeleteIllustration extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: colorScheme.primary.withValues(alpha: 0.2),
-                  border: Border.all(
-                    color: colorScheme.primary,
-                    width: 2,
-                  ),
+                  border: Border.all(color: colorScheme.primary, width: 2),
                 ),
                 child: Icon(
                   Icons.touch_app,
@@ -563,8 +560,10 @@ class _LongPressDeleteIllustration extends StatelessWidget {
             child: Opacity(
               opacity: progress,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.errorContainer,
                   borderRadius: BorderRadius.circular(20),
@@ -625,10 +624,7 @@ class _LongPressDeleteIllustration extends StatelessWidget {
                   height: 22,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colorScheme.outline,
-                      width: 2,
-                    ),
+                    border: Border.all(color: colorScheme.outline, width: 2),
                   ),
                 ),
           const SizedBox(width: 10),
@@ -671,8 +667,7 @@ class _LongPressDeleteIllustration extends StatelessWidget {
                   height: 4,
                   width: 45,
                   decoration: BoxDecoration(
-                    color: colorScheme.onSurfaceVariant
-                        .withValues(alpha: 0.5),
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -754,11 +749,7 @@ class _GetStartedIllustration extends StatelessWidget {
           opacity: itemProgress,
           child: Transform.scale(
             scale: 0.3 + itemProgress * 0.7,
-            child: Icon(
-              Icons.star,
-              size: 16,
-              color: colorScheme.tertiary,
-            ),
+            child: Icon(Icons.star, size: 16, color: colorScheme.tertiary),
           ),
         ),
       );

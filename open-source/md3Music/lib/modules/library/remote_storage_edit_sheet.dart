@@ -72,7 +72,8 @@ class _RemoteStorageEditSheetState extends State<RemoteStorageEditSheet> {
     final host = _host.text.trim();
     final name = _name.text.trim();
     return RemoteStorageConfig(
-      id: widget.initial?.id ??
+      id:
+          widget.initial?.id ??
           (forBrowse ? '__browse__' : RemoteStorageRepository.newId()),
       name: name.isEmpty ? host : name,
       type: _type,
@@ -91,7 +92,9 @@ class _RemoteStorageEditSheetState extends State<RemoteStorageEditSheet> {
       return;
     }
     setState(() => _busy = true);
-    await context.read<RemoteStorageProvider>().saveConfig(_buildConfig(forBrowse: false));
+    await context.read<RemoteStorageProvider>().saveConfig(
+      _buildConfig(forBrowse: false),
+    );
     if (mounted) Navigator.pop(context, true);
   }
 
@@ -101,9 +104,9 @@ class _RemoteStorageEditSheetState extends State<RemoteStorageEditSheet> {
       return;
     }
     setState(() => _busy = true);
-    final msg = await context
-        .read<RemoteStorageProvider>()
-        .testConnection(_buildConfig(forBrowse: true));
+    final msg = await context.read<RemoteStorageProvider>().testConnection(
+      _buildConfig(forBrowse: true),
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     showToast(msg, long: true);
@@ -192,9 +195,7 @@ class _RemoteStorageEditSheetState extends State<RemoteStorageEditSheet> {
                       controller: _port,
                       contextMenuBuilder: buildAppTextContextMenu,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: '端口（留空自动）',
-                      ),
+                      decoration: const InputDecoration(labelText: '端口（留空自动）'),
                     ),
                   ),
                   const SizedBox(width: 12),

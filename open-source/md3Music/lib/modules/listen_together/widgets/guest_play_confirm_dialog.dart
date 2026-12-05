@@ -42,9 +42,9 @@ Future<GuestPlayChoice> showGuestPlayConfirmDialog({
     child: Text(
       alreadyDetached
           ? '你正在 $room 里。$songLabel 不是房间正在播放的歌：'
-              '可以在本机直接播放，也可以向房主申请点歌。'
+                '可以在本机直接播放，也可以向房主申请点歌。'
           : '你正在 $room 里跟随房主播放。$songLabel 不是房间正在播放的歌：'
-              '脱离后本机单独播放、不再跟随房主进度；也可以向房主申请点歌。',
+                '脱离后本机单独播放、不再跟随房主进度；也可以向房主申请点歌。',
     ),
     actions: [
       (label: '取消', value: GuestPlayChoice.dismissed),

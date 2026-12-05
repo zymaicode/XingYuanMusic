@@ -34,7 +34,8 @@ enum FloatingStartResult {
 /// 3. 控制识别循环（最多 7 段）：命中回传结果并停止；未命中继续；超时提示失败
 /// 4. 悬浮窗按钮动作：请求 MediaProjection 授权、播放最近识别结果
 class FloatingRecognitionService {
-  static final FloatingRecognitionService instance = FloatingRecognitionService._();
+  static final FloatingRecognitionService instance =
+      FloatingRecognitionService._();
   FloatingRecognitionService._();
 
   static const MethodChannel _channel = MethodChannel(
@@ -46,6 +47,7 @@ class FloatingRecognitionService {
 
   /// 每段录制时长（秒，与原生侧 SEGMENT_BYTES 一致：8000Hz×2字节×8s）
   static const int _segmentDuration = 8;
+
   /// 最大总录制时长（秒），56s = 7 轮
   static const int _maxTotalDuration = 56;
 
@@ -118,7 +120,8 @@ class FloatingRecognitionService {
       _notify();
       return FloatingStartResult.started;
     } on PlatformException catch (e) {
-      if (e.code == 'PERMISSION_DENIED') return FloatingStartResult.permissionDenied;
+      if (e.code == 'PERMISSION_DENIED')
+        return FloatingStartResult.permissionDenied;
       if (e.code == 'UNSUPPORTED') return FloatingStartResult.unsupported;
       return FloatingStartResult.failed;
     } catch (_) {
@@ -179,11 +182,15 @@ class FloatingRecognitionService {
     if (rustResult != null) {
       normalizedPcm = rustResult.pcm;
       maxAmplitude = rustResult.maxAmplitude;
-      print('[FloatingRecognition] 第 $_attemptCount 段 rust maxAmplitude=$maxAmplitude');
+      print(
+        '[FloatingRecognition] 第 $_attemptCount 段 rust maxAmplitude=$maxAmplitude',
+      );
     } else {
       // 降级：Dart 实现（原逻辑）
       maxAmplitude = computeMaxAmplitude(pcm);
-      print('[FloatingRecognition] 第 $_attemptCount 段 maxAmplitude=$maxAmplitude');
+      print(
+        '[FloatingRecognition] 第 $_attemptCount 段 maxAmplitude=$maxAmplitude',
+      );
       normalizedPcm = maxAmplitude >= kSilenceAmplitudeThreshold
           ? normalizeGain(pcm, maxAmplitude)
           : pcm;
@@ -255,9 +262,26 @@ class FloatingRecognitionService {
   Future<void> _setResult(Map<String, dynamic> response) async {
     final audioInfo = _extractAudioInfo(response);
     final info = {
-      'songName': extractField(audioInfo, ['songname', 'song_name', 'name', 'SongName']) ?? '未知歌曲',
-      'artist': extractField(audioInfo, ['singername', 'singer_name', 'SingerName', 'author_name']) ?? '',
-      'hash': audioInfo?['hash']?.toString() ?? audioInfo?['FileHash']?.toString() ?? '',
+      'songName':
+          extractField(audioInfo, [
+            'songname',
+            'song_name',
+            'name',
+            'SongName',
+          ]) ??
+          '未知歌曲',
+      'artist':
+          extractField(audioInfo, [
+            'singername',
+            'singer_name',
+            'SingerName',
+            'author_name',
+          ]) ??
+          '',
+      'hash':
+          audioInfo?['hash']?.toString() ??
+          audioInfo?['FileHash']?.toString() ??
+          '',
       'imgurl': extractCoverUrl(audioInfo) ?? '',
     };
     try {
@@ -292,7 +316,9 @@ class FloatingRecognitionService {
   void _playLastResult() {
     final ctx = appNavigatorKey.currentContext;
     if (ctx == null || _lastResult == null) {
-      print('[FloatingRecognition] play ignored: ctx=$ctx lastResult=${_lastResult != null}');
+      print(
+        '[FloatingRecognition] play ignored: ctx=$ctx lastResult=${_lastResult != null}',
+      );
       return;
     }
     // _lastResult 是完整 audioMatch response，需先解析出歌曲信息

@@ -60,10 +60,7 @@ class _AudiobookSearchPageState extends State<AudiobookSearchPage> {
     if (_loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (!_searched) {
-      body = _EmptyHint(
-        icon: Icons.search,
-        hint: '搜索演播者、书名或作者',
-      );
+      body = _EmptyHint(icon: Icons.search, hint: '搜索演播者、书名或作者');
     } else if (_results.isEmpty) {
       body = _EmptyHint(
         icon: Icons.now_wallpaper_outlined,
@@ -78,7 +75,8 @@ class _AudiobookSearchPageState extends State<AudiobookSearchPage> {
           return _AlbumResultTile(
             album: album,
             onTap: () {
-              AdaptiveNav.openDetail(context,
+              AdaptiveNav.openDetail(
+                context,
                 (_) => AudiobookAlbumDetailPage(album: album),
               );
             },
@@ -169,7 +167,9 @@ class _AlbumResultTile extends StatelessWidget {
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Text(
-          album.audioCount > 0 ? '${album.author ?? ''} · 共 ${album.audioCount} 集' : (album.author ?? ''),
+          album.audioCount > 0
+              ? '${album.author ?? ''} · 共 ${album.audioCount} 集'
+              : (album.author ?? ''),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -194,7 +194,11 @@ class _EmptyHint extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 48, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+          Icon(
+            icon,
+            size: 48,
+            color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+          ),
           const SizedBox(height: 12),
           Text(
             hint,

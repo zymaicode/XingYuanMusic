@@ -134,18 +134,18 @@ class _SceneAudioListPageState extends State<SceneAudioListPage> {
       ),
       body: SecondaryMiniPlayerHost(
         child: _isLoading
-          ? const Center(child: M3ELoadingIndicator())
-          : _songs.isEmpty
-              ? _buildEmpty(cs)
-              : Md3PullToRefresh(
-                  onRefresh: () => _load(reset: true, showLoading: false),
-                  // tv: 纵向歌曲列表补区域语义（memoryKey + 横向 leave）。
-                  // 行本身由 SongListItem 自带停点，缺的是「进带回到上次位置」
-                  // 与边缘行为，与 charts/search 的列表带同一口径。
-                  child: TvScrollRegion(
-                    memoryKey: 'tv/scene-audio-list',
-                    horizontalEdge: DpadEdgeBehavior.leave,
-                    child: ListView.builder(
+            ? const Center(child: M3ELoadingIndicator())
+            : _songs.isEmpty
+            ? _buildEmpty(cs)
+            : Md3PullToRefresh(
+                onRefresh: () => _load(reset: true, showLoading: false),
+                // tv: 纵向歌曲列表补区域语义（memoryKey + 横向 leave）。
+                // 行本身由 SongListItem 自带停点，缺的是「进带回到上次位置」
+                // 与边缘行为，与 charts/search 的列表带同一口径。
+                child: TvScrollRegion(
+                  memoryKey: 'tv/scene-audio-list',
+                  horizontalEdge: DpadEdgeBehavior.leave,
+                  child: ListView.builder(
                     controller: _scrollController,
                     // 顶部：玻璃态让出「顶栏高 + 2×遮罩 overhang」，首行才能滚到
                     // 栏后被采样且不被渐隐区压暗；玻璃关闭时返回 0，逐像素不变。
@@ -165,7 +165,10 @@ class _SceneAudioListPageState extends State<SceneAudioListPage> {
                             child: SizedBox(
                               width: 24,
                               height: 24,
-                              child: M3ECircularProgressIndicator(size: 24, strokeWidth: 2),
+                              child: M3ECircularProgressIndicator(
+                                size: 24,
+                                strokeWidth: 2,
+                              ),
                             ),
                           ),
                         );
@@ -182,8 +185,8 @@ class _SceneAudioListPageState extends State<SceneAudioListPage> {
                       );
                     },
                   ),
-                  ),
                 ),
+              ),
       ),
     );
   }

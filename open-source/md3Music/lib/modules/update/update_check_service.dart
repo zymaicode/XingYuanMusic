@@ -14,10 +14,13 @@ import 'release_version.dart';
 enum UpdateCheckOutcome {
   /// 已 toast 提醒用户
   notified,
+
   /// 已是最新（或远端版本无法比较）
   upToDate,
+
   /// 本次跳过（开关关闭 / 未到检查间隔 / 同一版本已提醒 / 非 Android）
   skipped,
+
   /// 查询失败（网络等原因，静默）
   failed,
 }
@@ -57,7 +60,8 @@ class UpdateCheckService {
   /// 同一次运行内的防重入。
   bool _running = false;
 
-  static void _defaultNotifier(String message) => showToast(message, long: true);
+  static void _defaultNotifier(String message) =>
+      showToast(message, long: true);
 
   static Future<String> _defaultCurrentVersion() async {
     try {
@@ -101,7 +105,8 @@ class UpdateCheckService {
 
     final now = DateTime.now().millisecondsSinceEpoch;
     final lastCheckMs = await _settings.getUpdateLastCheckMs();
-    if (lastCheckMs > 0 && now - lastCheckMs < minCheckInterval.inMilliseconds) {
+    if (lastCheckMs > 0 &&
+        now - lastCheckMs < minCheckInterval.inMilliseconds) {
       debugPrint('[UpdateCheck] 距上次检查不足 12 小时，跳过');
       return UpdateCheckOutcome.skipped;
     }

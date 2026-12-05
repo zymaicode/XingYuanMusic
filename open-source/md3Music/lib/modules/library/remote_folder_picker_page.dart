@@ -74,12 +74,14 @@ class _RemoteFolderPickerPageState extends State<RemoteFolderPickerPage> {
     try {
       final raw = await client.list(path);
       return raw
-          .map((e) => WebDavEntry(
-                path: e.path,
-                name: e.name,
-                isDirectory: e.isDirectory,
-                size: e.size,
-              ))
+          .map(
+            (e) => WebDavEntry(
+              path: e.path,
+              name: e.name,
+              isDirectory: e.isDirectory,
+              size: e.size,
+            ),
+          )
           .toList();
     } finally {
       // 用完即断开，避免连接泄漏

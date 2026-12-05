@@ -122,7 +122,8 @@ class _AudiobookPageState extends State<AudiobookPage> {
             tooltip: '搜索听书',
             icon: const Icon(Icons.search),
             onPressed: () {
-              AdaptiveNav.openDetail(context,
+              AdaptiveNav.openDetail(
+                context,
                 (_) => const AudiobookSearchPage(),
               );
             },
@@ -141,10 +142,7 @@ class _AudiobookPageState extends State<AudiobookPage> {
                         top: glassTopContentInset(context),
                         bottom: glassBottomContentInset(context, min: 16),
                       ),
-                      children: [
-                        const _FreeLibraryEntryCard(),
-                        ...sections,
-                      ],
+                      children: [const _FreeLibraryEntryCard(), ...sections],
                     )
                   : ListView(
                       controller: _scrollController,
@@ -166,9 +164,7 @@ class _AudiobookPageState extends State<AudiobookPage> {
                                 const SizedBox(height: 12),
                                 Text(
                                   '暂无听书数据',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
+                                  style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(color: cs.onSurfaceVariant),
                                 ),
                                 const SizedBox(height: 16),
@@ -201,7 +197,8 @@ class _FreeLibraryEntryCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          AdaptiveNav.openDetail(context,
+          AdaptiveNav.openDetail(
+            context,
             (_) => const AudiobookFreeLibraryPage(),
           );
         },
@@ -216,7 +213,10 @@ class _FreeLibraryEntryCard extends StatelessWidget {
                   color: cs.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.local_library_outlined, color: cs.onPrimaryContainer),
+                child: Icon(
+                  Icons.local_library_outlined,
+                  color: cs.onPrimaryContainer,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -229,7 +229,9 @@ class _FreeLibraryEntryCard extends StatelessWidget {
                       '分类 · 排序 · 男/女频 · 连载状态',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                      style: tt.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -244,7 +246,8 @@ class _FreeLibraryEntryCard extends StatelessWidget {
     if (kTvBuild) {
       card = DpadFocusable(
         onSelect: () {
-          AdaptiveNav.openDetail(context,
+          AdaptiveNav.openDetail(
+            context,
             (_) => const AudiobookFreeLibraryPage(),
           );
         },
@@ -288,25 +291,25 @@ class _AlbumSection extends StatelessWidget {
             ? ((constraints.maxWidth - 32) / 3 - 12).clamp(130.0, 200.0)
             : 130.0;
         return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(title, style: tt.titleLarge),
-        ),
-        SizedBox(
-          height: cardWidth + 58,
-          // tv: TV 构建下横向封面轮播收进 DpadRegion——左右在区带内移动、
-          // 到边缘回绕（wrap），上下可离开；memoryKey 保住回到本分区时的焦点位置。
-          child: kTvBuild
-              ? DpadRegion(
-                  memoryKey: 'tv/audiobook/${title.hashCode}',
-                  horizontalEdge: DpadEdgeBehavior.wrap,
-                  child: _albumCarousel(cardWidth, cs, tt),
-                )
-              : _albumCarousel(cardWidth, cs, tt),
-        ),
-      ],
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(title, style: tt.titleLarge),
+            ),
+            SizedBox(
+              height: cardWidth + 58,
+              // tv: TV 构建下横向封面轮播收进 DpadRegion——左右在区带内移动、
+              // 到边缘回绕（wrap），上下可离开；memoryKey 保住回到本分区时的焦点位置。
+              child: kTvBuild
+                  ? DpadRegion(
+                      memoryKey: 'tv/audiobook/${title.hashCode}',
+                      horizontalEdge: DpadEdgeBehavior.wrap,
+                      child: _albumCarousel(cardWidth, cs, tt),
+                    )
+                  : _albumCarousel(cardWidth, cs, tt),
+            ),
+          ],
         );
       },
     );
@@ -348,8 +351,9 @@ class _AlbumSection extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          AdaptiveNav.openDetail(context,
-                (_) => AudiobookAlbumDetailPage(album: album),
+          AdaptiveNav.openDetail(
+            context,
+            (_) => AudiobookAlbumDetailPage(album: album),
           );
         },
         child: Column(
@@ -378,10 +382,7 @@ class _AlbumSection extends StatelessWidget {
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -399,9 +400,7 @@ class _AlbumSection extends StatelessWidget {
                     album.author ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: tt.labelSmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -414,8 +413,9 @@ class _AlbumSection extends StatelessWidget {
     if (kTvBuild) {
       card = DpadFocusable(
         onSelect: () {
-          AdaptiveNav.openDetail(context,
-                (_) => AudiobookAlbumDetailPage(album: album),
+          AdaptiveNav.openDetail(
+            context,
+            (_) => AudiobookAlbumDetailPage(album: album),
           );
         },
         child: card,

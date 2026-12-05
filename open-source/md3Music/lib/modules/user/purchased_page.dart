@@ -265,12 +265,7 @@ class _PurchasedPageState extends State<PurchasedPage> {
             notification.metrics.maxScrollExtent > 0 &&
             notification.metrics.pixels >=
                 notification.metrics.maxScrollExtent - 200) {
-          _loadMore<Song>(
-            _songs,
-            _fetchSongs,
-            parsePurchasedSongs,
-            'songs',
-          );
+          _loadMore<Song>(_songs, _fetchSongs, parsePurchasedSongs, 'songs');
         }
         return false;
       },
@@ -290,7 +285,8 @@ class _PurchasedPageState extends State<PurchasedPage> {
                     bottomBarHeight: GlassSegmentBar.height,
                   )
                 : 0,
-            bottom: 8 +
+            bottom:
+                8 +
                 MediaQuery.paddingOf(context).bottom +
                 floatingPlayerBottomAvoidance(context),
           ),
@@ -364,14 +360,16 @@ class _PurchasedPageState extends State<PurchasedPage> {
             right: 12,
             // 玻璃态顶部加内衬（列表视口仍在栏下，内容才能被玻璃采样）：
             // 状态栏 + 工具栏 + 切换条 + 2×遮罩 overhang，同上方单曲列表口径。
-            top: 12 +
+            top:
+                12 +
                 (glassAppBarFloats()
                     ? glassTopContentInsetWithMask(
                         context,
                         bottomBarHeight: GlassSegmentBar.height,
                       )
                     : 0),
-            bottom: 12 +
+            bottom:
+                12 +
                 MediaQuery.paddingOf(context).bottom +
                 floatingPlayerBottomAvoidance(context),
           ),

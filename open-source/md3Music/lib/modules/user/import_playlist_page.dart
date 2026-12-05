@@ -406,7 +406,10 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(leading: glassBackLeading(context), title: const Text('导入外部歌单')),
+        appBar: AppBar(
+          leading: glassBackLeading(context),
+          title: const Text('导入外部歌单'),
+        ),
         body: SafeArea(
           // 大屏「重组而非拉伸」：表单内容约束到可读宽度并居中，
           // 窄屏（手机）不足此宽度时无副作用，宽屏多余宽度留白。
@@ -418,10 +421,10 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
               child: _phase == _ImportPhase.success
                   ? _buildSuccessPanel(cs)
                   : _phase == _ImportPhase.failure
-                      ? _buildFailurePanel(cs)
-                      : _busy
-                          ? _buildWorkingPanel(cs)
-                          : _buildForm(),
+                  ? _buildFailurePanel(cs)
+                  : _busy
+                  ? _buildWorkingPanel(cs)
+                  : _buildForm(),
             ),
           ),
         ),
@@ -446,10 +449,7 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
           Expanded(
             child: TabBarView(
               physics: const TabSnapPhysics(),
-              children: [
-                _buildLinkTab(),
-                _buildImageTab(),
-              ],
+              children: [_buildLinkTab(), _buildImageTab()],
             ),
           ),
         ],
@@ -465,9 +465,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
         Text(
           '支持从其他音乐平台复制的歌单分享链接，'
           '云端识别后将创建为酷狗歌单。',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
         ),
         const Gap(AppSpacing.lg),
         TextField(
@@ -498,9 +498,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
         Text(
           '对另一个平台的歌单逐屏截图后上传，云端通过图片识别歌曲。'
           '建议截图完整包含歌名与歌手名。',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
         ),
         const Gap(AppSpacing.lg),
         // 已选截图网格
@@ -536,9 +536,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
           const Gap(AppSpacing.sm),
           Text(
             '已选 ${_images.length} 张（最多 $_maxImages 张）',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
         const Gap(AppSpacing.xl),
@@ -649,9 +649,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
             Text(
               '云端识别可能需要一些时间，请勿关闭页面',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
         ),
@@ -666,24 +666,17 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.check_circle,
-              size: 72,
-              color: cs.primary,
-            ),
+            Icon(Icons.check_circle, size: 72, color: cs.primary),
             const Gap(AppSpacing.lg),
-            Text(
-              '导入成功',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('导入成功', style: Theme.of(context).textTheme.titleLarge),
             const Gap(AppSpacing.sm),
             Text(
               _resultSongNames.isNotEmpty
                   ? '已导入 ${_resultSongNames.length} 首歌曲'
                   : '歌单已创建，可在收藏页查看',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             if (_resultSongNames.isNotEmpty) ...[
               const Gap(AppSpacing.lg),
@@ -699,7 +692,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
                   children: [
                     for (final n in _resultSongNames.take(8))
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xxs,
+                        ),
                         child: Text(
                           n,
                           maxLines: 1,
@@ -712,9 +707,7 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
                         padding: const EdgeInsets.only(top: AppSpacing.xxs),
                         child: Text(
                           '等共 ${_resultSongNames.length} 首',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ),
@@ -742,17 +735,14 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
           children: [
             Icon(Icons.error_outline, size: 72, color: cs.error),
             const Gap(AppSpacing.lg),
-            Text(
-              '导入失败',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('导入失败', style: Theme.of(context).textTheme.titleLarge),
             const Gap(AppSpacing.sm),
             Text(
               _errorMsg ?? '未知错误',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             const Gap(AppSpacing.xl),
             Row(
@@ -818,11 +808,7 @@ class _ImageThumb extends StatelessWidget {
               onTap: onRemove,
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.xs),
-                child: Icon(
-                  Icons.close,
-                  size: 14,
-                  color: cs.onErrorContainer,
-                ),
+                child: Icon(Icons.close, size: 14, color: cs.onErrorContainer),
               ),
             ),
           ),
@@ -831,4 +817,3 @@ class _ImageThumb extends StatelessWidget {
     );
   }
 }
-

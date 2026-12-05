@@ -80,7 +80,8 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   static const double _kSearchRowPaddingY = 6;
 
   /// 玻璃搜索行完整高度 = 浮层上下留白 + 胶囊 + 字段。
-  static const double _kGlassSearchRowHeight = _kSearchFieldHeight +
+  static const double _kGlassSearchRowHeight =
+      _kSearchFieldHeight +
       _kSearchCapsulePaddingY * 2 +
       _kSearchRowPaddingY * 2;
 
@@ -91,8 +92,8 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   /// prism 才能折射到真实卡片（其他页面同款做法）。
   double _glassTopInset(BuildContext context) => _glassOn
       ? glassTopContentInset(context) +
-          GlassTabBar.glassHeight +
-          (_scopeIndex == 0 ? _kGlassSearchRowHeight : 0)
+            GlassTabBar.glassHeight +
+            (_scopeIndex == 0 ? _kGlassSearchRowHeight : 0)
       : 0;
 
   String? _selfUserId() => context.read<KugouProvider>().userid;
@@ -112,7 +113,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
       setState(() => _scopeIndex = 0);
       return;
     }
-    await context.read<ListenTogetherProvider>().loadMyRooms(selfUserId: userId);
+    await context.read<ListenTogetherProvider>().loadMyRooms(
+      selfUserId: userId,
+    );
   }
 
   /// 加入房间并跳转房间页。
@@ -132,9 +135,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
         account: account,
       );
       if (!ok || !mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => RoomPage(roomId: roomId)),
-      );
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => RoomPage(roomId: roomId)));
     } on ListenTogetherApiError catch (e) {
       if (lt.isKnownDissolved(roomId)) {
         showToast('房间已解散，已从列表移除');
@@ -162,7 +165,8 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
     final joined = await showGlassM3EModalSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => RoomPreviewSheet(brief: brief ?? MusicRoomBrief.byRoomId(roomId)),
+      builder: (_) =>
+          RoomPreviewSheet(brief: brief ?? MusicRoomBrief.byRoomId(roomId)),
     );
     if (joined != true || !mounted) return;
     await _openRoom(roomId, roomName);
@@ -177,9 +181,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
     if (created != true || !mounted) return;
     final roomId = context.read<ListenTogetherProvider>().session?.roomId;
     if (roomId == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => RoomPage(roomId: roomId)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => RoomPage(roomId: roomId)));
   }
 
   Future<void> _joinById() async {
@@ -220,19 +224,19 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   /// 广场 / 我的房间切换控件（玻璃关：body 内的 M3E 二选一；玻璃开：
   /// AppBar.bottom 的玻璃 Dock）。文案与图标只在此处声明一次。
   Widget _scopeToggle() => M3EToggleButtonGroup(
-        actions: const [
-          M3EToggleButtonGroupAction(
-            label: Text('广场'),
-            icon: Icon(Icons.explore_outlined),
-          ),
-          M3EToggleButtonGroupAction(
-            label: Text('我的房间'),
-            icon: Icon(Icons.meeting_room_outlined),
-          ),
-        ],
-        selectedIndex: _scopeIndex,
-        onSelectedIndexChanged: _switchScope,
-      );
+    actions: const [
+      M3EToggleButtonGroupAction(
+        label: Text('广场'),
+        icon: Icon(Icons.explore_outlined),
+      ),
+      M3EToggleButtonGroupAction(
+        label: Text('我的房间'),
+        icon: Icon(Icons.meeting_room_outlined),
+      ),
+    ],
+    selectedIndex: _scopeIndex,
+    onSelectedIndexChanged: _switchScope,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -261,10 +265,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
               centerTitle: centerPageTitle(context, tabId: 'listen_together'),
               title: Text(
                 '一起听',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
               ),
               // 遮罩只覆盖「状态栏 + 工具栏」，否则下面的页签 Dock 会被糊住
               // （同 favorites_page.dart 的做法）。
@@ -307,8 +310,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                           },
                     child: Center(
                       child: ConstrainedBox(
-                        constraints:
-                            const BoxConstraints(maxWidth: _kSquareMaxWidth),
+                        constraints: const BoxConstraints(
+                          maxWidth: _kSquareMaxWidth,
+                        ),
                         child: _buildBody(provider),
                       ),
                     ),
@@ -325,7 +329,8 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   /// 玻璃态页面主体：列表铺满整屏，顶部留出自状态栏 + 工具栏 + 页签的高度，
   /// 底部留出浮层按钮栏高度；玻璃搜索框与按钮栏浮在列表之上，卡片从其后滚过。
   Widget _buildGlassBody(ListenTogetherProvider provider) {
-    final double searchTop = MediaQuery.viewPaddingOf(context).top +
+    final double searchTop =
+        MediaQuery.viewPaddingOf(context).top +
         kToolbarHeight +
         GlassTabBar.glassHeight;
     return Stack(
@@ -497,11 +502,13 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
     final filteredRooms = _searchQuery.isEmpty
         ? rooms
         : rooms
-            .where((r) =>
-                r.name.contains(_searchQuery) ||
-                r.ownerName.contains(_searchQuery) ||
-                r.currentSongName.contains(_searchQuery))
-            .toList();
+              .where(
+                (r) =>
+                    r.name.contains(_searchQuery) ||
+                    r.ownerName.contains(_searchQuery) ||
+                    r.currentSongName.contains(_searchQuery),
+              )
+              .toList();
     // 房间列表：MD3E 卡片列表（整组卡片共享外圆角，组内用内圆角 + 细缝）
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -556,7 +563,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                       gap: 3,
                       // 顶部内衬放在**列表内部**：滚动时首项上移，从浮层玻璃
                       // 背后经过，prism 才能折射到真实卡片（同 favorites 页）。
-                      listPadding: EdgeInsets.only(top: _glassTopInset(context)),
+                      listPadding: EdgeInsets.only(
+                        top: _glassTopInset(context),
+                      ),
                       // 房间行的触觉不走 m3e（它的 haptic 只经 m3e_haptics 原生通道，
                       // 只能被「滑块调节」闸门整体拦下），改由 Dart 侧声明为 listItem。
                       haptic: M3EHapticFeedback.none,
@@ -648,10 +657,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
           Center(
             child: Text(
               '近期创建且仍有效的众乐房会显示在这里',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: 16),
@@ -699,11 +707,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
 /// tv: [DpadFocusable] 包装器（非 TV 构建原样返回，触屏路径零变化）。
 Widget _tvFocusableButton(VoidCallback? action, Widget child) {
   if (!kTvBuild) return child;
-  return DpadFocusable(
-    onSelect: action,
-    enabled: action != null,
-    child: child,
-  );
+  return DpadFocusable(onSelect: action, enabled: action != null, child: child);
 }
 
 /// 底部固定的操作按钮栏：与列表互不遮挡。
@@ -731,7 +735,8 @@ class _CreateRoomBarState extends State<_CreateRoomBar> {
     // 又不订阅收起动画，按钮就会停在「navbar 还在」时的满抬升位，看着被抬高。
     // 这里与 MiniPlayer 的净空层同款：订阅 collapse 逐帧源，只有最内层 Padding
     // 随帧重建，按钮子树作为 child 跨帧复用。
-    final collapse = BottomChromeScope.collapseStateOf(context).animation ??
+    final collapse =
+        BottomChromeScope.collapseStateOf(context).animation ??
         const AlwaysStoppedAnimation<double>(1.0);
     return AnimatedBuilder(
       animation: Listenable.merge([collapse, kLiquidGlassEnabled]),
@@ -885,7 +890,10 @@ class _RoomTile extends StatelessWidget {
                   if (mine) ...[
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: cs.primaryContainer,
                         borderRadius: BorderRadius.circular(999),
@@ -893,8 +901,8 @@ class _RoomTile extends StatelessWidget {
                       child: Text(
                         '我的房间',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: cs.onPrimaryContainer,
-                            ),
+                          color: cs.onPrimaryContainer,
+                        ),
                       ),
                     ),
                   ],
@@ -907,7 +915,9 @@ class _RoomTile extends StatelessWidget {
                   '${room.currentArtistName.isNotEmpty ? " - ${room.currentArtistName}" : ""}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.primary),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: cs.primary),
                 )
               else if (room.notice.isNotEmpty)
                 Text(

@@ -21,7 +21,8 @@ class McpToolResult {
   String get text => message ?? jsonEncode(data);
 }
 
-typedef McpToolHandler = Future<McpToolResult> Function(Map<String, Object?> args);
+typedef McpToolHandler =
+    Future<McpToolResult> Function(Map<String, Object?> args);
 
 /// 工具分组（设置页可按组开关）。
 const String kMcpGroupPlayer = 'player';
@@ -67,10 +68,10 @@ class McpTool {
   final bool requiresConfirmation;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'name': name,
-        'description': description,
-        'inputSchema': inputSchema,
-      };
+    'name': name,
+    'description': description,
+    'inputSchema': inputSchema,
+  };
 }
 
 class McpToolRegistry {
@@ -79,8 +80,8 @@ class McpToolRegistry {
     this.onCall,
     this.confirmations,
     DateTime Function()? clock,
-  })  : _all = List<McpTool>.unmodifiable(tools),
-        _now = clock ?? DateTime.now;
+  }) : _all = List<McpTool>.unmodifiable(tools),
+       _now = clock ?? DateTime.now;
 
   final List<McpTool> _all;
 
@@ -110,8 +111,9 @@ class McpToolRegistry {
   Set<String> enabledGroups = Set<String>.unmodifiable(kAllMcpGroups);
 
   List<McpTool> visibleTools() => _all
-      .where((t) =>
-          (!readOnly || !t.isMutating) && enabledGroups.contains(t.group))
+      .where(
+        (t) => (!readOnly || !t.isMutating) && enabledGroups.contains(t.group),
+      )
       .toList(growable: false);
 
   McpTool? find(String name) {
@@ -133,7 +135,8 @@ class McpToolRegistry {
       result = McpToolResult.error('工具 $name 所属分组未启用');
     } else if (tool.isMutating && _isDebounced(tool.name)) {
       result = McpToolResult.error(
-          '操作过于频繁，请稍后再试（${kMcpMutatingDebounceMs}ms 内仅一次）');
+        '操作过于频繁，请稍后再试（${kMcpMutatingDebounceMs}ms 内仅一次）',
+      );
     } else if (tool.requiresConfirmation && confirmationEnabled) {
       final broker = confirmations;
       final approved = broker == null
@@ -205,8 +208,12 @@ int requireInt(Map<String, Object?> args, String key, {int? min, int? max}) {
   return n;
 }
 
-double requireDouble(Map<String, Object?> args, String key,
-    {double? min, double? max}) {
+double requireDouble(
+  Map<String, Object?> args,
+  String key, {
+  double? min,
+  double? max,
+}) {
   final v = args[key];
   final n = switch (v) {
     num() => v.toDouble(),
@@ -218,8 +225,13 @@ double requireDouble(Map<String, Object?> args, String key,
   return n;
 }
 
-int optionalInt(Map<String, Object?> args, String key,
-    {required int fallback, int? min, int? max}) {
+int optionalInt(
+  Map<String, Object?> args,
+  String key, {
+  required int fallback,
+  int? min,
+  int? max,
+}) {
   if (!args.containsKey(key) || args[key] == null) return fallback;
   return requireInt(args, key, min: min, max: max);
 }

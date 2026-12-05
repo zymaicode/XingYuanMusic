@@ -34,7 +34,6 @@ const double _kLandscapeCoverMin = 120.0;
 /// 曲名与动作按钮压成一条竖不起来的窄缝。
 const double _kLandscapeHeroMinTextWidth = 160.0;
 
-
 /// 私人 FM 独立页面。
 ///
 /// UI 采用 Material 3 Expressive（m3e_core）：大封面 hero + 即将播放分段队列，
@@ -490,10 +489,13 @@ class _PersonalFmPageState extends State<PersonalFmPage> {
     final sideTracks = songs.length > 1
         ? songs.sublist(1).take(_visibleSideCount).toList()
         : const <KugouSongDetail>[];
-    final sideGutter = (constraints.maxWidth - ContentWidth.resolveWidth(
-        context, constraints.maxWidth)) / 2;
+    final sideGutter =
+        (constraints.maxWidth -
+            ContentWidth.resolveWidth(context, constraints.maxWidth)) /
+        2;
 
-    final wideLandscape = constraints.maxWidth >= 600 &&
+    final wideLandscape =
+        constraints.maxWidth >= 600 &&
         MediaQuery.orientationOf(context) == Orientation.landscape;
 
     return Scaffold(
@@ -523,28 +525,28 @@ class _PersonalFmPageState extends State<PersonalFmPage> {
                 maxWidth: wideLandscape ? 900 : double.infinity,
               ),
               child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '实时推荐会根据你的反馈持续更新',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-              const Gap(AppSpacing.lg),
-              if (!kugou.isLoggedIn)
-                _buildEmptyState(cs, textTheme)
-              else
-                _buildRecommendationBody(
-                  cs,
-                  textTheme,
-                  currentTrack,
-                  sideTracks,
-                  isPlaying,
-                  wideLandscape: wideLandscape,
-                ),
-              const Gap(AppSpacing.lg),
-            ],
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '实时推荐会根据你的反馈持续更新',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                  const Gap(AppSpacing.lg),
+                  if (!kugou.isLoggedIn)
+                    _buildEmptyState(cs, textTheme)
+                  else
+                    _buildRecommendationBody(
+                      cs,
+                      textTheme,
+                      currentTrack,
+                      sideTracks,
+                      isPlaying,
+                      wideLandscape: wideLandscape,
+                    ),
+                  const Gap(AppSpacing.lg),
+                ],
               ),
             ),
           ),
@@ -569,7 +571,11 @@ class _PersonalFmPageState extends State<PersonalFmPage> {
           currentTrack: currentTrack,
           isPlaying: isPlaying,
           child: _buildHeroCard(
-            cs, textTheme, currentTrack, isPlaying, wide: wideLandscape,
+            cs,
+            textTheme,
+            currentTrack,
+            isPlaying,
+            wide: wideLandscape,
           ),
         ),
         const Gap(AppSpacing.lg),

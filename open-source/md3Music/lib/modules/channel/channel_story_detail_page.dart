@@ -28,8 +28,7 @@ class ChannelStoryDetailPage extends StatefulWidget {
   });
 
   @override
-  State<ChannelStoryDetailPage> createState() =>
-      _ChannelStoryDetailPageState();
+  State<ChannelStoryDetailPage> createState() => _ChannelStoryDetailPageState();
 }
 
 class _ChannelStoryDetailPageState extends State<ChannelStoryDetailPage> {
@@ -166,102 +165,102 @@ class _ChannelStoryDetailPageState extends State<ChannelStoryDetailPage> {
       ),
       body: SecondaryMiniPlayerHost(
         child: _isLoading
-          ? const Center(child: M3ELoadingIndicator())
-          : Md3PullToRefresh(
-              onRefresh: () => _load(showLoading: false),
-              child: ListView(
-                controller: _scrollController,
-                padding: EdgeInsets.only(
-                  bottom: glassBottomContentInset(context, min: 24),
-                ),
-                children: [
-                  if (_coverUrl != null)
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: CachedNetworkImage(
-                          imageUrl: _coverUrl!,
-                          memCacheWidth: 1080,
-                          memCacheHeight: 540,
-                          height: 180,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => const SizedBox.shrink(),
-                        ),
-                      ),
-                    ),
-                  if (_content.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: Card(
-                        margin: EdgeInsets.zero,
-                        color: cs.surfaceContainerLow,
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            _content,
-                            style: tt.bodyMedium?.copyWith(
-                              height: 1.6,
-                              color: cs.onSurfaceVariant,
-                            ),
+            ? const Center(child: M3ELoadingIndicator())
+            : Md3PullToRefresh(
+                onRefresh: () => _load(showLoading: false),
+                child: ListView(
+                  controller: _scrollController,
+                  padding: EdgeInsets.only(
+                    bottom: glassBottomContentInset(context, min: 24),
+                  ),
+                  children: [
+                    if (_coverUrl != null)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: CachedNetworkImage(
+                            imageUrl: _coverUrl!,
+                            memCacheWidth: 1080,
+                            memCacheHeight: 540,
+                            height: 180,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, _, _) => const SizedBox.shrink(),
                           ),
                         ),
                       ),
-                    ),
-                  if (_songs.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Text(
-                        '歌曲',
-                        style: tt.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                    if (_content.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                      ),
-                    ),
-                  ..._songs.asMap().entries.map((e) {
-                    final i = e.key;
-                    final s = e.value;
-                    return SongListItem(
-                      song: s.toSong(),
-                      onTap: () =>
-                          context.read<PlayerProvider>().playOnlinePlaylist(
-                            _songs.map((x) => x.toSong()).toList(),
-                            i,
-                          ),
-                      onMoreTap: () {},
-                    );
-                  }),
-                  if (_content.isEmpty && _songs.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 64),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.article_outlined,
-                              size: 48,
-                              color: cs.onSurfaceVariant.withValues(
-                                alpha: 0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              '暂无故事内容',
-                              style: tt.titleMedium?.copyWith(
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          color: cs.surfaceContainerLow,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              _content,
+                              style: tt.bodyMedium?.copyWith(
+                                height: 1.6,
                                 color: cs.onSurfaceVariant,
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                    if (_songs.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          '歌曲',
+                          style: tt.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ..._songs.asMap().entries.map((e) {
+                      final i = e.key;
+                      final s = e.value;
+                      return SongListItem(
+                        song: s.toSong(),
+                        onTap: () =>
+                            context.read<PlayerProvider>().playOnlinePlaylist(
+                              _songs.map((x) => x.toSong()).toList(),
+                              i,
+                            ),
+                        onMoreTap: () {},
+                      );
+                    }),
+                    if (_content.isEmpty && _songs.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 64),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.article_outlined,
+                                size: 48,
+                                color: cs.onSurfaceVariant.withValues(
+                                  alpha: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                '暂无故事内容',
+                                style: tt.titleMedium?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
       ),
     );
   }

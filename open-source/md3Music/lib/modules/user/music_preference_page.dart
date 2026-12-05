@@ -164,8 +164,9 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
   Future<void> _save() async {
     if (_saving) return;
     // 官方约束：语种不可全部屏蔽；加大 DJ 强度时不可同时屏蔽翻唱。
-    final allLanguagesBlocked = _songLangLanguages
-        .every((id) => (_songLang[id] ?? 50) == 0);
+    final allLanguagesBlocked = _songLangLanguages.every(
+      (id) => (_songLang[id] ?? 50) == 0,
+    );
     if (allLanguagesBlocked) {
       showToast('语种不可全部屏蔽，至少保留一个非屏蔽语种');
       return;
@@ -179,13 +180,15 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
     final String? mode = _mode != _serverMode ? _mode : null;
     final String? gender = _gender != _serverGender ? _gender : null;
     final String? age = _age != _serverAge ? _age : null;
-    final String? lang =
-        _setEquals(_langs, _selectedOf(_serverLang)) ? null : _buildWeightJson(_langs, _serverLang);
+    final String? lang = _setEquals(_langs, _selectedOf(_serverLang))
+        ? null
+        : _buildWeightJson(_langs, _serverLang);
     final String? style = _setEquals(_styles, _selectedOf(_serverStyle))
         ? null
         : _buildWeightJson(_styles, _serverStyle);
-    final bool songLangChanged =
-        _songLangTags.any((t) => (_songLang[t.$1] ?? 50) != (_serverSongLang[t.$1] ?? 50));
+    final bool songLangChanged = _songLangTags.any(
+      (t) => (_songLang[t.$1] ?? 50) != (_serverSongLang[t.$1] ?? 50),
+    );
     final String? songLang = songLangChanged ? _buildSongLangJson() : null;
 
     if (mode == null &&
@@ -200,13 +203,13 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
 
     setState(() => _saving = true);
     final (ok, msg) = await context.read<KugouProvider>().updateUserPreference(
-          mode: mode,
-          gender: gender,
-          age: age,
-          lang: lang,
-          style: style,
-          songLang: songLang,
-        );
+      mode: mode,
+      gender: gender,
+      age: age,
+      lang: lang,
+      style: style,
+      songLang: songLang,
+    );
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
@@ -264,10 +267,10 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
       body: !loggedIn
           ? _buildLoginPrompt(cs)
           : _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _loadFailed
-                  ? _buildErrorView(cs)
-                  : _buildForm(),
+          ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? _buildErrorView(cs)
+          : _buildForm(),
     );
   }
 
@@ -284,16 +287,17 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
           const Gap(AppSpacing.md),
           Text(
             '登录后可设置听歌偏好',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const Gap(AppSpacing.lg),
           FilledButton.icon(
             onPressed: () {
-              Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(builder: (_) => const LoginPage()),
-              );
+              Navigator.of(
+                context,
+                rootNavigator: true,
+              ).push(MaterialPageRoute(builder: (_) => const LoginPage()));
             },
             icon: const Icon(Icons.login),
             label: const Text('去登录'),
@@ -316,9 +320,9 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
           const Gap(AppSpacing.md),
           Text(
             '偏好加载失败，请检查网络后重试',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const Gap(AppSpacing.lg),
           OutlinedButton(onPressed: _load, child: const Text('重试')),
@@ -403,8 +407,8 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -415,8 +419,8 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
       child: Text(
         text,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -476,10 +480,7 @@ class _MusicPreferencePageState extends State<MusicPreferencePage> {
         children: [
           SizedBox(
             width: 76,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
           ),
           const Gap(AppSpacing.md),
           Expanded(

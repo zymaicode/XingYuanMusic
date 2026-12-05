@@ -17,9 +17,11 @@ List<Album> _filtered(List<Album> source, String query) {
   if (query.isEmpty) return List.of(source);
   final q = query.toLowerCase();
   return source
-      .where((a) =>
-          a.name.toLowerCase().contains(q) ||
-          a.artist.toLowerCase().contains(q))
+      .where(
+        (a) =>
+            a.name.toLowerCase().contains(q) ||
+            a.artist.toLowerCase().contains(q),
+      )
       .toList();
 }
 
@@ -40,9 +42,11 @@ List<Album> buildArtistDisplayAlbums({
     case ArtistAlbumSortField.title:
       // 预取比较键：否则每次比较都新建 toLowerCase 的子串，
       // 放大成 O(n log n) 次分配（与歌曲列表同一手法）。
-      final keyed = [for (final a in list) (album: a, key: a.name.toLowerCase())]
-        ..sort((a, b) =>
-            ascending ? a.key.compareTo(b.key) : b.key.compareTo(a.key));
+      final keyed =
+          [for (final a in list) (album: a, key: a.name.toLowerCase())]..sort(
+            (a, b) =>
+                ascending ? a.key.compareTo(b.key) : b.key.compareTo(a.key),
+          );
       return [for (final e in keyed) e.album];
   }
 }

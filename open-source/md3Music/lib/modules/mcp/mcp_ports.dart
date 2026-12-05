@@ -24,16 +24,16 @@ class McpPlayerSnapshot {
   });
 
   factory McpPlayerSnapshot.empty() => McpPlayerSnapshot(
-        song: null,
-        playing: false,
-        positionMs: 0,
-        durationMs: 0,
-        volume: 1.0,
-        loopMode: kDefaultLoopModeName,
-        shuffle: false,
-        queueLength: 0,
-        currentIndex: -1,
-      );
+    song: null,
+    playing: false,
+    positionMs: 0,
+    durationMs: 0,
+    volume: 1.0,
+    loopMode: kDefaultLoopModeName,
+    shuffle: false,
+    queueLength: 0,
+    currentIndex: -1,
+  );
 
   final Song? song;
   final bool playing;
@@ -52,21 +52,21 @@ class McpPlayerSnapshot {
   String? get quality => song?.quality;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'title': song?.title,
-        'artist': song?.artist,
-        'album': song?.album,
-        'hash': hash,
-        'quality': quality,
-        'playing': playing,
-        'position_ms': positionMs,
-        'duration_ms': durationMs,
-        // 平台音量的浮点噪声（如 0.30000000000000004）没必要进模型上下文
-        'volume': double.parse(volume.toStringAsFixed(2)),
-        'loop_mode': loopMode,
-        'shuffle': shuffle,
-        'queue_length': queueLength,
-        'current_index': currentIndex,
-      };
+    'title': song?.title,
+    'artist': song?.artist,
+    'album': song?.album,
+    'hash': hash,
+    'quality': quality,
+    'playing': playing,
+    'position_ms': positionMs,
+    'duration_ms': durationMs,
+    // 平台音量的浮点噪声（如 0.30000000000000004）没必要进模型上下文
+    'volume': double.parse(volume.toStringAsFixed(2)),
+    'loop_mode': loopMode,
+    'shuffle': shuffle,
+    'queue_length': queueLength,
+    'current_index': currentIndex,
+  };
 }
 
 /// 可等待的播放器事件。
@@ -131,10 +131,16 @@ abstract interface class McpLibrarySource {
   Future<List<KugouAlbumBrief>?> searchAlbums(String keyword, {int limit = 10});
 
   /// 按关键词搜索歌手。
-  Future<List<KugouArtistBrief>?> searchArtists(String keyword, {int limit = 10});
+  Future<List<KugouArtistBrief>?> searchArtists(
+    String keyword, {
+    int limit = 10,
+  });
 
   /// 按关键词搜索歌单。
-  Future<List<KugouPlaylistBrief>?> searchPlaylists(String keyword, {int limit = 10});
+  Future<List<KugouPlaylistBrief>?> searchPlaylists(
+    String keyword, {
+    int limit = 10,
+  });
 
   /// 当前登录账号自己的歌单（`/user/playlist`，含 `listId` 数字 ID）。
   ///
@@ -144,8 +150,10 @@ abstract interface class McpLibrarySource {
   Future<List<KugouPlaylistBrief>> getUserPlaylists({int limit = 30});
 
   /// 按歌单 global_collection_id 取第 1 页歌曲（最多 [limit] 首）。
-  Future<KugouPlaylistSongs?> getPlaylistSongs(String globalCollectionId,
-      {int limit = 30});
+  Future<KugouPlaylistSongs?> getPlaylistSongs(
+    String globalCollectionId, {
+    int limit = 30,
+  });
 
   /// 每日推荐歌曲。
   Future<List<KugouSongDetail>?> getDailyRecommend();
@@ -184,8 +192,11 @@ abstract interface class McpLibraryWriteSource {
   /// [enriched] 为调用方（工具层）经 `McpLibrarySource.getSongDetail` 补齐
   /// 封面/albumAudioId/albumId 后的详情；传入时实现方直接复用，不再裸取
   /// /audio（裸取的 audio_id 与 MixSongID 不同域，issue #216）。
-  Future<void> addSongToPlaylist(String hash, String listid,
-      {KugouSongDetail? enriched});
+  Future<void> addSongToPlaylist(
+    String hash,
+    String listid, {
+    KugouSongDetail? enriched,
+  });
 
   /// 新建名为 [name] 的歌单（需要登录）。返回新歌单的 listid（上游
   /// `add_list` 响应 data.listid；解析失败返回 null，不影响创建结果）。
@@ -218,18 +229,15 @@ class McpAppFeaturesSnapshot {
   final bool usbDeviceAvailable;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'sleep_timer': <String, Object?>{
-          'mode': sleepTimerMode,
-          'remaining_ms': sleepTimerRemainingMs,
-        },
-        'eq': <String, Object?>{
-          'enabled': eqEnabled,
-          'presets': eqPresets,
-        },
-        'desktop_lyric_enabled': desktopLyricEnabled,
-        'output_mode': outputMode,
-        'usb_device_available': usbDeviceAvailable,
-      };
+    'sleep_timer': <String, Object?>{
+      'mode': sleepTimerMode,
+      'remaining_ms': sleepTimerRemainingMs,
+    },
+    'eq': <String, Object?>{'enabled': eqEnabled, 'presets': eqPresets},
+    'desktop_lyric_enabled': desktopLyricEnabled,
+    'output_mode': outputMode,
+    'usb_device_available': usbDeviceAvailable,
+  };
 }
 
 /// App 功能控制端口（真实实现见 mcp_app_features.dart）。

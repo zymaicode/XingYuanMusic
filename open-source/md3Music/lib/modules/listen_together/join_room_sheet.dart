@@ -66,7 +66,9 @@ class _JoinRoomSheetState extends State<JoinRoomSheet> {
     // 结构与创建房间托盘一致（Column min 收缩高度）：不能包 Center，
     // 否则 isScrollControlled 全高约束下 Center 会撑满导致托盘变全屏
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

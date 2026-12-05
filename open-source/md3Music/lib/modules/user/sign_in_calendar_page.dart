@@ -288,10 +288,7 @@ class _SignInCalendarPageState extends State<SignInCalendarPage> {
     showToast(msg, long: true);
   }
 
-  Future<void> _handleAdClaim(
-    BuildContext context,
-    KugouProvider kugou,
-  ) async {
+  Future<void> _handleAdClaim(BuildContext context, KugouProvider kugou) async {
     final (_, msg) = await kugou.claimAdVip();
     showToast(msg, long: true);
   }
@@ -304,8 +301,10 @@ class _SignInCalendarPageState extends State<SignInCalendarPage> {
     VerifyCaptchaRequest pending,
   ) async {
     try {
-      final code = await showVerifyCaptchaDialog(context,
-        txappid: pending.txappid);
+      final code = await showVerifyCaptchaDialog(
+        context,
+        txappid: pending.txappid,
+      );
       if (code == null) {
         kugou.cancelVerifyCaptcha();
       } else {
@@ -475,19 +474,9 @@ class _SignInCalendarPageState extends State<SignInCalendarPage> {
             style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const Gap(AppSpacing.md),
-          _buildExpiryRow(
-            tt,
-            cs,
-            '畅听会员',
-            findActiveBusiVip(busiList, 'tvip'),
-          ),
+          _buildExpiryRow(tt, cs, '畅听会员', findActiveBusiVip(busiList, 'tvip')),
           const Gap(AppSpacing.sm),
-          _buildExpiryRow(
-            tt,
-            cs,
-            '概念会员',
-            findActiveBusiVip(busiList, 'svip'),
-          ),
+          _buildExpiryRow(tt, cs, '概念会员', findActiveBusiVip(busiList, 'svip')),
         ],
       ),
     );

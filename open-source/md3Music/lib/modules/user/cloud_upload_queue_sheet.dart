@@ -56,15 +56,18 @@ Future<void> showCloudUploadQueueSheet(BuildContext context) {
                                         .textTheme
                                         .bodyMedium
                                         ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                         ),
                                   ),
                                 ],
                               ),
                             )
-                          : _TaskList(tasks: up.tasks, controller: scrollController),
+                          : _TaskList(
+                              tasks: up.tasks,
+                              controller: scrollController,
+                            ),
                     ),
                     const Divider(height: 1),
                     _buildFooterActions(context, up),
@@ -115,8 +118,8 @@ Widget _buildHeader(BuildContext context, CloudUploadProvider up) {
               ? (current == null
                     ? '准备上传…'
                     : current.matching
-                          ? '匹配中「${current.title}」'
-                          : '上传中「${current.title}」')
+                    ? '匹配中「${current.title}」'
+                    : '上传中「${current.title}」')
               : '队列空闲',
           style: theme.textTheme.bodySmall?.copyWith(color: onVariant),
           maxLines: 1,
@@ -154,10 +157,7 @@ class _TaskList extends StatelessWidget {
     );
     // tv: 分区容器保焦点（memoryKey 记住回到面板时的位置）
     if (kTvBuild) {
-      return DpadRegion(
-        memoryKey: 'tv/cloud_upload_queue',
-        child: list,
-      );
+      return DpadRegion(memoryKey: 'tv/cloud_upload_queue', child: list);
     }
     return list;
   }
@@ -185,11 +185,7 @@ class _TaskRow extends StatelessWidget {
           color: cs.onSurfaceVariant.withValues(alpha: 0.6),
         );
       case CloudUploadStatus.uploading:
-        leading = SizedBox(
-          width: 24,
-          height: 24,
-          child: M3ELoadingIndicator(),
-        );
+        leading = SizedBox(width: 24, height: 24, child: M3ELoadingIndicator());
       case CloudUploadStatus.success:
         leading = Icon(Icons.check_circle, size: 24, color: cs.primary);
       case CloudUploadStatus.failed:
@@ -232,10 +228,7 @@ class _TaskRow extends StatelessWidget {
           ],
           if (task.status == CloudUploadStatus.success &&
               (task.matched || task.instant))
-            Text(
-              task.instant ? '秒传' : '已匹配官方曲库',
-              style: subtitleStyle,
-            ),
+            Text(task.instant ? '秒传' : '已匹配官方曲库', style: subtitleStyle),
           if (task.status == CloudUploadStatus.failed &&
               (task.error ?? '').isNotEmpty)
             Text(
@@ -276,10 +269,7 @@ Widget _buildFooterActions(BuildContext context, CloudUploadProvider up) {
     final button = TextButton(onPressed: onPressed, child: Text(label));
     // tv: 文本按钮单停点
     if (kTvBuild) {
-      return DpadFocusable(
-        onSelect: onPressed,
-        child: button,
-      );
+      return DpadFocusable(onSelect: onPressed, child: button);
     }
     return button;
   }
@@ -315,9 +305,7 @@ Widget _buildFooterActions(BuildContext context, CloudUploadProvider up) {
           '取消全部待上传',
           up.waitingCount > 0
               ? () {
-                  final n = context
-                      .read<CloudUploadProvider>()
-                      .cancelWaiting();
+                  final n = context.read<CloudUploadProvider>().cancelWaiting();
                   showToast('已移除 $n 首待上传任务');
                 }
               : null,
@@ -343,10 +331,10 @@ class CloudUploadBanner extends StatelessWidget {
             ? (current == null
                   ? '准备上传…'
                   : current.matching
-                        ? '匹配中「${current.title}」'
-                        : '上传中「${current.title}」')
+                  ? '匹配中「${current.title}」'
+                  : '上传中「${current.title}」')
             : '上传完成：成功 ${up.successCount}'
-                '${up.failedCount > 0 ? '，失败 ${up.failedCount}' : ''}';
+                  '${up.failedCount > 0 ? '，失败 ${up.failedCount}' : ''}';
 
         final content = Padding(
           padding: const EdgeInsets.symmetric(
@@ -375,11 +363,7 @@ class CloudUploadBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.expand_less,
-                    size: 18,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  Icon(Icons.expand_less, size: 18, color: cs.onSurfaceVariant),
                 ],
               ),
               const Gap(AppSpacing.xs),

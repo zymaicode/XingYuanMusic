@@ -65,18 +65,23 @@ class DiscoverSectionFadeSwap extends StatelessWidget {
                     // top 必须与 _SectionBlock 标题行一致（xl）：骨架与真实内容
                     // 走 AnimatedSwitcher 交叉淡入，两边若差 12dp，替换瞬间整块下跳。
                     padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg, AppSpacing.xl, AppSpacing.lg, AppSpacing.sm,
+                      AppSpacing.lg,
+                      AppSpacing.xl,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
                     ),
                     child: Row(
                       children: [
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.xs),
+                              vertical: AppSpacing.xs,
+                            ),
                             child: Text(
                               title,
-                              style: tt.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                              style: tt.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -90,7 +95,10 @@ class DiscoverSectionFadeSwap extends StatelessWidget {
                 ],
               ),
             )
-          : KeyedSubtree(key: ValueKey('discover-content-$title'), child: content),
+          : KeyedSubtree(
+              key: ValueKey('discover-content-$title'),
+              child: content,
+            ),
     );
   }
 }
@@ -114,29 +122,45 @@ class DiscoverSongRowsSkeleton extends StatelessWidget {
               key: ValueKey('discover-skeleton-row-$i'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 6),
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 child: Row(
                   children: [
                     const ShimmerLoading(
-                        width: 52, height: 52, radius: 8, diagonal: true),
+                      width: 52,
+                      height: 52,
+                      radius: 8,
+                      diagonal: true,
+                    ),
                     const Gap(AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
                           ShimmerLoading(
-                              width: double.infinity, height: 14, radius: 6,
-                              diagonal: true),
+                            width: double.infinity,
+                            height: 14,
+                            radius: 6,
+                            diagonal: true,
+                          ),
                           Gap(4),
                           ShimmerLoading(
-                              width: 150, height: 12, radius: 6,
-                              diagonal: true),
+                            width: 150,
+                            height: 12,
+                            radius: 6,
+                            diagonal: true,
+                          ),
                         ],
                       ),
                     ),
                     const Gap(AppSpacing.md),
                     const ShimmerLoading(
-                        width: 24, height: 24, radius: 12, diagonal: true),
+                      width: 24,
+                      height: 24,
+                      radius: 12,
+                      diagonal: true,
+                    ),
                   ],
                 ),
               ),
@@ -149,7 +173,11 @@ class DiscoverSongRowsSkeleton extends StatelessWidget {
 
 /// 2 列「专辑格」骨架（新碟上架区块用）。
 class DiscoverAlbumGridSkeleton extends StatelessWidget {
-  const DiscoverAlbumGridSkeleton({super.key, this.cells = 4, this.columns = 1});
+  const DiscoverAlbumGridSkeleton({
+    super.key,
+    this.cells = 4,
+    this.columns = 1,
+  });
 
   final int cells;
 
@@ -170,15 +198,17 @@ class DiscoverAlbumGridSkeleton extends StatelessWidget {
         final idx = i + j;
         if (j > 0) rowCells.add(const Gap(AppSpacing.md));
         rowCells.add(
-          Expanded(
-            child: idx < cells ? _cell(idx) : const SizedBox.shrink(),
-          ),
+          Expanded(child: idx < cells ? _cell(idx) : const SizedBox.shrink()),
         );
       }
       rows.add(
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: rowCells,
@@ -200,7 +230,11 @@ class DiscoverAlbumGridSkeleton extends StatelessWidget {
         child: Row(
           children: [
             const ShimmerLoading(
-                width: 52, height: 52, radius: 8, diagonal: true),
+              width: 52,
+              height: 52,
+              radius: 8,
+              diagonal: true,
+            ),
             // 与 CompactAlbumGrid 内容侧的 Gap(AppSpacing.md) 同值，
             // 否则骨架与内容切换时缩略图到文字的距离会变。
             const Gap(AppSpacing.md),
@@ -209,11 +243,18 @@ class DiscoverAlbumGridSkeleton extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: const [
                   ShimmerLoading(
-                      width: double.infinity, height: 13, radius: 6,
-                      diagonal: true),
+                    width: double.infinity,
+                    height: 13,
+                    radius: 6,
+                    diagonal: true,
+                  ),
                   Gap(4),
                   ShimmerLoading(
-                      width: 110, height: 13, radius: 6, diagonal: true),
+                    width: 110,
+                    height: 13,
+                    radius: 6,
+                    diagonal: true,
+                  ),
                 ],
               ),
             ),

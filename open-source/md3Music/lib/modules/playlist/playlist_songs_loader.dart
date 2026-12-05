@@ -104,7 +104,8 @@ class PlaylistSongsLoader {
         if (batch.length < pageSize) break;
       }
       // listid 拉不到时回退原始歌单的 global_collection_id
-      final fallbackGid = playlist.listCreateGid ??
+      final fallbackGid =
+          playlist.listCreateGid ??
           (playlist.listCreateListid != null ? null : playlist.id);
       if (all.isEmpty && fallbackGid != null && fallbackGid.isNotEmpty) {
         if (!context.mounted) {
@@ -126,9 +127,9 @@ class PlaylistSongsLoader {
     }
 
     // 只过滤标题为空的歌曲；保留时长未知（duration=0）的歌曲
-    final filtered = sortSongsByPlaylistPosition(all
-        .where((song) => song.title.isNotEmpty && song.title != '-')
-        .toList());
+    final filtered = sortSongsByPlaylistPosition(
+      all.where((song) => song.title.isNotEmpty && song.title != '-').toList(),
+    );
 
     // 部分数据不写缓存：避免残缺列表覆盖旧的全量缓存（断网重进会更残缺）。
     if (apiSucceeded && isComplete && filtered.isNotEmpty) {
@@ -137,10 +138,6 @@ class PlaylistSongsLoader {
         FavoriteListsCache.savePlaylistSongs(key, filtered);
       }
     }
-    return PlaylistSongsResult(
-      filtered,
-      apiSucceeded,
-      isComplete: isComplete,
-    );
+    return PlaylistSongsResult(filtered, apiSucceeded, isComplete: isComplete);
   }
 }

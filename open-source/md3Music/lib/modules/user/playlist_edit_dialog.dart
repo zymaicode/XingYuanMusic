@@ -38,11 +38,8 @@ Future<bool> showEditPlaylistDialog(
 }) async {
   final changed = await showDialog<bool>(
     context: context,
-    builder: (_) => _PlaylistEditDialog(
-      playlist: playlist,
-      totalVer: totalVer,
-      type: type,
-    ),
+    builder: (_) =>
+        _PlaylistEditDialog(playlist: playlist, totalVer: totalVer, type: type),
   );
   return changed == true;
 }
@@ -87,7 +84,8 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
 
   /// 可写的 listid：优先用户订阅后的版本（收藏歌单只有这份有写权限），
   /// 其次原始 listCreateListid，最后回落 id。
-  String get _listid => widget.playlist.subscribedListId ??
+  String get _listid =>
+      widget.playlist.subscribedListId ??
       widget.playlist.listCreateListid ??
       widget.playlist.id;
 
@@ -163,7 +161,10 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
       final fileName = result?['FileName']?.toString();
       if (result?['status'] != 1 || fileName == null || fileName.isEmpty) {
         // 上游英文 Message 映射为中文可操作文案（实测词汇表见 localizeCoverUploadError）
-        showToast(localizeCoverUploadError(result?['msg']?.toString()), long: true);
+        showToast(
+          localizeCoverUploadError(result?['msg']?.toString()),
+          long: true,
+        );
         return;
       }
       setState(() => _pendingPic = 'custom/$fileName');
@@ -202,7 +203,8 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
     final String? changedIntro = _changedText(_initialIntro, _introCtrl.text);
     final String? changedPic = _pendingPic;
 
-    final hasChange = changedName != null ||
+    final hasChange =
+        changedName != null ||
         changedTags != null ||
         changedIntro != null ||
         changedPic != null;
@@ -229,8 +231,8 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
     if (!mounted) return;
     setState(() => _saving = false);
 
-    final ok = result != null &&
-        (result['status'] == 1 || result['error_code'] == 0);
+    final ok =
+        result != null && (result['status'] == 1 || result['error_code'] == 0);
     if (ok) {
       showToast('歌单已更新');
       Navigator.of(context).pop(true);
@@ -322,9 +324,7 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _saving
-              ? null
-              : () => Navigator.of(context).pop(false),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: const Text('取消'),
         ),
         FilledButton(
@@ -379,7 +379,11 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
                                 color: cs.onPrimary,
                               ),
                             )
-                          : Icon(Icons.camera_alt, size: 15, color: cs.onPrimary),
+                          : Icon(
+                              Icons.camera_alt,
+                              size: 15,
+                              color: cs.onPrimary,
+                            ),
                     ),
                   ),
                 ],
@@ -387,9 +391,9 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
               const Gap(AppSpacing.xs),
               Text(
                 _pendingPic != null ? '新封面已就绪，保存后生效' : '点击更换封面',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
             ],
           ),
@@ -413,10 +417,9 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
         hintText: hint,
         counterText: '',
         filled: true,
-        fillColor: Theme.of(context)
-            .colorScheme
-            .surfaceContainerHighest
-            .withValues(alpha: 0.5),
+        fillColor: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
         border: OutlineInputBorder(
           borderRadius: AppRadius.xlAll,
           borderSide: BorderSide.none,

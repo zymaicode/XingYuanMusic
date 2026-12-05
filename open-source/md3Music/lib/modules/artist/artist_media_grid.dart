@@ -55,10 +55,7 @@ class ArtistAlbumGridSliver extends StatelessWidget {
         // tv: 卡片是网格里的唯一停点（excludeChildFocus 默认 true，AlbumCard 内的
         // InkWell 不再单独进遍历），手机版保持触屏 onTap 不包。
         if (!kTvBuild) return card;
-        return DpadFocusable(
-          onSelect: () => onTap?.call(i),
-          child: card,
-        );
+        return DpadFocusable(onSelect: () => onTap?.call(i), child: card);
       },
     );
     if (kTvBuild) {
@@ -77,11 +74,7 @@ class ArtistMvGridSliver extends StatelessWidget {
   final List<KugouMvBrief> mvs;
   final ValueChanged<int>? onTap;
 
-  const ArtistMvGridSliver({
-    super.key,
-    required this.mvs,
-    required this.onTap,
-  });
+  const ArtistMvGridSliver({super.key, required this.mvs, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -96,10 +89,7 @@ class ArtistMvGridSliver extends StatelessWidget {
         final card = _ArtistMvCard(mv: mvs[i], onTap: () => onTap?.call(i));
         // tv: 同专辑网格，MV 卡自带 InkWell，TV 下由 DpadFocusable 单停点接管。
         if (!kTvBuild) return card;
-        return DpadFocusable(
-          onSelect: () => onTap?.call(i),
-          child: card,
-        );
+        return DpadFocusable(onSelect: () => onTap?.call(i), child: card);
       },
     );
     if (kTvBuild) {
@@ -139,7 +129,9 @@ class _ArtistMvCard extends StatelessWidget {
     if (author != null && author.isNotEmpty) parts.add(author);
     if (mv.timelengthMs > 0) {
       final seconds = mv.timelengthMs ~/ 1000;
-      parts.add('${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}');
+      parts.add(
+        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+      );
     }
     final publishDate = mv.publishDate;
     if (publishDate != null && publishDate.length >= 4) {

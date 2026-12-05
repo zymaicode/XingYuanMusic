@@ -21,10 +21,10 @@ class JsonRpcError implements Exception {
   final Object? data;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'code': code,
-        'message': message,
-        if (data != null) 'data': data,
-      };
+    'code': code,
+    'message': message,
+    if (data != null) 'data': data,
+  };
 }
 
 class JsonRpcResponse {
@@ -36,10 +36,10 @@ class JsonRpcResponse {
   final JsonRpcError? error;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'jsonrpc': '2.0',
-        'id': id,
-        if (error != null) 'error': error!.toJson() else 'result': result,
-      };
+    'jsonrpc': '2.0',
+    'id': id,
+    if (error != null) 'error': error!.toJson() else 'result': result,
+  };
 }
 
 /// MCP 消息分发器：输入已解码的 JSON，输出待序列化的响应体。
@@ -85,8 +85,9 @@ class McpDispatcher {
   String _newSessionId() {
     final rnd = Random.secure();
     return List.generate(
-            16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'))
-        .join();
+      16,
+      (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
   }
 
   /// 返回待序列化响应体：`Map`（单条）/ `List`（批量）/ `null`（通知，202 空包）。
@@ -129,7 +130,11 @@ class McpDispatcher {
           ? null
           : JsonRpcResponse.error(
               id,
-              JsonRpcError(kJsonRpcInternalError, 'Internal error', e.toString()),
+              JsonRpcError(
+                kJsonRpcInternalError,
+                'Internal error',
+                e.toString(),
+              ),
             );
     }
   }
@@ -166,9 +171,11 @@ class McpDispatcher {
   }
 
   Map<String, Object?> _initialize(Object? params) {
-    final requested =
-        params is Map ? params['protocolVersion'] as String? : null;
-    _protocolVersion = requested != null && supportedProtocolVersions.contains(requested)
+    final requested = params is Map
+        ? params['protocolVersion'] as String?
+        : null;
+    _protocolVersion =
+        requested != null && supportedProtocolVersions.contains(requested)
         ? requested
         : latestProtocolVersion;
     // 同一 dispatcher 实例只发一次；server 每次重启新建 dispatcher，
@@ -190,11 +197,11 @@ class McpDispatcher {
   }
 
   Map<String, Object?> _toolsList() => <String, Object?>{
-        'tools': tools
-            .visibleTools()
-            .map((t) => t.toJson())
-            .toList(growable: false),
-      };
+    'tools': tools
+        .visibleTools()
+        .map((t) => t.toJson())
+        .toList(growable: false),
+  };
 
   Future<Map<String, Object?>> _toolsCall(Object? params) async {
     final p = params is Map ? params as Map<String, dynamic> : null;
@@ -255,7 +262,9 @@ class McpDispatcher {
         for (final a in p.arguments) {
           if (a.required && (args[a.name] == null || args[a.name]!.isEmpty)) {
             throw JsonRpcError(
-                kJsonRpcInvalidParams, 'Missing argument "${a.name}"');
+              kJsonRpcInvalidParams,
+              'Missing argument "${a.name}"',
+            );
           }
         }
         return <String, Object?>{

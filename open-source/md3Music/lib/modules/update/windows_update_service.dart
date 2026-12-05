@@ -167,7 +167,10 @@ class WindowsUpdateService {
       '[WindowsUpdate] 启动安装器；更新日志：'
       '${tempDir.path}${Platform.pathSeparator}md3music-updater-$pid.log',
     );
-    await script.writeAsBytes(utf8.encode('\uFEFF$_updaterScript'), flush: true);
+    await script.writeAsBytes(
+      utf8.encode('\uFEFF$_updaterScript'),
+      flush: true,
+    );
     final updater = await Process.start(
       'powershell.exe',
       [
@@ -198,12 +201,12 @@ class WindowsUpdateService {
       mode: ProcessStartMode.normal,
     );
     final errors = StringBuffer();
-    updater.stdout.transform(const Utf8Decoder(allowMalformed: true)).listen(
-      (message) => debugPrint('[WindowsUpdate] $message'),
-    );
-    updater.stderr.transform(const Utf8Decoder(allowMalformed: true)).listen(
-      errors.write,
-    );
+    updater.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen((message) => debugPrint('[WindowsUpdate] $message'));
+    updater.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(errors.write);
     await updater.stdin.close();
     int? exitCode;
     updater.exitCode.then((value) => exitCode = value);
@@ -213,8 +216,10 @@ class WindowsUpdateService {
         // 就绪标记只创建一次，只检查存在性，不再反复读写同一个 JSON 文件。
         // Windows 上热读 + Move-Item 覆盖会互相争锁，导致错误 32。
         if (await failed.exists()) {
-          throw StateError('更新包准备失败，当前版本未改动。日志：'
-              '${tempDir.path}${Platform.pathSeparator}md3music-updater-$pid.log');
+          throw StateError(
+            '更新包准备失败，当前版本未改动。日志：'
+            '${tempDir.path}${Platform.pathSeparator}md3music-updater-$pid.log',
+          );
         }
         if (await ready.exists()) return;
         if (exitCode != null) {
@@ -233,7 +238,9 @@ class WindowsUpdateService {
   Future<File> _installStatusFile() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    return File('${dir.path}${Platform.pathSeparator}windows-update-result.json');
+    return File(
+      '${dir.path}${Platform.pathSeparator}windows-update-result.json',
+    );
   }
 
   /// 重启后核对实际版本再反馈，不将「已启动安装器」误报为更新成功。
@@ -242,9 +249,9 @@ class WindowsUpdateService {
     for (var attempt = 0; ; attempt++) {
       try {
         if (!await file.exists()) return null;
-        final status = jsonDecode(
-          (await file.readAsString()).replaceFirst('\uFEFF', ''),
-        ) as Map;
+        final status =
+            jsonDecode((await file.readAsString()).replaceFirst('\uFEFF', ''))
+                as Map;
         if (status['status'] != 'completed' && status['status'] != 'failed') {
           return null;
         }

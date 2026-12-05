@@ -92,7 +92,8 @@ class _ChannelPageState extends State<ChannelPage> {
     if (json == null) return const [];
     final d = json['data'];
     if (d is Map<String, dynamic>) {
-      final l = d['list'] ??
+      final l =
+          d['list'] ??
           d['info'] ??
           d['channels'] ??
           d['channel_list'] ??
@@ -120,10 +121,10 @@ class _ChannelPageState extends State<ChannelPage> {
       filled: false,
     );
     if (go != true || !mounted) return;
-    await Navigator.of(context,
+    await Navigator.of(
+      context,
       rootNavigator: true,
-    ).push(
-      MaterialPageRoute(builder: (_) => const LoginPage()));
+    ).push(MaterialPageRoute(builder: (_) => const LoginPage()));
     // 登录返回后重新加载
     if (mounted) _load();
   }
@@ -143,42 +144,42 @@ class _ChannelPageState extends State<ChannelPage> {
       body: _isLoading
           ? const Center(child: M3ELoadingIndicator())
           : _channels.isEmpty
-              ? _buildEmpty(cs)
-              : Md3PullToRefresh(
-                  onRefresh: () => _load(showLoading: false),
-                  // tv: 频道网格补区域语义（此前零 TV 接线，网格内无从遍历）。
-                  child: TvScrollRegion(
-                    memoryKey: 'tv/channel-grid',
-                    horizontalEdge: DpadEdgeBehavior.leave,
-                    child: PinchableGridView(
-                    controller: _scrollController,
-                    itemCount: _channels.length,
-                    childAspectRatio: 0.72,
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      // 液态玻璃：网格不自带 MediaQuery 补白，补顶栏/底栏让位。
-                      16 + glassTopContentInset(context),
-                      16,
-                      glassBottomContentInset(context, min: 16),
-                    ),
-                    itemBuilder: (context, i) => _ChannelCard(
-                      channel: _channels[i],
-                      // 该 id 首次出现的卡才参与飞行（避免同子树重复 tag）。
-                      heroTag: heroFirstIndex[_channels[i].id] == i
-                          ? channelCoverHeroTag(_channels[i].id)
-                          : null,
-                      onTap: () async {
-                        await AdaptiveNav.openDetail(context,
-                      (_) =>
-                                ChannelDetailPage(channel: _channels[i]),
-                        );
-                        // 返回后刷新（订阅状态可能变化）
-                        if (mounted) _load();
-                      },
-                    ),
+          ? _buildEmpty(cs)
+          : Md3PullToRefresh(
+              onRefresh: () => _load(showLoading: false),
+              // tv: 频道网格补区域语义（此前零 TV 接线，网格内无从遍历）。
+              child: TvScrollRegion(
+                memoryKey: 'tv/channel-grid',
+                horizontalEdge: DpadEdgeBehavior.leave,
+                child: PinchableGridView(
+                  controller: _scrollController,
+                  itemCount: _channels.length,
+                  childAspectRatio: 0.72,
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    // 液态玻璃：网格不自带 MediaQuery 补白，补顶栏/底栏让位。
+                    16 + glassTopContentInset(context),
+                    16,
+                    glassBottomContentInset(context, min: 16),
                   ),
+                  itemBuilder: (context, i) => _ChannelCard(
+                    channel: _channels[i],
+                    // 该 id 首次出现的卡才参与飞行（避免同子树重复 tag）。
+                    heroTag: heroFirstIndex[_channels[i].id] == i
+                        ? channelCoverHeroTag(_channels[i].id)
+                        : null,
+                    onTap: () async {
+                      await AdaptiveNav.openDetail(
+                        context,
+                        (_) => ChannelDetailPage(channel: _channels[i]),
+                      );
+                      // 返回后刷新（订阅状态可能变化）
+                      if (mounted) _load();
+                    },
                   ),
                 ),
+              ),
+            ),
     );
   }
 
@@ -203,10 +204,10 @@ class _ChannelPageState extends State<ChannelPage> {
             const SizedBox(height: 12),
             FilledButton.tonalIcon(
               onPressed: () async {
-                await Navigator.of(context,
+                await Navigator.of(
+                  context,
                   rootNavigator: true,
-                ).push(
-                  MaterialPageRoute(builder: (_) => const LoginPage()));
+                ).push(MaterialPageRoute(builder: (_) => const LoginPage()));
                 if (mounted) _load();
               },
               icon: const Icon(Icons.login),
@@ -227,11 +228,7 @@ class _ChannelCard extends StatelessWidget {
   /// 非空时封面参与封面连贯过渡（channelCoverHeroTag 命名空间）。
   final String? heroTag;
 
-  const _ChannelCard({
-    required this.channel,
-    this.onTap,
-    this.heroTag,
-  });
+  const _ChannelCard({required this.channel, this.onTap, this.heroTag});
 
   @override
   Widget build(BuildContext context) {

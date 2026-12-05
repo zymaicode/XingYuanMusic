@@ -91,7 +91,9 @@ class _MusicExploreSectionsState extends State<MusicExploreSections> {
                 memoryKey: 'tv/explore-themes-row',
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
                   itemCount: themes.length,
                   itemBuilder: (context, i) => Padding(
                     padding: const EdgeInsets.only(right: AppSpacing.md),
@@ -126,8 +128,9 @@ class _MusicExploreSectionsState extends State<MusicExploreSections> {
                                     themes[i].name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleSmall,
                                   ),
                                 ),
                               ),
@@ -147,9 +150,10 @@ class _MusicExploreSectionsState extends State<MusicExploreSections> {
   }
 
   static Widget _coverPlaceholder(ColorScheme cs) => Container(
-        color: cs.surfaceContainerHighest,
-        child: Icon(Icons.music_note, color: cs.onSurfaceVariant),
-      );
+    color: cs.surfaceContainerHighest,
+    child: Icon(Icons.music_note, color: cs.onSurfaceVariant),
+  );
+
   /// 热门歌单：2 列小封面网格（封面在左、标题在右，与每日推荐布局相似），
   /// 最多 6 个，点击进歌单详情，「›」进浏览页。
   Widget _buildPlaylistSection() {
@@ -161,15 +165,16 @@ class _MusicExploreSectionsState extends State<MusicExploreSections> {
         // 封面 → 完整列表大封面、区块小封面 → 歌单详情页头，两段转场共用一套 tag。
         // 重复 gid 只给首次出现挂 tag（同一路由子树重复 tag 会在转场收集阶段抛
         // FlutterError，见 firstIndexById 的说明）。
-        final firstGid = firstIndexById(
-          [for (final p in plist) p.globalCollectionId ?? p.id],
-        );
+        final firstGid = firstIndexById([
+          for (final p in plist) p.globalCollectionId ?? p.id,
+        ]);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _ExploreSectionHeader(
               title: '推荐歌单',
-              onMore: () => AdaptiveNav.openDetail(context,
+              onMore: () => AdaptiveNav.openDetail(
+                context,
                 (_) => const PlaylistBrowsePage(),
               ),
             ),
@@ -192,7 +197,8 @@ class _MusicExploreSectionsState extends State<MusicExploreSections> {
                         )
                       : null,
               ],
-              onTap: (i) => AdaptiveNav.openDetail(context,
+              onTap: (i) => AdaptiveNav.openDetail(
+                context,
                 (_) => PlaylistPage(playlist: plist[i].toPlaylist()),
               ),
               // 8 个（默认 6）：宽屏 4 列时 6 个会排成 1.5 行、第二行只填一半。
@@ -217,14 +223,16 @@ class _MusicExploreSectionsState extends State<MusicExploreSections> {
           children: [
             _ExploreSectionHeader(
               title: '排行榜',
-              onMore: () => AdaptiveNav.openDetail(context, (_) => const ChartsPage()),
+              onMore: () =>
+                  AdaptiveNav.openDetail(context, (_) => const ChartsPage()),
             ),
             CompactAlbumGrid(
               albums: [for (final r in ranks) r.toAlbum()],
-              onTap: (i) => AdaptiveNav.openDetail(context,
+              onTap: (i) => AdaptiveNav.openDetail(
+                context,
                 (_) => RankDetailPage(
-                    rankId: ranks[i].id,
-                    rankName: ranks[i].name,
+                  rankId: ranks[i].id,
+                  rankName: ranks[i].name,
                 ),
               ),
               // 同上：8 个恰好两行排满。
@@ -236,8 +244,6 @@ class _MusicExploreSectionsState extends State<MusicExploreSections> {
       },
     );
   }
-
-
 }
 
 /// 热门歌单浏览页（从发现页迁移）：完整歌单网格，
@@ -273,60 +279,59 @@ class _PlaylistBrowsePageState extends State<PlaylistBrowsePage> {
       builder: (context, _) {
         return Scaffold(
           extendBodyBehindAppBar: glassAppBarFloats(),
-          appBar: ScrollAwareAppBar(
-            title: '热门歌单',
-            opaque: true,
-          ),
+          appBar: ScrollAwareAppBar(title: '热门歌单', opaque: true),
           body: _isLoading
               ? const Center(child: M3ELoadingIndicator())
               : Selector<KugouProvider, List<KugouPlaylistBrief>>(
-              selector: (_, kugou) => kugou.playlistList,
-              builder: (context, list, _) {
-                if (list.isEmpty) return const Center(child: Text('暂无数据'));
-                // Hero tag 唯一性防护：完整列表来自服务端，可能出现重复 gid；
-                // 只给每个 id 首次出现的卡片挂 Hero（tag 口径与引用方一致，
-                // 推入/返回时封面成对飞行）。
-                final firstGid = firstIndexById(
-                  [for (final p in list) p.globalCollectionId ?? p.id],
-                );
-                return TvScrollRegion(
-                  memoryKey: 'tv/browse-playlists',
-                  horizontalEdge: DpadEdgeBehavior.leave,
-                  child: PinchableGridView(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      // 顶部留白 = 顶栏高 + 2×遮罩 overhang，与发现页同口径。
-                      glassTopContentInsetWithMask(context),
-                      AppSpacing.lg,
-                      AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    // 0.8 与搜索结果卡、专辑浏览卡统一（浏览页已验证值）。
-                    childAspectRatio: 0.8,
-                    spacing: 12,
-                    itemCount: list.length,
-                    itemBuilder: (context, i) => AlbumCard(
-                      album: Album(
-                        id: list[i].id,
-                        name: list[i].name,
-                        artist: '',
-                        artworkUri: list[i].coverUrl,
-                        songCount: list[i].songCount,
-                      ),
-                      heroTag:
-                          firstGid[list[i].globalCollectionId ?? list[i].id] == i
+                  selector: (_, kugou) => kugou.playlistList,
+                  builder: (context, list, _) {
+                    if (list.isEmpty) return const Center(child: Text('暂无数据'));
+                    // Hero tag 唯一性防护：完整列表来自服务端，可能出现重复 gid；
+                    // 只给每个 id 首次出现的卡片挂 Hero（tag 口径与引用方一致，
+                    // 推入/返回时封面成对飞行）。
+                    final firstGid = firstIndexById([
+                      for (final p in list) p.globalCollectionId ?? p.id,
+                    ]);
+                    return TvScrollRegion(
+                      memoryKey: 'tv/browse-playlists',
+                      horizontalEdge: DpadEdgeBehavior.leave,
+                      child: PinchableGridView(
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          // 顶部留白 = 顶栏高 + 2×遮罩 overhang，与发现页同口径。
+                          glassTopContentInsetWithMask(context),
+                          AppSpacing.lg,
+                          AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        // 0.8 与搜索结果卡、专辑浏览卡统一（浏览页已验证值）。
+                        childAspectRatio: 0.8,
+                        spacing: 12,
+                        itemCount: list.length,
+                        itemBuilder: (context, i) => AlbumCard(
+                          album: Album(
+                            id: list[i].id,
+                            name: list[i].name,
+                            artist: '',
+                            artworkUri: list[i].coverUrl,
+                            songCount: list[i].songCount,
+                          ),
+                          heroTag:
+                              firstGid[list[i].globalCollectionId ??
+                                      list[i].id] ==
+                                  i
                               ? playlistCoverHeroTag(
                                   list[i].globalCollectionId ?? list[i].id,
                                 )
                               : null,
-                      onTap: () => AdaptiveNav.openDetail(context,
-                        (_) =>
-                              PlaylistPage(playlist: list[i].toPlaylist()),
+                          onTap: () => AdaptiveNav.openDetail(
+                            context,
+                            (_) => PlaylistPage(playlist: list[i].toPlaylist()),
+                          ),
                         ),
-                    ),
-                  ),
-                );
-              },
-            ),
+                      ),
+                    );
+                  },
+                ),
         );
       },
     );
@@ -337,7 +342,10 @@ class _PlaylistBrowsePageState extends State<PlaylistBrowsePage> {
 class RankDetailPage extends StatefulWidget {
   final String rankId;
   final String rankName;
-  const RankDetailPage({super.key, required this.rankId, required this.rankName,
+  const RankDetailPage({
+    super.key,
+    required this.rankId,
+    required this.rankName,
   });
   @override
   State<RankDetailPage> createState() => _RankDetailPageState();
@@ -361,61 +369,62 @@ class _RankDetailPageState extends State<RankDetailPage> {
       appBar: AppBar(title: Text(widget.rankName)),
       body: SecondaryMiniPlayerHost(
         child: _isLoading
-          ? const Center(child: M3ELoadingIndicator())
-          : Selector<KugouProvider, List<KugouSongDetail>>(
-              selector: (_, kugou) => kugou.rankSongs,
-              builder: (context, songs, _) {
-                if (songs.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('暂无数据'),
-                        M3EButton(
-                          onPressed: () async {
-                            setState(() => _isLoading = true);
-                            await context.read<KugouProvider>().getRankSongs(
-                              rankId: widget.rankId,
-                              forceRefresh: true,
-                            );
-                            if (mounted) setState(() => _isLoading = false);
-                          },
-                          child: const Text('重试'),
-                        ),
-                      ],
+            ? const Center(child: M3ELoadingIndicator())
+            : Selector<KugouProvider, List<KugouSongDetail>>(
+                selector: (_, kugou) => kugou.rankSongs,
+                builder: (context, songs, _) {
+                  if (songs.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text('暂无数据'),
+                          M3EButton(
+                            onPressed: () async {
+                              setState(() => _isLoading = true);
+                              await context.read<KugouProvider>().getRankSongs(
+                                rankId: widget.rankId,
+                                forceRefresh: true,
+                              );
+                              if (mounted) setState(() => _isLoading = false);
+                            },
+                            child: const Text('重试'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return TvScrollRegion(
+                    memoryKey: 'tv/browse-rank',
+                    horizontalEdge: DpadEdgeBehavior.leave,
+                    child: ListView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                        AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      itemCount: songs.length,
+                      itemBuilder: (context, i) {
+                        final song = songs[i].toSong();
+                        return SongListItem(
+                          song: song,
+                          onTap: () =>
+                              context.read<PlayerProvider>().playOnlinePlaylist(
+                                songs.map((e) => e.toSong()).toList(),
+                                i,
+                              ),
+                          onMoreTap: () {},
+                        );
+                      },
                     ),
                   );
-                }
-                return TvScrollRegion(
-                  memoryKey: 'tv/browse-rank',
-                  horizontalEdge: DpadEdgeBehavior.leave,
-                  child: ListView.builder(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.lg, AppSpacing.lg, AppSpacing.lg,
-                      AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    itemCount: songs.length,
-                    itemBuilder: (context, i) {
-                      final song = songs[i].toSong();
-                      return SongListItem(
-                        song: song,
-                        onTap: () =>
-                            context.read<PlayerProvider>().playOnlinePlaylist(
-                              songs.map((e) => e.toSong()).toList(),
-                              i,
-                            ),
-                        onMoreTap: () {},
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
+                },
+              ),
       ),
     );
   }
 }
-
 
 /// 复用当前搜索页的标题样式与 TV 单停点，而不是恢复旧版独立标题控件。
 class _ExploreSectionHeader extends StatelessWidget {
@@ -425,14 +434,17 @@ class _ExploreSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SearchSectionHeader(
-        title: title,
-        actions: [
-          TvCardFocus(
-            onSelect: onMore,
-            debugLabel: 'explore-more-$title',
-            child: SearchSectionAction(
-              label: '查看全部', icon: Icons.chevron_right, onTap: onMore),
-          ),
-        ],
-      );
+    title: title,
+    actions: [
+      TvCardFocus(
+        onSelect: onMore,
+        debugLabel: 'explore-more-$title',
+        child: SearchSectionAction(
+          label: '查看全部',
+          icon: Icons.chevron_right,
+          onTap: onMore,
+        ),
+      ),
+    ],
+  );
 }

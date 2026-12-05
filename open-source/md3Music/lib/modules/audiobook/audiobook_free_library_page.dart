@@ -42,10 +42,7 @@ class _AudiobookFreeLibraryPageState extends State<AudiobookFreeLibraryPage> {
   /// 分类选项：动态来自 provider 的 longAudioTags（/longaudio/tag/list 的 24 个子分类），
   /// 首位固定追加「全部(906)」。
   List<(int, String)> _tagOptions(KugouProvider kugou) {
-    return [
-      (906, '全部'),
-      ...kugou.longAudioTags,
-    ];
+    return [(906, '全部'), ...kugou.longAudioTags];
   }
 
   /// 排序选项：值 = 上游 sort。
@@ -135,129 +132,132 @@ class _AudiobookFreeLibraryPageState extends State<AudiobookFreeLibraryPage> {
       appBar: AppBar(title: const Text('免费听书库')),
       body: ContentWidth(
         child: Column(
-        children: [
-          // 分类横向 chips（动态来自分类接口 + 首位「全部」）
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6,
+          children: [
+            // 分类横向 chips（动态来自分类接口 + 首位「全部」）
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
                 ),
-              itemCount: _tagOptions(kugou).length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final (value, label) = _tagOptions(kugou)[i];
-                return ChoiceChip(
-                  label: Text(label),
-                  selected: _tagId == value,
-                  onSelected: (_) {
-                    if (_tagId == value) return;
-                    setState(() => _tagId = value);
-                    _reload();
-                  },
-                );
-              },
+                itemCount: _tagOptions(kugou).length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final (value, label) = _tagOptions(kugou)[i];
+                  return ChoiceChip(
+                    label: Text(label),
+                    selected: _tagId == value,
+                    onSelected: (_) {
+                      if (_tagId == value) return;
+                      setState(() => _tagId = value);
+                      _reload();
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-          // 排序 / 性别 / 状态（M3E 下拉字段，选中即重新拉取）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _LabeledDropdown(
-                    label: '排序',
-                    options: _sortOptions,
-                    current: _sort,
-                    onPicked: (v) {
-                      setState(() => _sort = v);
-                      _reload();
-                    },
+            // 排序 / 性别 / 状态（M3E 下拉字段，选中即重新拉取）
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _LabeledDropdown(
+                      label: '排序',
+                      options: _sortOptions,
+                      current: _sort,
+                      onPicked: (v) {
+                        setState(() => _sort = v);
+                        _reload();
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _LabeledDropdown(
-                    label: '性别',
-                    options: _genderOptions,
-                    current: _gender,
-                    onPicked: (v) {
-                      setState(() => _gender = v);
-                      _reload();
-                    },
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _LabeledDropdown(
+                      label: '性别',
+                      options: _genderOptions,
+                      current: _gender,
+                      onPicked: (v) {
+                        setState(() => _gender = v);
+                        _reload();
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _LabeledDropdown(
-                    label: '状态',
-                    options: _statusOptions,
-                    current: _status,
-                    onPicked: (v) {
-                      setState(() => _status = v);
-                      _reload();
-                    },
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _LabeledDropdown(
+                      label: '状态',
+                      options: _statusOptions,
+                      current: _status,
+                      onPicked: (v) {
+                        setState(() => _status = v);
+                        _reload();
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: _firstLoading
-                ? const Center(child: CircularProgressIndicator())
-                : albums.isEmpty
-                    ? _EmptyHint(hint: '该筛选条件下暂无免费听书')
-                    : Md3PullToRefresh(
-                        onRefresh: _reload,
-                        child: CustomScrollView(
-                          controller: _scrollController,
-                          slivers: [
+            const Divider(height: 1),
+            Expanded(
+              child: _firstLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : albums.isEmpty
+                  ? _EmptyHint(hint: '该筛选条件下暂无免费听书')
+                  : Md3PullToRefresh(
+                      onRefresh: _reload,
+                      child: CustomScrollView(
+                        controller: _scrollController,
+                        slivers: [
                           SliverPadding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             sliver: SliverAdaptiveContentGrid(
                               targetExtent: 360,
                               childAspectRatio: 3,
-                          itemCount: albums.length + (loadingMore ? 1 : 0),
-                          itemBuilder: (context, i) {
-                            if (i >= albums.length) {
-                              return const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 16),
-                                child: Center(
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                              itemCount: albums.length + (loadingMore ? 1 : 0),
+                              itemBuilder: (context, i) {
+                                if (i >= albums.length) {
+                                  return const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 16),
+                                    child: Center(
+                                      child: SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              );
-                            }
-                            final album = albums[i];
-                            return _FreeAlbumTile(
-                              album: album,
-                              // 与听书专辑详情页头（audiobookCoverHeroTag）配对。
-                              heroTag: heroFirstIndex[album.id] == i
-                                  ? audiobookCoverHeroTag(album.id)
-                                  : null,
-                              onTap: () {
-                                AdaptiveNav.openDetail(context,
+                                  );
+                                }
+                                final album = albums[i];
+                                return _FreeAlbumTile(
+                                  album: album,
+                                  // 与听书专辑详情页头（audiobookCoverHeroTag）配对。
+                                  heroTag: heroFirstIndex[album.id] == i
+                                      ? audiobookCoverHeroTag(album.id)
+                                      : null,
+                                  onTap: () {
+                                    AdaptiveNav.openDetail(
+                                      context,
                                       (_) => AudiobookAlbumDetailPage(
-                                      album: album,
-                                  ),
+                                        album: album,
+                                      ),
+                                    );
+                                  },
                                 );
                               },
-                            );
-                          },
-                        ),
-                      ),
-          ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
             ),
-        ],
+          ],
         ),
       ),
     );

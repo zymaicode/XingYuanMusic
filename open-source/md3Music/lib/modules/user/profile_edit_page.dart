@@ -114,7 +114,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     final bytes = await file.readAsBytes();
     if (!mounted) return;
     setState(() => _uploadingAvatar = true);
-    final (ok, msg) = await context.read<KugouProvider>().updateUserAvatar(bytes);
+    final (ok, msg) = await context.read<KugouProvider>().updateUserAvatar(
+      bytes,
+    );
     if (!mounted) return;
     setState(() => _uploadingAvatar = false);
     showToast(ok ? '头像已更新，生效需要一点时间' : (msg ?? '头像上传失败，请稍后重试'));
@@ -154,7 +156,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     }
 
     // 仅提交有变化的字段（/user/update 要求至少一项）
-    final String? signature = _changedText(_initialSignature, _signatureCtrl.text);
+    final String? signature = _changedText(
+      _initialSignature,
+      _signatureCtrl.text,
+    );
     final String? province = _changedText(_initialProvince, _provinceCtrl.text);
     final String? city = _changedText(_initialCity, _cityCtrl.text);
     final String? memo = _changedText(_initialMemo, _memoCtrl.text);
@@ -163,7 +168,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     final String? birthday =
         (_birthday != null && _birthday != _initialBirthday) ? _birthday : null;
     final int? sex = (_sex != null && _sex != _initialSex) ? _sex : null;
-    final bool hasChange = signature != null ||
+    final bool hasChange =
+        signature != null ||
         birthday != null ||
         province != null ||
         city != null ||
@@ -178,15 +184,15 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
     setState(() => _saving = true);
     final (ok, msg) = await context.read<KugouProvider>().updateUserProfile(
-          nickname: nickname != _initialNickname ? nickname : null,
-          sex: sex,
-          birthday: birthday,
-          signature: signature,
-          province: province,
-          city: city,
-          memo: memo,
-          tags: tags,
-        );
+      nickname: nickname != _initialNickname ? nickname : null,
+      sex: sex,
+      birthday: birthday,
+      signature: signature,
+      province: province,
+      city: city,
+      memo: memo,
+      tags: tags,
+    );
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
@@ -235,9 +241,17 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           _buildLabel('性别'),
           SegmentedButton<int>(
             segments: const [
-              ButtonSegment(value: 0, label: Text('女'), icon: Icon(Icons.female)),
+              ButtonSegment(
+                value: 0,
+                label: Text('女'),
+                icon: Icon(Icons.female),
+              ),
               ButtonSegment(value: 1, label: Text('男'), icon: Icon(Icons.male)),
-              ButtonSegment(value: 2, label: Text('保密'), icon: Icon(Icons.lock_outline)),
+              ButtonSegment(
+                value: 2,
+                label: Text('保密'),
+                icon: Icon(Icons.lock_outline),
+              ),
             ],
             selected: {_sex ?? 2},
             onSelectionChanged: (selection) =>
@@ -264,17 +278,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           Row(
             children: [
               Expanded(
-                child: _buildTextField(
-                  controller: _provinceCtrl,
-                  hint: '省份名称',
-                ),
+                child: _buildTextField(controller: _provinceCtrl, hint: '省份名称'),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: _buildTextField(
-                  controller: _cityCtrl,
-                  hint: '城市名称',
-                ),
+                child: _buildTextField(controller: _cityCtrl, hint: '城市名称'),
               ),
             ],
           ),
@@ -322,8 +330,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             CircleAvatar(
               radius: 48,
               backgroundColor: cs.primary.withValues(alpha: 0.15),
-              backgroundImage:
-                  avatarUrl == null || avatarUrl.isEmpty ? null : NetworkImage(avatarUrl),
+              backgroundImage: avatarUrl == null || avatarUrl.isEmpty
+                  ? null
+                  : NetworkImage(avatarUrl),
               child: avatarUrl == null || avatarUrl.isEmpty
                   ? Icon(Icons.person, size: 44, color: cs.onPrimaryContainer)
                   : null,
@@ -351,9 +360,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         const Gap(AppSpacing.sm),
         Text(
           '点击更换头像',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
         ),
       ],
     );
@@ -361,7 +370,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       child: InkWell(
         onTap: _pickAndUploadAvatar,
         customBorder: const CircleBorder(),
-        child: Padding(padding: const EdgeInsets.all(AppSpacing.xs), child: child),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xs),
+          child: child,
+        ),
       ),
     );
   }
@@ -372,8 +384,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -393,8 +405,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         hintText: hint,
         counterText: '',
         filled: true,
-        fillColor:
-            Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        fillColor: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
         border: OutlineInputBorder(
           borderRadius: AppRadius.xlAll,
           borderSide: BorderSide.none,
@@ -434,10 +447,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               child: Text(
                 value == null || value.isEmpty ? hint : value,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: value == null || value.isEmpty
-                          ? cs.onSurfaceVariant
-                          : cs.onSurface,
-                    ),
+                  color: value == null || value.isEmpty
+                      ? cs.onSurfaceVariant
+                      : cs.onSurface,
+                ),
               ),
             ),
             Icon(Icons.chevron_right, size: 20, color: cs.onSurfaceVariant),

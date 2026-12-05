@@ -94,7 +94,9 @@ class _IpPageState extends State<IpPage> {
       body: _isLoading
           ? Padding(
               // 液态玻璃：body 延伸到顶栏下，加载态也要让出顶栏高度。
-              padding: EdgeInsets.only(top: glassTopContentInsetWithMask(context)),
+              padding: EdgeInsets.only(
+                top: glassTopContentInsetWithMask(context),
+              ),
               child: const Center(child: M3ELoadingIndicator()),
             )
           : Selector<KugouProvider, (List<dynamic>, List<dynamic>)>(
@@ -106,32 +108,34 @@ class _IpPageState extends State<IpPage> {
                 if (picks.isEmpty && zones.isEmpty) {
                   return Padding(
                     // 液态玻璃：body 延伸到顶栏下，空态也要让出顶栏高度。
-                    padding: EdgeInsets.only(top: glassTopContentInsetWithMask(context)),
+                    padding: EdgeInsets.only(
+                      top: glassTopContentInsetWithMask(context),
+                    ),
                     child: Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.edit_note,
-                          size: 48,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.5),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '暂无编辑精选数据',
-                          style: tt.titleMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
+                        children: [
+                          Icon(
+                            Icons.edit_note,
+                            size: 48,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.5),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.tonal(
-                          onPressed: () async {
-                            setState(() => _isLoading = true);
-                            await _load();
-                            if (mounted) setState(() => _isLoading = false);
-                          },
-                          child: const Text('重试'),
-                        ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '暂无编辑精选数据',
+                            style: tt.titleMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.tonal(
+                            onPressed: () async {
+                              setState(() => _isLoading = true);
+                              await _load();
+                              if (mounted) setState(() => _isLoading = false);
+                            },
+                            child: const Text('重试'),
+                          ),
                         ],
                       ),
                     ),
@@ -266,7 +270,8 @@ class _IpPageState extends State<IpPage> {
     final title = _stringOf(item, 'title', fallback: 'name');
     final ipId = _pickIpId(item);
     if (ipId != null) {
-      AdaptiveNav.openDetail(context,
+      AdaptiveNav.openDetail(
+        context,
         (_) => IpDetailPage(ipId: ipId, title: title),
       );
       return;
@@ -274,14 +279,15 @@ class _IpPageState extends State<IpPage> {
     // 歌单项（/top/ip 中 type=1，extra 含 global_collection_id / specialid）
     final gid = _pickGlobalCollectionId(item);
     if (gid != null) {
-      AdaptiveNav.openDetail(context,
+      AdaptiveNav.openDetail(
+        context,
         (_) => PlaylistPage(
-            playlist: Playlist(
-              id: gid,
-              name: title,
-              artworkUri: _pickCover(item),
-              songCount: 0,
-              songs: const [],
+          playlist: Playlist(
+            id: gid,
+            name: title,
+            artworkUri: _pickCover(item),
+            songCount: 0,
+            songs: const [],
           ),
         ),
       );
@@ -300,7 +306,8 @@ class _IpPageState extends State<IpPage> {
       return;
     }
     if (!mounted) return;
-    AdaptiveNav.openDetail(context,
+    AdaptiveNav.openDetail(
+      context,
       (_) => IpDetailPage(ipId: ipId, title: title),
     );
   }
@@ -330,8 +337,7 @@ class _IpPageState extends State<IpPage> {
 
   // ---------- 防御性字段解析 ----------
 
-  String _stringOf(Map<String, dynamic> item, String key,
-      {String? fallback}) {
+  String _stringOf(Map<String, dynamic> item, String key, {String? fallback}) {
     final v = item[key];
     if (v != null && v.toString().isNotEmpty) return v.toString();
     if (fallback != null) {
@@ -452,30 +458,30 @@ class _PicksCard extends StatelessWidget {
                 child: coverUrl == null
                     ? _coverPlaceholder(cs)
                     : heroTag == null
-                        ? CachedNetworkImage(
-                            imageUrl: coverUrl!,
-                            memCacheWidth: 540,
-                            memCacheHeight: 540,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            placeholder: (_, _) => _coverPlaceholder(cs),
-                            errorWidget: (_, _, _) => _coverPlaceholder(cs),
-                          )
-                        : PlaylistCoverHero(
-                            tag: heroTag!,
-                            radius: const BorderRadius.vertical(
-                              top: Radius.circular(AppRadius.md),
-                            ),
-                            child: CachedNetworkImage(
-                              imageUrl: coverUrl!,
-                              memCacheWidth: 540,
-                              memCacheHeight: 540,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              placeholder: (_, _) => _coverPlaceholder(cs),
-                              errorWidget: (_, _, _) => _coverPlaceholder(cs),
-                            ),
-                          ),
+                    ? CachedNetworkImage(
+                        imageUrl: coverUrl!,
+                        memCacheWidth: 540,
+                        memCacheHeight: 540,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        placeholder: (_, _) => _coverPlaceholder(cs),
+                        errorWidget: (_, _, _) => _coverPlaceholder(cs),
+                      )
+                    : PlaylistCoverHero(
+                        tag: heroTag!,
+                        radius: const BorderRadius.vertical(
+                          top: Radius.circular(AppRadius.md),
+                        ),
+                        child: CachedNetworkImage(
+                          imageUrl: coverUrl!,
+                          memCacheWidth: 540,
+                          memCacheHeight: 540,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          placeholder: (_, _) => _coverPlaceholder(cs),
+                          errorWidget: (_, _, _) => _coverPlaceholder(cs),
+                        ),
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),

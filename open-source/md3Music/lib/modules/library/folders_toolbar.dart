@@ -161,13 +161,16 @@ class FoldersToolbarActions extends StatelessWidget {
             AppIconButton(
               icon: Icon(all ? Icons.deselect : Icons.select_all),
               tooltip: all ? '取消全选' : '全选',
-              onPressed: controller.removing ? null : controller.toggleSelectAll,
+              onPressed: controller.removing
+                  ? null
+                  : controller.toggleSelectAll,
             ),
             AppIconButton(
               icon: const Icon(Icons.delete_outline),
               tooltip: '移除所选文件夹索引',
-              onPressed:
-                  controller.canRemove ? controller.onRemoveSelected : null,
+              onPressed: controller.canRemove
+                  ? controller.onRemoveSelected
+                  : null,
             ),
             AppIconButton(
               icon: const Icon(Icons.close),

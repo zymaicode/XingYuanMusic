@@ -96,7 +96,9 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
       _markDissolved();
       return;
     }
-    final state = statePayload == null ? null : _readRoomStateValue(statePayload);
+    final state = statePayload == null
+        ? null
+        : _readRoomStateValue(statePayload);
     if (state != null && state != 1) {
       _markDissolved();
       return;
@@ -107,7 +109,8 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
       final list = extractList(detailPayload);
       final rec = list.isNotEmpty
           ? list.first
-          : (asRecord(unwrapListenPayload(detailPayload)) ?? const <String, dynamic>{});
+          : (asRecord(unwrapListenPayload(detailPayload)) ??
+                const <String, dynamic>{});
       if (rec.isNotEmpty) {
         detail = MusicRoomBrief.fromJson(rec);
         // 房主头像：detail 顶层 user_pic（众乐房把房主身份直给在 data 顶层）
@@ -136,12 +139,13 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
       return;
     }
 
-    var members = (membersPayload == null
-            ? const <Map<String, dynamic>>[]
-            : extractList(membersPayload))
-        .map(RoomMember.fromJson)
-        .where((m) => m.userId.isNotEmpty)
-        .toList();
+    var members =
+        (membersPayload == null
+                ? const <Map<String, dynamic>>[]
+                : extractList(membersPayload))
+            .map(RoomMember.fromJson)
+            .where((m) => m.userId.isNotEmpty)
+            .toList();
     // 成员接口只含听众不含房主：有房主名时首位补一个占位条目（轻量场景简化，
     // 不做 ensureSelfInMembers 的完整注入），行总数不超过 8
     final ownerName = (detail ?? widget.brief).ownerName;
@@ -150,7 +154,11 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
       _members = [
         if (ownerName.isNotEmpty)
           RoomMember(
-              userId: '', nickname: ownerName, avatar: _ownerAvatar, studyStatus: 0),
+            userId: '',
+            nickname: ownerName,
+            avatar: _ownerAvatar,
+            studyStatus: 0,
+          ),
         ...members.take(listenerLimit),
       ];
       _phase = _PreviewPhase.ready;
@@ -168,7 +176,9 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -190,14 +200,17 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
               child: Text(
                 '房间预览',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             switch (_phase) {
               _PreviewPhase.loading => const SizedBox(
-                  height: 180,
-                  child: Center(child: M3ELoadingIndicator()),
-                ),
+                height: 180,
+                child: Center(child: M3ELoadingIndicator()),
+              ),
               _PreviewPhase.dissolved => _buildDissolved(cs),
               _PreviewPhase.error => _buildError(cs),
               _PreviewPhase.ready => _buildReady(cs),
@@ -221,10 +234,9 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
           const SizedBox(height: 4),
           Text(
             '该房间已不再可用',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: cs.onSurfaceVariant),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -289,7 +301,11 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.person, size: 14, color: cs.onSurfaceVariant),
+                          Icon(
+                            Icons.person,
+                            size: 14,
+                            color: cs.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
@@ -305,7 +321,11 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        Icon(Icons.groups_outlined, size: 14, color: cs.onSurfaceVariant),
+                        Icon(
+                          Icons.groups_outlined,
+                          size: 14,
+                          color: cs.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           // 上游无可靠容量字段（0=未知）时只显示在线人数，不编造 x/y
@@ -334,14 +354,12 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    hasSong
-                        ? '正在播：${brief.currentSongName}'
-                        : '房间暂无播放',
+                    hasSong ? '正在播：${brief.currentSongName}' : '房间暂无播放',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: hasSong ? cs.primary : cs.onSurfaceVariant,
-                        ),
+                      color: hasSong ? cs.primary : cs.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 if (brief.currentArtistName.isNotEmpty) ...[
@@ -351,10 +369,9 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
                       brief.currentArtistName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: cs.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -391,10 +408,9 @@ class _RoomPreviewSheetState extends State<RoomPreviewSheet> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
                 '暂无其他听众',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: cs.onSurfaceVariant),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
           const SizedBox(height: 6),

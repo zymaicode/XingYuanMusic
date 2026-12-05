@@ -133,9 +133,7 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
     final results = await Future.wait([
       _safe(() => api.getYouthChannelDetail(id)),
       _safe(() => api.getYouthChannelAmway(id)),
-      _safe(
-        () => api.getYouthChannelSong(id, page: 1, pagesize: _pageSize),
-      ),
+      _safe(() => api.getYouthChannelSong(id, page: 1, pagesize: _pageSize)),
       _safe(() => api.getYouthChannelSimilar(id)),
     ]);
     if (!mounted) return;
@@ -146,8 +144,8 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
     final detailObj = d is Map<String, dynamic>
         ? d
         : (d is List && d.isNotEmpty && d.first is Map<String, dynamic>
-            ? d.first as Map<String, dynamic>
-            : null);
+              ? d.first as Map<String, dynamic>
+              : null);
     if (detailObj != null) {
       final info = KugouYouthChannel.fromJson(detailObj);
       if (info.name.isNotEmpty) _name = info.name;
@@ -156,7 +154,8 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
       }
       if (info.desc != null && info.desc!.isNotEmpty) _desc = info.desc;
       // 订阅状态：字段名不确定，防御式解析
-      final sub = detailObj['is_subscribe'] ??
+      final sub =
+          detailObj['is_subscribe'] ??
           detailObj['subscribe'] ??
           detailObj['is_sub'] ??
           detailObj['sub_status'] ??
@@ -250,15 +249,14 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
       final fileId = _str(
         json['fileid'] ?? json['file_id'] ?? json['post_id'] ?? json['id'],
       );
-      final title =
-          _str(
-            json['title'] ??
-                json['name'] ??
-                json['songname'] ??
-                json['ori_audio_name'] ??
-                json['post_title'] ??
-                json['content_title'],
-          );
+      final title = _str(
+        json['title'] ??
+            json['name'] ??
+            json['songname'] ??
+            json['ori_audio_name'] ??
+            json['post_title'] ??
+            json['content_title'],
+      );
       final cover = _str(
         json['img'] ??
             json['imgurl'] ??
@@ -266,9 +264,7 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
             json['pic'] ??
             json['channel_pic'],
       );
-      final desc = _str(
-        json['desc'] ?? json['description'] ?? json['content'],
-      );
+      final desc = _str(json['desc'] ?? json['description'] ?? json['content']);
 
       // 歌曲：优先平铺字段，story 帖结构则取 files 首个音频
       KugouSongDetail? song;
@@ -406,10 +402,7 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
       final status = r?['status'];
       final success = status == 1 || status == 200 || r?['error_code'] == 0;
       setState(() => _subscribed = success ? target : _subscribed);
-      showToast(
-        success ? (target ? '已订阅' : '已取消订阅') : '操作失败',
-        long: true,
-      );
+      showToast(success ? (target ? '已订阅' : '已取消订阅') : '操作失败', long: true);
     } catch (_) {
       if (mounted) {
         showToast('操作失败', long: true);
@@ -426,10 +419,10 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
       filled: false,
     );
     if (go != true || !mounted) return;
-    await Navigator.of(context,
+    await Navigator.of(
+      context,
       rootNavigator: true,
-    ).push(
-      MaterialPageRoute(builder: (_) => const LoginPage()));
+    ).push(MaterialPageRoute(builder: (_) => const LoginPage()));
   }
 
   /// 播放音乐故事整表（仅含可播放项）。
@@ -472,48 +465,52 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
         // 加载态页头照常渲染：封面连贯过渡的终点必须在进场转场期间就存在，
         // 否则飞行无落点（与专辑/听书详情页同一口径）。
         child: _isLoading
-          ? ListView(
-              controller: _scrollController,
-              padding: EdgeInsets.only(
-                bottom: glassBottomContentInset(context, min: AppSpacing.xl),
-              ),
-              children: [
-                _buildHeader(context),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(child: M3ELoadingIndicator()),
-                ),
-              ],
-            )
-          : Md3PullToRefresh(
-              onRefresh: () => _load(showLoading: false),
-              child: ListView(
+            ? ListView(
                 controller: _scrollController,
                 padding: EdgeInsets.only(
                   bottom: glassBottomContentInset(context, min: AppSpacing.xl),
                 ),
                 children: [
                   _buildHeader(context),
-                  if (!_amway.isEmpty) _buildAmway(context),
-                  _buildStoriesHeader(context),
-                  ..._stories.map(
-                    (s) => _buildStoryTile(context, s)),
-                  if (_loadingMore)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-                      child: Center(
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: M3ECircularProgressIndicator(size: 24, strokeWidth: 2,
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(child: M3ELoadingIndicator()),
+                  ),
+                ],
+              )
+            : Md3PullToRefresh(
+                onRefresh: () => _load(showLoading: false),
+                child: ListView(
+                  controller: _scrollController,
+                  padding: EdgeInsets.only(
+                    bottom: glassBottomContentInset(
+                      context,
+                      min: AppSpacing.xl,
+                    ),
+                  ),
+                  children: [
+                    _buildHeader(context),
+                    if (!_amway.isEmpty) _buildAmway(context),
+                    _buildStoriesHeader(context),
+                    ..._stories.map((s) => _buildStoryTile(context, s)),
+                    if (_loadingMore)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                        child: Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: M3ECircularProgressIndicator(
+                              size: 24,
+                              strokeWidth: 2,
                             ),
+                          ),
                         ),
                       ),
-                    ),
-                  if (_similar.isNotEmpty) _buildSimilar(context),
-                ],
+                    if (_similar.isNotEmpty) _buildSimilar(context),
+                  ],
+                ),
               ),
-            ),
       ),
     );
   }
@@ -551,11 +548,7 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
                         // 与 CachedNetworkImage 内部同键（memCache 会包一层
                         // ResizeImage），不会多解码一份。
                         return Image(
-                          image: ResizeImage(
-                            provider,
-                            width: 330,
-                            height: 330,
-                          ),
+                          image: ResizeImage(provider, width: 330, height: 330),
                           fit: BoxFit.cover,
                         );
                       },
@@ -581,9 +574,7 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
                     _desc!,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: tt.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
                 const Gap(AppSpacing.md),
@@ -611,10 +602,7 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
       width: 110,
       height: 110,
       color: cs.surfaceContainerHighest,
-      child: Icon(
-        Icons.dynamic_feed_outlined,
-        color: cs.onSurfaceVariant,
-      ),
+      child: Icon(Icons.dynamic_feed_outlined, color: cs.onSurfaceVariant),
     );
   }
 
@@ -626,7 +614,12 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
           child: Text(
             _amway.title,
             style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -679,10 +672,11 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
                 final s = e.value;
                 return SongListItem(
                   song: s.toSong(),
-                  onTap: () => context.read<PlayerProvider>().playOnlinePlaylist(
-                    _amway.songs.map((x) => x.toSong()).toList(),
-                    i,
-                  ),
+                  onTap: () =>
+                      context.read<PlayerProvider>().playOnlinePlaylist(
+                        _amway.songs.map((x) => x.toSong()).toList(),
+                        i,
+                      ),
                   onMoreTap: () {},
                 );
               }).toList(),
@@ -695,7 +689,12 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
   Widget _buildStoriesHeader(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xs),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.xs,
+      ),
       child: Text(
         _stories.isEmpty ? '暂无音乐故事' : '音乐故事',
         style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -777,7 +776,12 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 20, AppSpacing.lg, AppSpacing.sm),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            20,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
           child: Text(
             '相似频道',
             style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -788,25 +792,25 @@ class _ChannelDetailPageState extends State<ChannelDetailPage> {
           child: TvScrollRegion(
             memoryKey: 'tv/channel-similar',
             child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            itemCount: _similar.length,
-            separatorBuilder: (_, _) => const Gap(AppSpacing.md),
-            itemBuilder: (context, i) => _SimilarChannelCard(
-              channel: _similar[i],
-              heroTag: heroFirstIndex[_similar[i].id] == i &&
-                      _similar[i].coverUrl != null
-                  ? channelCoverHeroTag(_similar[i].id)
-                  : null,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ChannelDetailPage(channel: _similar[i]),
-                  ),
-                );
-              },
-            ),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              itemCount: _similar.length,
+              separatorBuilder: (_, _) => const Gap(AppSpacing.md),
+              itemBuilder: (context, i) => _SimilarChannelCard(
+                channel: _similar[i],
+                heroTag:
+                    heroFirstIndex[_similar[i].id] == i &&
+                        _similar[i].coverUrl != null
+                    ? channelCoverHeroTag(_similar[i].id)
+                    : null,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ChannelDetailPage(channel: _similar[i]),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -824,11 +828,7 @@ class _SimilarChannelCard extends StatelessWidget {
   /// 配对，尺寸同为 110/lgAll，落位逐像素重合。
   final String? heroTag;
 
-  const _SimilarChannelCard({
-    required this.channel,
-    this.onTap,
-    this.heroTag,
-  });
+  const _SimilarChannelCard({required this.channel, this.onTap, this.heroTag});
 
   @override
   Widget build(BuildContext context) {
@@ -846,25 +846,7 @@ class _SimilarChannelCard extends StatelessWidget {
               borderRadius: AppRadius.lgAll,
               child: channel.coverUrl != null
                   ? (heroTag == null
-                      ? CachedNetworkImage(
-                          imageUrl: channel.coverUrl!,
-                          memCacheWidth: 330,
-                          memCacheHeight: 330,
-                          width: 110,
-                          height: 110,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => Container(
-                            color: cs.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.dynamic_feed_outlined,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      : PlaylistCoverHero(
-                          tag: heroTag!,
-                          radius: AppRadius.lgAll,
-                          child: CachedNetworkImage(
+                        ? CachedNetworkImage(
                             imageUrl: channel.coverUrl!,
                             memCacheWidth: 330,
                             memCacheHeight: 330,
@@ -878,8 +860,26 @@ class _SimilarChannelCard extends StatelessWidget {
                                 color: cs.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                        ))
+                          )
+                        : PlaylistCoverHero(
+                            tag: heroTag!,
+                            radius: AppRadius.lgAll,
+                            child: CachedNetworkImage(
+                              imageUrl: channel.coverUrl!,
+                              memCacheWidth: 330,
+                              memCacheHeight: 330,
+                              width: 110,
+                              height: 110,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, _, _) => Container(
+                                color: cs.surfaceContainerHighest,
+                                child: Icon(
+                                  Icons.dynamic_feed_outlined,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ))
                   : Container(
                       width: 110,
                       height: 110,

@@ -123,7 +123,9 @@ class _FavoritesPageState extends State<FavoritesPage>
   /// `keepScrollOffset = true` 会让重建后的 ListView 恢复旧 offset，
   /// `extentBefore > 0` 致 M3E 下拉条件（extentBefore == 0）不满足、
   /// 歌单 tab 无法下拉刷新；专辑/歌手 tab 用临时 controller 不受影响。
-  final ScrollController _scrollController = ScrollController(keepScrollOffset: false);
+  final ScrollController _scrollController = ScrollController(
+    keepScrollOffset: false,
+  );
 
   /// 「我喜欢」歌单动态封面：解析出的（歌单接口第一首）专辑封面 URL，
   /// 持久化到 SharedPreferences，离线启动仍可显示（见改版计划四）。
@@ -380,9 +382,7 @@ class _FavoritesPageState extends State<FavoritesPage>
       await _recordPlaylistAccess(playlist);
       if (!mounted) return;
       // 「我喜欢」按服务端 sort 播放；其余歌单保留原有封面倒序播放行为。
-      final ordered = playlist.name == '我喜欢'
-          ? songs
-          : songs.reversed.toList();
+      final ordered = playlist.name == '我喜欢' ? songs : songs.reversed.toList();
       // 只等到队列构建完成即释放进度环，不等整条 URL 解析/播放链
       // （playOnlinePlaylist 内部自带 try/catch，失败时会链式 next()，
       //  若在此 await 整条链，进度环会长期不消失 → 一直转圈）。
@@ -481,8 +481,10 @@ class _FavoritesPageState extends State<FavoritesPage>
         for (var i = 0; i < list.length; i++) _playlistKey(list[i]): i,
       };
       list.sort((a, b) {
-        final fallbackA = manualOrder.length + (originalIndex[_playlistKey(a)] ?? 0);
-        final fallbackB = manualOrder.length + (originalIndex[_playlistKey(b)] ?? 0);
+        final fallbackA =
+            manualOrder.length + (originalIndex[_playlistKey(a)] ?? 0);
+        final fallbackB =
+            manualOrder.length + (originalIndex[_playlistKey(b)] ?? 0);
         return (rank[_playlistKey(a)] ?? fallbackA).compareTo(
           rank[_playlistKey(b)] ?? fallbackB,
         );
@@ -536,9 +538,7 @@ class _FavoritesPageState extends State<FavoritesPage>
   /// 退出时把该组的顺序同步到云端（`/playlist/sort`）。进入时不发请求。
   void _toggleReorderingGroup(int group) {
     final leaving = _reorderingGroup == group;
-    setState(
-      () => _reorderingGroup = leaving ? 0 : group,
-    );
+    setState(() => _reorderingGroup = leaving ? 0 : group);
     if (leaving) _syncPlaylistOrderToCloud(group);
   }
 
@@ -554,7 +554,10 @@ class _FavoritesPageState extends State<FavoritesPage>
     if (!api.isLoggedIn) return;
 
     final playlists = group == 1 ? _createdPlaylists : _collectedPlaylists;
-    final entries = buildPlaylistSortEntries(playlists, type: group == 1 ? 0 : 1);
+    final entries = buildPlaylistSortEntries(
+      playlists,
+      type: group == 1 ? 0 : 1,
+    );
     final data = buildListSortData(entries);
     if (data.isEmpty) return;
 
@@ -566,8 +569,8 @@ class _FavoritesPageState extends State<FavoritesPage>
       totalVer: api.lastKnownPlaylistTotalVer,
     );
     if (!mounted) return;
-    final ok = result != null &&
-        (result['status'] == 1 || result['error_code'] == 0);
+    final ok =
+        result != null && (result['status'] == 1 || result['error_code'] == 0);
     if (!ok) {
       debugPrint('[PlaylistSort] 同步失败 data=$data result=$result');
       showToast('排序同步失败，本地顺序已保留', long: true);
@@ -605,9 +608,7 @@ class _FavoritesPageState extends State<FavoritesPage>
     if (showLoading) setState(() => _isLoadingPlaylists = true);
 
     try {
-      final result = await _fetchCollections(
-        noCache: forceNoCache,
-      );
+      final result = await _fetchCollections(noCache: forceNoCache);
       if (!mounted) return;
       if (_reorderingGroup != 0) return;
 
@@ -728,7 +729,10 @@ class _FavoritesPageState extends State<FavoritesPage>
     }
   }
 
-  Future<void> _loadAlbums({bool noCache = false, bool showLoading = true}) async {
+  Future<void> _loadAlbums({
+    bool noCache = false,
+    bool showLoading = true,
+  }) async {
     if (!mounted) return;
     if (showLoading) setState(() => _isLoadingAlbums = true);
 
@@ -783,7 +787,10 @@ class _FavoritesPageState extends State<FavoritesPage>
     }
   }
 
-  Future<void> _loadArtists({bool noCache = false, bool showLoading = true}) async {
+  Future<void> _loadArtists({
+    bool noCache = false,
+    bool showLoading = true,
+  }) async {
     if (!mounted) return;
     if (showLoading) setState(() => _isLoadingArtists = true);
 
@@ -912,7 +919,8 @@ class _FavoritesPageState extends State<FavoritesPage>
 
     // 现状无条件刷新，把失败也当成成功。这里按 status / error_code 判定，
     // 失败时把上游 msg 透出来（如「歌单名称已存在」）。
-    final ok = response != null &&
+    final ok =
+        response != null &&
         (response['status'] == 1 || response['error_code'] == 0);
     if (!ok) {
       final msg = response?['msg']?.toString();
@@ -923,7 +931,9 @@ class _FavoritesPageState extends State<FavoritesPage>
       return;
     }
 
-    showToast(result.isPrivate ? '已创建隐私歌单「${result.name}」' : '已创建歌单「${result.name}」');
+    showToast(
+      result.isPrivate ? '已创建隐私歌单「${result.name}」' : '已创建歌单「${result.name}」',
+    );
     _loadPlaylists(forceNoCache: true);
   }
 
@@ -985,9 +995,7 @@ class _FavoritesPageState extends State<FavoritesPage>
       // 检查删除结果：status==1 或 error_code==0 视为成功，失败不再静默。
       final type = _isCreated(playlist) ? 1 : 0;
       final r = await api.deletePlaylist(listId, type: type);
-      debugPrint(
-        '[DeletePlaylist] listid=$listId type=$type result=$r',
-      );
+      debugPrint('[DeletePlaylist] listid=$listId type=$type result=$r');
       if (r?['status'] == 1 || r?['error_code'] == 0) {
         okCount++;
       } else {
@@ -1003,8 +1011,8 @@ class _FavoritesPageState extends State<FavoritesPage>
       final msg = failCount == 0
           ? '成功删除 $okCount 个歌单'
           : okCount > 0
-              ? '成功删除 $okCount 个，$failCount 个失败'
-              : '删除失败，请稍后重试';
+          ? '成功删除 $okCount 个，$failCount 个失败'
+          : '删除失败，请稍后重试';
       showToast(msg, long: true);
     }
   }
@@ -1038,9 +1046,7 @@ class _FavoritesPageState extends State<FavoritesPage>
       }
       // 专辑都是「收藏别人的」，取消收藏固定用 type=0（与专辑详情页一致）。
       final r = await api.deletePlaylist(listId, type: 0);
-      debugPrint(
-        '[DeleteAlbum] listid=$listId type=0 result=$r',
-      );
+      debugPrint('[DeleteAlbum] listid=$listId type=0 result=$r');
       if (r?['status'] == 1 || r?['error_code'] == 0) {
         okCount++;
       } else {
@@ -1056,8 +1062,8 @@ class _FavoritesPageState extends State<FavoritesPage>
       final msg = failCount == 0
           ? '成功删除 $okCount 个专辑'
           : okCount > 0
-              ? '成功删除 $okCount 个，$failCount 个失败'
-              : '删除失败，请稍后重试';
+          ? '成功删除 $okCount 个，$failCount 个失败'
+          : '删除失败，请稍后重试';
       showToast(msg, long: true);
     }
   }
@@ -1080,25 +1086,11 @@ class _FavoritesPageState extends State<FavoritesPage>
           fontWeight: FontWeight.w600,
         ),
         unselectedLabelStyle: textTheme.labelMedium,
-        labelPadding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.xxs,
-        ),
+        labelPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
         tabs: const [
-          Tab(
-            height: 52,
-            icon: Icon(Icons.queue_music, size: 18),
-            text: '歌单',
-          ),
-          Tab(
-            height: 52,
-            icon: Icon(Icons.album, size: 18),
-            text: '专辑',
-          ),
-          Tab(
-            height: 52,
-            icon: Icon(Icons.person, size: 18),
-            text: '歌手',
-          ),
+          Tab(height: 52, icon: Icon(Icons.queue_music, size: 18), text: '歌单'),
+          Tab(height: 52, icon: Icon(Icons.album, size: 18), text: '专辑'),
+          Tab(height: 52, icon: Icon(Icons.person, size: 18), text: '歌手'),
         ],
       ),
     );
@@ -1246,10 +1238,7 @@ class _FavoritesPageState extends State<FavoritesPage>
       alignment: Alignment.topCenter,
       child: _tabsCollapsed
           ? const SizedBox(width: double.infinity)
-          : SizedBox(
-              width: double.infinity,
-              child: _buildTabStrip(textTheme),
-            ),
+          : SizedBox(width: double.infinity, child: _buildTabStrip(textTheme)),
     );
   }
 
@@ -1322,7 +1311,8 @@ class _FavoritesPageState extends State<FavoritesPage>
           // 顶部内衬让内容能滚到页签后面（玻璃态由浮层注入，非玻璃态为 0）。
           padding: EdgeInsets.only(
             top: topInset + AppSpacing.sm,
-            bottom: AppSpacing.sm +
+            bottom:
+                AppSpacing.sm +
                 MediaQuery.paddingOf(context).bottom +
                 floatingPlayerBottomAvoidance(context),
           ),
@@ -1668,74 +1658,77 @@ class _FavoritesPageState extends State<FavoritesPage>
           };
 
     Widget content = InkWell(
-        onTap: tapAction,
-        onLongPress: longPressAction,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-          color: isSelected
-              ? colorScheme.primaryContainer.withValues(alpha: 0.3)
-              : null,
-          child: Row(
-            children: [
-              if (_isManaging)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.md),
-                  child: Icon(
-                    isSelected ? Icons.check_circle : Icons.circle_outlined,
-                    color: isSelected
-                        ? colorScheme.primary
-                        : colorScheme.onSurfaceVariant,
-                    size: 22,
-                  ),
-                ),
-              _buildPlaylistCover(playlist, index, colorScheme),
-              const Gap(AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      playlist.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const Gap(AppSpacing.xxs),
-                    // 副文本对齐项目行副标题标准档位（SongListItem 同款 labelSmall）
-                    Text(
-                      '${playlist.songCount} 首',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+      onTap: tapAction,
+      onLongPress: longPressAction,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        color: isSelected
+            ? colorScheme.primaryContainer.withValues(alpha: 0.3)
+            : null,
+        child: Row(
+          children: [
+            if (_isManaging)
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.md),
+                child: Icon(
+                  isSelected ? Icons.check_circle : Icons.circle_outlined,
+                  color: isSelected
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                  size: 22,
                 ),
               ),
-              // 歌单行右侧不再显示箭头（改版计划四）；排序模式保留拖拽把手。
-              if (reordering)
-                Icon(
-                  Icons.drag_indicator,
-                  color: colorScheme.onSurfaceVariant,
-                  size: 20,
-                )
-              // 编辑入口（仅触屏）：自己创建的歌单可改名称/标签/简介/封面。
-              // 这是编辑能力唯一的 UI 入口——歌单详情页（PlaylistPage）顶栏
-              // 已按需求不再放编辑按钮。
-              // tv: 不在此处提供——TV 整行是单个 DpadFocusable 停点
-              // （excludeChildFocus），行内图标收不到焦点，故 TV 侧暂无入口。
-              else if (!kTvBuild && !_isManaging && _isCreated(playlist))
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '编辑歌单',
-                  onPressed: () => _showEditPlaylistDialog(playlist),
-                ),
-            ],
-          ),
+            _buildPlaylistCover(playlist, index, colorScheme),
+            const Gap(AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    playlist.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const Gap(AppSpacing.xxs),
+                  // 副文本对齐项目行副标题标准档位（SongListItem 同款 labelSmall）
+                  Text(
+                    '${playlist.songCount} 首',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // 歌单行右侧不再显示箭头（改版计划四）；排序模式保留拖拽把手。
+            if (reordering)
+              Icon(
+                Icons.drag_indicator,
+                color: colorScheme.onSurfaceVariant,
+                size: 20,
+              )
+            // 编辑入口（仅触屏）：自己创建的歌单可改名称/标签/简介/封面。
+            // 这是编辑能力唯一的 UI 入口——歌单详情页（PlaylistPage）顶栏
+            // 已按需求不再放编辑按钮。
+            // tv: 不在此处提供——TV 整行是单个 DpadFocusable 停点
+            // （excludeChildFocus），行内图标收不到焦点，故 TV 侧暂无入口。
+            else if (!kTvBuild && !_isManaging && _isCreated(playlist))
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                visualDensity: VisualDensity.compact,
+                tooltip: '编辑歌单',
+                onPressed: () => _showEditPlaylistDialog(playlist),
+              ),
+          ],
         ),
-      );
+      ),
+    );
 
     // tv: TV 构建下歌单卡单停点（DpadFocusable 默认 excludeChildFocus，
     // 内层 InkWell 不再产生第二个停点）；OK=打开/切换选中，OK 长按=进管理模式并选中。
@@ -1776,7 +1769,8 @@ class _FavoritesPageState extends State<FavoritesPage>
         // 顶部内衬让内容能滚到页签后面。
         padding: EdgeInsets.only(
           top: topInset + AppSpacing.sm,
-          bottom: AppSpacing.sm +
+          bottom:
+              AppSpacing.sm +
               MediaQuery.paddingOf(context).bottom +
               floatingPlayerBottomAvoidance(context),
         ),
@@ -1829,7 +1823,10 @@ class _FavoritesPageState extends State<FavoritesPage>
               setState(() => _selectedIndices.add(index));
             },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
         color: isSelected
             ? colorScheme.primaryContainer.withValues(alpha: 0.3)
             : null,
@@ -1943,7 +1940,8 @@ class _FavoritesPageState extends State<FavoritesPage>
         // 顶部内衬让内容能滚到页签后面。
         padding: EdgeInsets.only(
           top: topInset + AppSpacing.sm,
-          bottom: AppSpacing.sm +
+          bottom:
+              AppSpacing.sm +
               MediaQuery.paddingOf(context).bottom +
               floatingPlayerBottomAvoidance(context),
         ),
@@ -2001,7 +1999,10 @@ class _FavoritesPageState extends State<FavoritesPage>
         );
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
         child: Row(
           children: [
             CircleAvatar(
@@ -2268,11 +2269,10 @@ class _GroupSectionState extends State<_GroupSection>
                   ),
                   child: Text(
                     '${widget.playlists.length}',
-                    style:
-                        Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 // trailing 与标题同处一个 Row 才能严格同线：原先放在外层 Row
@@ -2325,9 +2325,7 @@ class _GroupSectionState extends State<_GroupSection>
                       direction: DismissDirection.none,
                     ),
                     itemBuilder: (context, index) {
-                      final row = widget.onBuildTile(
-                        widget.playlists[index],
-                      );
+                      final row = widget.onBuildTile(widget.playlists[index]);
                       // tv: 整行单停点 + 排序方向键。排序模式禁用点击跳转
                       // （触屏语义），故不传 onSelect（拿起态 OK 仍收口到放下）。
                       if (!kTvBuild) return row;
@@ -2414,7 +2412,10 @@ class _PlaylistCoverOverlayState extends State<_PlaylistCoverOverlay>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // 波长 18px / 波速 20px/s → 一个周期 900ms（与 WavyPlaybackLine 同口径）。
-    _phase = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    _phase = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
     _syncPhaseDriver();
   }
 
@@ -2456,7 +2457,8 @@ class _PlaylistCoverOverlayState extends State<_PlaylistCoverOverlay>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final bool suspended = state == AppLifecycleState.paused ||
+    final bool suspended =
+        state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
@@ -2552,24 +2554,20 @@ class _PlaylistCoverOverlayState extends State<_PlaylistCoverOverlay>
                       tween: Tween(begin: 0.0, end: _waveWanted ? 1.0 : 0.0),
                       duration: const Duration(milliseconds: 300),
                       curve: Curves.easeInOutCubic,
-                      builder: (context, t, _) =>
-                          TweenAnimationBuilder<double>(
-                            // 振幅 ramp：进入波形态 0→2 约 500ms（替代原展开）。
-                            tween: Tween(
-                              begin: 0.0,
-                              end: _waveWanted ? 2.0 : 0.0,
-                            ),
-                            duration: const Duration(milliseconds: 500),
-                            curve: Curves.easeOut,
-                            builder: (context, amp, _) => CustomPaint(
-                              painter: PlaylistCoverMorphPainter(
-                                repaint: _phase,
-                                morphT: t,
-                                amplitude: amp,
-                                phase: _phase,
-                              ),
-                            ),
+                      builder: (context, t, _) => TweenAnimationBuilder<double>(
+                        // 振幅 ramp：进入波形态 0→2 约 500ms（替代原展开）。
+                        tween: Tween(begin: 0.0, end: _waveWanted ? 2.0 : 0.0),
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeOut,
+                        builder: (context, amp, _) => CustomPaint(
+                          painter: PlaylistCoverMorphPainter(
+                            repaint: _phase,
+                            morphT: t,
+                            amplitude: amp,
+                            phase: _phase,
                           ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

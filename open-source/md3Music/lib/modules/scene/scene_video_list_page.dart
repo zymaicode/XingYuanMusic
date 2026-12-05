@@ -158,43 +158,45 @@ class _SceneVideoListPageState extends State<SceneVideoListPage> {
       ),
       body: SecondaryMiniPlayerHost(
         child: _isLoading
-          ? const Center(child: M3ELoadingIndicator())
-          : _videos.isEmpty
-              ? _buildEmpty(cs)
-              : Md3PullToRefresh(
-                  onRefresh: () => _load(reset: true, showLoading: false),
-                  child: PinchableGridView(
-                    controller: _scrollController,
-                    itemCount: _videos.length,
-                    childAspectRatio: 0.75,
-                    // 网格不自带 MediaQuery 补白：玻璃态顶部让出顶栏高 +
-                    // 2×遮罩 overhang（内容才能滚到栏后被采样），底部补系统
-                    // 净空；玻璃关闭时两者分别是 0 / 16，与改动前一致。
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      16 + glassTopContentInsetWithMask(context),
-                      16,
-                      glassBottomContentInset(context, min: 16),
-                    ),
-                    loadingWidget: _loadingMore
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: M3ECircularProgressIndicator(size: 24, strokeWidth: 2,
-                              ),
+            ? const Center(child: M3ELoadingIndicator())
+            : _videos.isEmpty
+            ? _buildEmpty(cs)
+            : Md3PullToRefresh(
+                onRefresh: () => _load(reset: true, showLoading: false),
+                child: PinchableGridView(
+                  controller: _scrollController,
+                  itemCount: _videos.length,
+                  childAspectRatio: 0.75,
+                  // 网格不自带 MediaQuery 补白：玻璃态顶部让出顶栏高 +
+                  // 2×遮罩 overhang（内容才能滚到栏后被采样），底部补系统
+                  // 净空；玻璃关闭时两者分别是 0 / 16，与改动前一致。
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16 + glassTopContentInsetWithMask(context),
+                    16,
+                    glassBottomContentInset(context, min: 16),
+                  ),
+                  loadingWidget: _loadingMore
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: M3ECircularProgressIndicator(
+                                size: 24,
+                                strokeWidth: 2,
                               ),
                             ),
-                          )
-                        : null,
-                    itemBuilder: (context, i) => _VideoCard(
-                      video: _videos[i],
-                      onTap: () => _playVideo(_videos[i]),
-                    ),
+                          ),
+                        )
+                      : null,
+                  itemBuilder: (context, i) => _VideoCard(
+                    video: _videos[i],
+                    onTap: () => _playVideo(_videos[i]),
                   ),
                 ),
+              ),
       ),
     );
   }
@@ -279,7 +281,10 @@ class _VideoCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

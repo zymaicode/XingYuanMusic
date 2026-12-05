@@ -37,12 +37,12 @@ enum CoverFlowSource {
   /// 3=电台(radio/0)——档位表只允许**末尾追加**，插入会让已持久化的下标整体错位。
   /// 本文件保持 foundation-only，不反向依赖该模块，数字对齐靠测试钉住。
   int? get fmStationIndex => switch (this) {
-        CoverFlowSource.fmHeart => 0,
-        CoverFlowSource.fmExplore => 1,
-        CoverFlowSource.fmNiche => 2,
-        CoverFlowSource.fmRadio => 3,
-        _ => null,
-      };
+    CoverFlowSource.fmHeart => 0,
+    CoverFlowSource.fmExplore => 1,
+    CoverFlowSource.fmNiche => 2,
+    CoverFlowSource.fmRadio => 3,
+    _ => null,
+  };
 }
 
 /// 封面流当前歌单源（全局通知器，模式同 kDesktopModeEnabled）：

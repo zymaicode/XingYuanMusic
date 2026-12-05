@@ -26,10 +26,12 @@ List<Song> _filtered(List<Song> source, String query) {
   if (query.isEmpty) return List.of(source);
   final q = query.toLowerCase();
   return source
-      .where((s) =>
-          s.title.toLowerCase().contains(q) ||
-          s.artist.toLowerCase().contains(q) ||
-          s.album.toLowerCase().contains(q))
+      .where(
+        (s) =>
+            s.title.toLowerCase().contains(q) ||
+            s.artist.toLowerCase().contains(q) ||
+            s.album.toLowerCase().contains(q),
+      )
       .toList();
 }
 
@@ -48,12 +50,16 @@ List<Song> buildArtistDisplaySongs({
     case ArtistSongSortField.original:
       return ascending ? list.reversed.toList() : list;
     case ArtistSongSortField.title:
-      final keyed = [for (final s in list) (song: s, key: _titleKey(s))]..sort(
-          (a, b) => ascending ? a.key.compareTo(b.key) : b.key.compareTo(a.key));
+      final keyed = [for (final s in list) (song: s, key: _titleKey(s))]
+        ..sort(
+          (a, b) => ascending ? a.key.compareTo(b.key) : b.key.compareTo(a.key),
+        );
       return [for (final e in keyed) e.song];
     case ArtistSongSortField.duration:
-      final keyed = [for (final s in list) (song: s, key: s.duration)]..sort(
-          (a, b) => ascending ? a.key.compareTo(b.key) : b.key.compareTo(a.key));
+      final keyed = [for (final s in list) (song: s, key: s.duration)]
+        ..sort(
+          (a, b) => ascending ? a.key.compareTo(b.key) : b.key.compareTo(a.key),
+        );
       return [for (final e in keyed) e.song];
   }
 }

@@ -64,7 +64,12 @@ Future<Uint8List?> prepareCoverImage(Uint8List source) async {
         side.toDouble(),
         side.toDouble(),
       ),
-      ui.Rect.fromLTWH(0, 0, kCoverOutputSide.toDouble(), kCoverOutputSide.toDouble()),
+      ui.Rect.fromLTWH(
+        0,
+        0,
+        kCoverOutputSide.toDouble(),
+        kCoverOutputSide.toDouble(),
+      ),
       ui.Paint()..filterQuality = ui.FilterQuality.medium,
     );
     final ui.Image rendered;
@@ -79,7 +84,11 @@ Future<Uint8List?> prepareCoverImage(Uint8List source) async {
     try {
       final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) return null;
-      return Uint8List.view(data.buffer, data.offsetInBytes, data.lengthInBytes);
+      return Uint8List.view(
+        data.buffer,
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
     } finally {
       rendered.dispose();
     }

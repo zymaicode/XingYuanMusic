@@ -83,12 +83,10 @@ class HomeTabManagerList extends StatefulWidget {
 class _HomeTabManagerListState extends State<HomeTabManagerList> {
   /// tv: 遥控拖拽排序状态机（同播放队列口径）。非 TV 构建不接线。
   late final TvReorderController _reorder = TvReorderController(
-    itemCount: () =>
-        context.read<TabConfigProvider>().allTabs.length,
+    itemCount: () => context.read<TabConfigProvider>().allTabs.length,
     onReorder: (oldIndex, newIndex) =>
         context.read<TabConfigProvider>().reorderTabs(oldIndex, newIndex),
-    labelOf: (index) =>
-        context.read<TabConfigProvider>().allTabs[index].label,
+    labelOf: (index) => context.read<TabConfigProvider>().allTabs[index].label,
     onToast: (msg, {long = false}) => showToast(msg, long: long),
   );
 

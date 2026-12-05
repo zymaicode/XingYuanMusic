@@ -46,16 +46,16 @@ class McpService extends ChangeNotifier {
     McpSettingsStore? store,
     McpHttpServer? server,
     // ignore: prefer_initializing_formals
-  })  : _playerControl = playerControl,
-        _library = library ?? KugouApiClientLibrarySource(),
-        // ignore: prefer_initializing_formals
-        _localLibrary = localLibrary,
-        // ignore: prefer_initializing_formals
-        _libraryWrite = libraryWrite ?? KugouApiClientLibraryWriteSource(),
-        // ignore: prefer_initializing_formals
-        _appFeatures = appFeatures,
-        _store = store ?? McpSettingsStore(),
-        _server = server ?? McpHttpServer() {
+  }) : _playerControl = playerControl,
+       _library = library ?? KugouApiClientLibrarySource(),
+       // ignore: prefer_initializing_formals
+       _localLibrary = localLibrary,
+       // ignore: prefer_initializing_formals
+       _libraryWrite = libraryWrite ?? KugouApiClientLibraryWriteSource(),
+       // ignore: prefer_initializing_formals
+       _appFeatures = appFeatures,
+       _store = store ?? McpSettingsStore(),
+       _server = server ?? McpHttpServer() {
     settingsReady = _autoStart();
     unawaited(settingsReady);
   }
@@ -160,9 +160,13 @@ class McpService extends ChangeNotifier {
         serverName: 'MD3Music',
         serverVersion: '5.7.0',
         tools: registry,
-        instructions: 'MD3Music 播放器控制接口。先调用 md3_search_songs 获取 hash，'
+        instructions:
+            'MD3Music 播放器控制接口。先调用 md3_search_songs 获取 hash，'
             '再用 md3_play_song 播放；读状态用 md3_get_player_state。',
-        resources: buildMcpResources(control: _playerControl, library: _library),
+        resources: buildMcpResources(
+          control: _playerControl,
+          library: _library,
+        ),
         prompts: buildMcpPrompts(),
       );
       await _server.start(
@@ -216,9 +220,11 @@ class McpService extends ChangeNotifier {
 
   /// 最近调用日志的可复制文本（最新在前）。
   String exportLog() => _log
-      .map((e) =>
-          '${e.at.toIso8601String()}  ${e.ok ? 'OK ' : 'ERR'}  ${e.tool}'
-          '${e.argsSummary == null ? '' : '  ${e.argsSummary}'}')
+      .map(
+        (e) =>
+            '${e.at.toIso8601String()}  ${e.ok ? 'OK ' : 'ERR'}  ${e.tool}'
+            '${e.argsSummary == null ? '' : '  ${e.argsSummary}'}',
+      )
       .join('\n');
 
   /// 解析本机局域网 IPv4（供 [endpointUrl] 展示）。
@@ -237,7 +243,8 @@ class McpService extends ChangeNotifier {
       String? fallback;
       for (final iface in interfaces) {
         final name = iface.name.toLowerCase();
-        final isMobileOrVpn = name.startsWith('rmnet') ||
+        final isMobileOrVpn =
+            name.startsWith('rmnet') ||
             name.startsWith('pdp') ||
             name.startsWith('tun') ||
             name.startsWith('ppp');
@@ -245,7 +252,8 @@ class McpService extends ChangeNotifier {
         for (final addr in iface.addresses) {
           if (addr.isLoopback || addr.isLinkLocal) continue;
           fallback ??= addr.address;
-          final isWiredOrWifi = name.startsWith('wlan') ||
+          final isWiredOrWifi =
+              name.startsWith('wlan') ||
               name.startsWith('eth') ||
               name.startsWith('wifi') ||
               name.startsWith('ap');

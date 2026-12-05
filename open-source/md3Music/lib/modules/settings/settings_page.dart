@@ -960,8 +960,7 @@ class _SettingsPageState extends State<SettingsPage>
         .getLandscapeImmersiveEnabled();
     final landscapeDetachedControls = await _settingsRepository
         .getLandscapeDetachedControls();
-    final symmetricWidePane = await _settingsRepository
-        .getSymmetricWidePane();
+    final symmetricWidePane = await _settingsRepository.getSymmetricWidePane();
     final widePaneMargin = await _settingsRepository.getWidePaneMargin();
     final widePaneIgnoreCutout = await _settingsRepository
         .getWidePaneIgnoreCutout();
@@ -1269,62 +1268,62 @@ class _SettingsPageState extends State<SettingsPage>
       // ValueListenableBuilder 只重建开关那一行，更新不到顶栏）。
       listenable: kLiquidGlassEnabled,
       builder: (context, _) => PopScope(
-      // 非总览页时拦截系统返回键：逐级回退（三级→二级→总览），而非直接退出设置页
-      canPop: level == SettingsLevel.overview,
-      onPopInvokedWithResult: (didPop, _) {
-        // 真正 pop（总览页系统返回）也要释放焦点：路由 dispose 帧的焦点清理
-        // 可能晚于 ImeCollapse 的恢复通知，主动 unfocus 保底。
-        if (didPop) {
-          _dismissImeBeforeNavigate();
-          return;
-        }
-        _onBackInvoked();
-      },
-      child: Scaffold(
-        // 液态玻璃：顶栏浮在内容之上，alpha 渐变遮罩平滑渐隐；
-        // body 从 y=0 起，顶部内衬见 _buildSinglePaneBody / _buildTwoPaneBody。
-        extendBodyBehindAppBar: glassAppBarFloats(),
-        appBar: AppBar(
-          // 玻璃模式：总览页的返回键也走正圆玻璃（此前交给 Material 自动
-          // leading，是一枚裸图标，既不是圆形也不在玻璃体系内）。
-          leading: level == SettingsLevel.overview
-              ? glassBackLeading(context)
-              : AppIconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: level == SettingsLevel.subpage
-                      ? _closeSubpage
-                      : _closeSection,
-                ),
-          title: _buildAppBarTitle(level, category),
-          // 玻璃态栏体透明 + alpha 遮罩（与听书页同款，关掉 elevation 边界）；
-          // 非玻璃态保持原 AppBar 默认栏体，逐像素不变。
-          backgroundColor: glassAppBarFloats() ? Colors.transparent : null,
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.transparent,
-          flexibleSpace: glassAppBarFloats() ? const GlassTopMask() : null,
-          // 统一对齐规则：设置页内部的一/二/三级页面一律居中；
-          // 总览页则按「是否为底部导航栏可直达的一级页面」判定
-          centerTitle:
-              level != SettingsLevel.overview ||
-              centerPageTitle(context, tabId: 'settings'),
+        // 非总览页时拦截系统返回键：逐级回退（三级→二级→总览），而非直接退出设置页
+        canPop: level == SettingsLevel.overview,
+        onPopInvokedWithResult: (didPop, _) {
+          // 真正 pop（总览页系统返回）也要释放焦点：路由 dispose 帧的焦点清理
+          // 可能晚于 ImeCollapse 的恢复通知，主动 unfocus 保底。
+          if (didPop) {
+            _dismissImeBeforeNavigate();
+            return;
+          }
+          _onBackInvoked();
+        },
+        child: Scaffold(
+          // 液态玻璃：顶栏浮在内容之上，alpha 渐变遮罩平滑渐隐；
+          // body 从 y=0 起，顶部内衬见 _buildSinglePaneBody / _buildTwoPaneBody。
+          extendBodyBehindAppBar: glassAppBarFloats(),
+          appBar: AppBar(
+            // 玻璃模式：总览页的返回键也走正圆玻璃（此前交给 Material 自动
+            // leading，是一枚裸图标，既不是圆形也不在玻璃体系内）。
+            leading: level == SettingsLevel.overview
+                ? glassBackLeading(context)
+                : AppIconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: level == SettingsLevel.subpage
+                        ? _closeSubpage
+                        : _closeSection,
+                  ),
+            title: _buildAppBarTitle(level, category),
+            // 玻璃态栏体透明 + alpha 遮罩（与听书页同款，关掉 elevation 边界）；
+            // 非玻璃态保持原 AppBar 默认栏体，逐像素不变。
+            backgroundColor: glassAppBarFloats() ? Colors.transparent : null,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
+            flexibleSpace: glassAppBarFloats() ? const GlassTopMask() : null,
+            // 统一对齐规则：设置页内部的一/二/三级页面一律居中；
+            // 总览页则按「是否为底部导航栏可直达的一级页面」判定
+            centerTitle:
+                level != SettingsLevel.overview ||
+                centerPageTitle(context, tabId: 'settings'),
+          ),
+          // 页面切换过渡：先淡出旧层 → 切换内容 → 再淡入新层（严格串行）。
+          // 淡入方向按层级方向区分：下钻自右侧推进、返回自左侧退回。
+          //
+          // 大屏由 ContentWidth 按局部面板宽度自适应留白；手机（含横屏）沿用原限宽。
+          body: Platform.isWindows && _windowsSettingsLoading
+              ? const Center(child: CircularProgressIndicator())
+              : Platform.isWindows && _windowsSettingsReadFailed
+              ? Center(
+                  child: TextButton(
+                    onPressed: _loadSettings,
+                    child: const Text('读取设置失败，点击重试'),
+                  ),
+                )
+              : _useTwoPane
+              ? _buildTwoPaneBody(colorScheme, level, category)
+              : _buildSinglePaneBody(colorScheme, level, category),
         ),
-        // 页面切换过渡：先淡出旧层 → 切换内容 → 再淡入新层（严格串行）。
-        // 淡入方向按层级方向区分：下钻自右侧推进、返回自左侧退回。
-        //
-        // 大屏由 ContentWidth 按局部面板宽度自适应留白；手机（含横屏）沿用原限宽。
-        body: Platform.isWindows && _windowsSettingsLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Platform.isWindows && _windowsSettingsReadFailed
-            ? Center(
-                child: TextButton(
-                  onPressed: _loadSettings,
-                  child: const Text('读取设置失败，点击重试'),
-                ),
-              )
-            : _useTwoPane
-            ? _buildTwoPaneBody(colorScheme, level, category)
-            : _buildSinglePaneBody(colorScheme, level, category),
-      ),
       ),
     );
   }
@@ -1944,7 +1943,7 @@ class _SettingsPageState extends State<SettingsPage>
   }) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        minVerticalPadding: AppSpacing.sm,
+      minVerticalPadding: AppSpacing.sm,
       leading: Icon(icon, color: colorScheme.primary),
       title: Text(
         title,
@@ -2043,10 +2042,7 @@ class _SettingsPageState extends State<SettingsPage>
                       '清理深度图缓存',
                     }.contains(e.label)) &&
                 (kStemSeparationAvailable ||
-                    !const {
-                      '在线伴奏',
-                      '端侧分离',
-                    }.contains(e.label)) &&
+                    !const {'在线伴奏', '端侧分离'}.contains(e.label)) &&
                 (supportsUsbExclusive || e.category != 'USB 独占') &&
                 (supportsSystemAudioEffects ||
                     !_kAndroidOnlyAudioLabels.contains(e.label)) &&
@@ -2564,9 +2560,7 @@ class _SettingsPageState extends State<SettingsPage>
             listenable: CarWithService.instance,
             builder: (context, _) => AppSwitchTile(
               title: const Text('显示CarWith / Jovi InCar歌词'),
-              subtitle: const Text(
-                '车机投屏时逐句显示歌词，手机熄屏后车机侧继续走词',
-              ),
+              subtitle: const Text('车机投屏时逐句显示歌词，手机熄屏后车机侧继续走词'),
               value: CarWithService.instance.lyricEnabled,
               onChanged: (value) async {
                 AppHaptics.lightImpact(HapticCategory.control);
@@ -2574,7 +2568,9 @@ class _SettingsPageState extends State<SettingsPage>
                 // 都按它走），再让歌词服务生效。反过来会让启用瞬间先推旧格式，
                 // 同 _applyLyricPushProtocol 里「先同步 ColorOS 模式再启用推送」。
                 await CarWithService.instance.setLyricEnabled(value);
-                await DesktopLyricService.instance.setCarWithLyricEnabled(value);
+                await DesktopLyricService.instance.setCarWithLyricEnabled(
+                  value,
+                );
               },
             ),
           ),
@@ -3134,11 +3130,7 @@ class _SettingsPageState extends State<SettingsPage>
             },
             onSelectedIndexChanged: (index) {
               if (index == null) return;
-              const modes = [
-                ThemeMode.light,
-                ThemeMode.dark,
-                ThemeMode.system,
-              ];
+              const modes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
               // 单源：以 ThemeProvider 为准（即时生效 + 自行持久化）
               themeProvider.setThemeMode(modes[index]);
             },
@@ -3179,7 +3171,9 @@ class _SettingsPageState extends State<SettingsPage>
                       AppHaptics.lightImpact(HapticCategory.control);
                       // index == null 即取消勾选（该芯片只有 0 一档）
                       // ignore: discarded_futures
-                      CarWithService.instance.setFollowDarkEnabled(index != null);
+                      CarWithService.instance.setFollowDarkEnabled(
+                        index != null,
+                      );
                     },
                   ),
                 ),
@@ -3346,8 +3340,10 @@ class _SettingsPageState extends State<SettingsPage>
             valueListenable: kGlassTier,
             builder: (context, tier, _) => tier == GlassTier.custom
                 ? ListTile(
-                    leading:
-                        Icon(Icons.tune_rounded, color: colorScheme.primary),
+                    leading: Icon(
+                      Icons.tune_rounded,
+                      color: colorScheme.primary,
+                    ),
                     title: const Text('自定义调节'),
                     subtitle: const Text('着色 / 磨砂折射 / 高光边缘 / 细线，全部参数自由调节'),
                     trailing: const Icon(Icons.chevron_right, size: 18),
@@ -3395,22 +3391,23 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info_outline,
-                          size: 18, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const Gap(AppSpacing.sm),
                       Expanded(
                         child: Text(
                           '液态玻璃未开启：参数已保存，开启后即时生效',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
+        ),
         ValueListenableBuilder<GlassStyleOverrides>(
           valueListenable: kGlassStyleOverrides,
           builder: (context, overrides, _) {
@@ -3425,211 +3422,237 @@ class _SettingsPageState extends State<SettingsPage>
               children: [
                 // ── 着色光学 ──
                 // search-sub: 着色光学 配色风格 饱和度 亮度 对比补偿 saturation brightness contrast color style
-                _glassParamGroup('着色光学', colorScheme, first: true, rows: [
-                  M3EToggleButtonGroup(
-                    actions: const [
-                      M3EToggleButtonGroupAction(
-                        label: Text('柔和'),
-                        icon: Icon(Icons.palette_outlined),
-                      ),
-                      M3EToggleButtonGroupAction(
-                        label: Text('染色'),
-                        icon: Icon(Icons.water_drop),
-                      ),
-                      M3EToggleButtonGroupAction(
-                        label: Text('鲜艳'),
-                        icon: Icon(Icons.local_offer_outlined),
-                      ),
-                      M3EToggleButtonGroupAction(
-                        label: Text('单色'),
-                        icon: Icon(Icons.timeline),
-                      ),
-                    ],
-                    selectedIndex: overrides.colorStyle == null
-                        ? null
-                        : GlassColorStyle.values.indexOf(overrides.colorStyle!),
-                    onSelectedIndexChanged: (index) {
-                      if (index == null) return;
-                      AppHaptics.lightImpact(HapticCategory.control);
-                      commit(overrides.copyWith(
-                        colorStyle: GlassColorStyle.values[index],
-                      ));
-                    },
-                  ),
-                  if (overrides.colorStyle != null)
-                    ListTile(
-                      leading: const Icon(Icons.brightness_auto_outlined),
-                      title: const Text('跟随主题配色'),
-                      subtitle: const Text('恢复 prism 默认柔感配色（随明暗联动）'),
-                      trailing: const Icon(Icons.chevron_right, size: 18),
-                      onTap: () {
+                _glassParamGroup(
+                  '着色光学',
+                  colorScheme,
+                  first: true,
+                  rows: [
+                    M3EToggleButtonGroup(
+                      actions: const [
+                        M3EToggleButtonGroupAction(
+                          label: Text('柔和'),
+                          icon: Icon(Icons.palette_outlined),
+                        ),
+                        M3EToggleButtonGroupAction(
+                          label: Text('染色'),
+                          icon: Icon(Icons.water_drop),
+                        ),
+                        M3EToggleButtonGroupAction(
+                          label: Text('鲜艳'),
+                          icon: Icon(Icons.local_offer_outlined),
+                        ),
+                        M3EToggleButtonGroupAction(
+                          label: Text('单色'),
+                          icon: Icon(Icons.timeline),
+                        ),
+                      ],
+                      selectedIndex: overrides.colorStyle == null
+                          ? null
+                          : GlassColorStyle.values.indexOf(
+                              overrides.colorStyle!,
+                            ),
+                      onSelectedIndexChanged: (index) {
+                        if (index == null) return;
                         AppHaptics.lightImpact(HapticCategory.control);
-                        commit(overrides.copyWith(clearColorStyle: true));
+                        commit(
+                          overrides.copyWith(
+                            colorStyle: GlassColorStyle.values[index],
+                          ),
+                        );
                       },
                     ),
-                  _GlassSliderRow(
-                    label: '饱和度',
-                    icon: Icons.color_lens,
-                    value: overrides.saturation ?? style.saturation,
-                    min: kGlassParamRanges['saturation']!.min,
-                    max: kGlassParamRanges['saturation']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(saturation: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '亮度',
-                    icon: Icons.light_mode,
-                    value: overrides.brightness ?? style.brightness,
-                    min: kGlassParamRanges['brightness']!.min,
-                    max: kGlassParamRanges['brightness']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(brightness: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '对比补偿',
-                    icon: Icons.contrast,
-                    value: overrides.contrast ?? style.contrast,
-                    min: kGlassParamRanges['contrast']!.min,
-                    max: kGlassParamRanges['contrast']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(contrast: v)),
-                  ),
-                ]),
+                    if (overrides.colorStyle != null)
+                      ListTile(
+                        leading: const Icon(Icons.brightness_auto_outlined),
+                        title: const Text('跟随主题配色'),
+                        subtitle: const Text('恢复 prism 默认柔感配色（随明暗联动）'),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () {
+                          AppHaptics.lightImpact(HapticCategory.control);
+                          commit(overrides.copyWith(clearColorStyle: true));
+                        },
+                      ),
+                    _GlassSliderRow(
+                      label: '饱和度',
+                      icon: Icons.color_lens,
+                      value: overrides.saturation ?? style.saturation,
+                      min: kGlassParamRanges['saturation']!.min,
+                      max: kGlassParamRanges['saturation']!.max,
+                      onChanged: (v) =>
+                          commit(overrides.copyWith(saturation: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '亮度',
+                      icon: Icons.light_mode,
+                      value: overrides.brightness ?? style.brightness,
+                      min: kGlassParamRanges['brightness']!.min,
+                      max: kGlassParamRanges['brightness']!.max,
+                      onChanged: (v) =>
+                          commit(overrides.copyWith(brightness: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '对比补偿',
+                      icon: Icons.contrast,
+                      value: overrides.contrast ?? style.contrast,
+                      min: kGlassParamRanges['contrast']!.min,
+                      max: kGlassParamRanges['contrast']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(contrast: v)),
+                    ),
+                  ],
+                ),
                 // ── 磨砂与折射 ──
                 // search-sub: 磨砂折射 模糊 雾面 折射 倒角 色散 blur haze refraction bevel dispersion
-                _glassParamGroup('磨砂与折射', colorScheme, rows: [
-                  _GlassSliderRow(
-                    label: '磨砂模糊',
-                    icon: Icons.blur_on,
-                    value: overrides.blur ?? style.blur,
-                    min: kGlassParamRanges['blur']!.min,
-                    max: kGlassParamRanges['blur']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(blur: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '雾面占比',
-                    icon: Icons.cloud,
-                    value: overrides.haze ?? style.haze,
-                    min: kGlassParamRanges['haze']!.min,
-                    max: kGlassParamRanges['haze']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(haze: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '雾面半径',
-                    icon: Icons.blur_circular,
-                    value: overrides.hazeBlur ?? style.hazeBlur,
-                    min: kGlassParamRanges['hazeBlur']!.min,
-                    max: kGlassParamRanges['hazeBlur']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(hazeBlur: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '折射强度',
-                    icon: Icons.waves,
-                    value: overrides.refraction ?? style.refraction,
-                    min: kGlassParamRanges['refraction']!.min,
-                    max: kGlassParamRanges['refraction']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(refraction: v)),
-                  ),
-                  Text(
-                    '负值是凸透镜（外鼓）方向；标准档会把雾面与色散剥离',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  _GlassSliderRow(
-                    label: '倒角弯曲',
-                    icon: Icons.transform,
-                    value: overrides.bevel ?? style.bevel,
-                    min: kGlassParamRanges['bevel']!.min,
-                    max: kGlassParamRanges['bevel']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(bevel: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '色散',
-                    icon: Icons.auto_awesome,
-                    value: overrides.dispersion ?? style.dispersion,
-                    min: kGlassParamRanges['dispersion']!.min,
-                    max: kGlassParamRanges['dispersion']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(dispersion: v)),
-                  ),
-                ]),
+                _glassParamGroup(
+                  '磨砂与折射',
+                  colorScheme,
+                  rows: [
+                    _GlassSliderRow(
+                      label: '磨砂模糊',
+                      icon: Icons.blur_on,
+                      value: overrides.blur ?? style.blur,
+                      min: kGlassParamRanges['blur']!.min,
+                      max: kGlassParamRanges['blur']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(blur: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '雾面占比',
+                      icon: Icons.cloud,
+                      value: overrides.haze ?? style.haze,
+                      min: kGlassParamRanges['haze']!.min,
+                      max: kGlassParamRanges['haze']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(haze: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '雾面半径',
+                      icon: Icons.blur_circular,
+                      value: overrides.hazeBlur ?? style.hazeBlur,
+                      min: kGlassParamRanges['hazeBlur']!.min,
+                      max: kGlassParamRanges['hazeBlur']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(hazeBlur: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '折射强度',
+                      icon: Icons.waves,
+                      value: overrides.refraction ?? style.refraction,
+                      min: kGlassParamRanges['refraction']!.min,
+                      max: kGlassParamRanges['refraction']!.max,
+                      onChanged: (v) =>
+                          commit(overrides.copyWith(refraction: v)),
+                    ),
+                    Text(
+                      '负值是凸透镜（外鼓）方向；标准档会把雾面与色散剥离',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    _GlassSliderRow(
+                      label: '倒角弯曲',
+                      icon: Icons.transform,
+                      value: overrides.bevel ?? style.bevel,
+                      min: kGlassParamRanges['bevel']!.min,
+                      max: kGlassParamRanges['bevel']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(bevel: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '色散',
+                      icon: Icons.auto_awesome,
+                      value: overrides.dispersion ?? style.dispersion,
+                      min: kGlassParamRanges['dispersion']!.min,
+                      max: kGlassParamRanges['dispersion']!.max,
+                      onChanged: (v) =>
+                          commit(overrides.copyWith(dispersion: v)),
+                    ),
+                  ],
+                ),
                 // ── 高光边缘 ──
                 // search-sub: 高光边缘 光泽 rim 高光强度 边宽 尾迹 聚焦 rimblur endshade
-                _glassParamGroup('高光边缘', colorScheme, rows: [
-                  _GlassSliderRow(
-                    label: '高光强度',
-                    icon: Icons.highlight,
-                    value: overrides.rim ?? style.rim,
-                    min: kGlassParamRanges['rim']!.min,
-                    max: kGlassParamRanges['rim']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(rim: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '高光边宽',
-                    icon: Icons.straighten,
-                    value: overrides.rimWidth ?? style.rimWidth,
-                    min: kGlassParamRanges['rimWidth']!.min,
-                    max: kGlassParamRanges['rimWidth']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(rimWidth: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '高光尾迹',
-                    icon: Icons.trending_flat,
-                    value: overrides.rimTail ?? style.rimTail,
-                    min: kGlassParamRanges['rimTail']!.min,
-                    max: kGlassParamRanges['rimTail']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(rimTail: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '端部聚焦',
-                    icon: Icons.center_focus_strong,
-                    value: overrides.rimFocus ?? style.rimFocus,
-                    min: kGlassParamRanges['rimFocus']!.min,
-                    max: kGlassParamRanges['rimFocus']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(rimFocus: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '高光加亮',
-                    icon: Icons.brightness_high,
-                    value: overrides.rimAdded ?? style.rimAdded,
-                    min: kGlassParamRanges['rimAdded']!.min,
-                    max: kGlassParamRanges['rimAdded']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(rimAdded: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '端点阴影',
-                    icon: Icons.opacity,
-                    value: overrides.endShade ?? style.endShade,
-                    min: kGlassParamRanges['endShade']!.min,
-                    max: kGlassParamRanges['endShade']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(endShade: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '高光模糊',
-                    icon: Icons.brush,
-                    value: overrides.rimBlur ?? style.rimBlur,
-                    min: kGlassParamRanges['rimBlur']!.min,
-                    max: kGlassParamRanges['rimBlur']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(rimBlur: v)),
-                  ),
-                ]),
+                _glassParamGroup(
+                  '高光边缘',
+                  colorScheme,
+                  rows: [
+                    _GlassSliderRow(
+                      label: '高光强度',
+                      icon: Icons.highlight,
+                      value: overrides.rim ?? style.rim,
+                      min: kGlassParamRanges['rim']!.min,
+                      max: kGlassParamRanges['rim']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(rim: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '高光边宽',
+                      icon: Icons.straighten,
+                      value: overrides.rimWidth ?? style.rimWidth,
+                      min: kGlassParamRanges['rimWidth']!.min,
+                      max: kGlassParamRanges['rimWidth']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(rimWidth: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '高光尾迹',
+                      icon: Icons.trending_flat,
+                      value: overrides.rimTail ?? style.rimTail,
+                      min: kGlassParamRanges['rimTail']!.min,
+                      max: kGlassParamRanges['rimTail']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(rimTail: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '端部聚焦',
+                      icon: Icons.center_focus_strong,
+                      value: overrides.rimFocus ?? style.rimFocus,
+                      min: kGlassParamRanges['rimFocus']!.min,
+                      max: kGlassParamRanges['rimFocus']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(rimFocus: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '高光加亮',
+                      icon: Icons.brightness_high,
+                      value: overrides.rimAdded ?? style.rimAdded,
+                      min: kGlassParamRanges['rimAdded']!.min,
+                      max: kGlassParamRanges['rimAdded']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(rimAdded: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '端点阴影',
+                      icon: Icons.opacity,
+                      value: overrides.endShade ?? style.endShade,
+                      min: kGlassParamRanges['endShade']!.min,
+                      max: kGlassParamRanges['endShade']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(endShade: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '高光模糊',
+                      icon: Icons.brush,
+                      value: overrides.rimBlur ?? style.rimBlur,
+                      min: kGlassParamRanges['rimBlur']!.min,
+                      max: kGlassParamRanges['rimBlur']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(rimBlur: v)),
+                    ),
+                  ],
+                ),
                 // ── 细线 ──
                 // search-sub: 细线 描边 hairline 内线 外线
-                _glassParamGroup('细线', colorScheme, rows: [
-                  _GlassSliderRow(
-                    label: '内描细线',
-                    icon: Icons.line_weight,
-                    value: overrides.hairline ?? style.hairline,
-                    min: kGlassParamRanges['hairline']!.min,
-                    max: kGlassParamRanges['hairline']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(hairline: v)),
-                  ),
-                  _GlassSliderRow(
-                    label: '外描占比',
-                    icon: Icons.height,
-                    value: overrides.hairlineSide ?? style.hairline,
-                    min: kGlassParamRanges['hairlineSide']!.min,
-                    max: kGlassParamRanges['hairlineSide']!.max,
-                    onChanged: (v) => commit(overrides.copyWith(hairlineSide: v)),
-                  ),
-                ]),
+                _glassParamGroup(
+                  '细线',
+                  colorScheme,
+                  rows: [
+                    _GlassSliderRow(
+                      label: '内描细线',
+                      icon: Icons.line_weight,
+                      value: overrides.hairline ?? style.hairline,
+                      min: kGlassParamRanges['hairline']!.min,
+                      max: kGlassParamRanges['hairline']!.max,
+                      onChanged: (v) => commit(overrides.copyWith(hairline: v)),
+                    ),
+                    _GlassSliderRow(
+                      label: '外描占比',
+                      icon: Icons.height,
+                      value: overrides.hairlineSide ?? style.hairline,
+                      min: kGlassParamRanges['hairlineSide']!.min,
+                      max: kGlassParamRanges['hairlineSide']!.max,
+                      onChanged: (v) =>
+                          commit(overrides.copyWith(hairlineSide: v)),
+                    ),
+                  ],
+                ),
                 // ── 底色 ──
                 // search: 玻璃底色 底色 tint 取色
                 ListTile(
@@ -3642,10 +3665,12 @@ class _SettingsPageState extends State<SettingsPage>
                       );
                       if (picked != null && context.mounted) {
                         AppHaptics.lightImpact(HapticCategory.control);
-                        commit(overrides.copyWith(
-                          tintMode: GlassTintMode.custom,
-                          tintColor: picked,
-                        ));
+                        commit(
+                          overrides.copyWith(
+                            tintMode: GlassTintMode.custom,
+                            tintColor: picked,
+                          ),
+                        );
                       }
                     },
                     child: Container(
@@ -3959,9 +3984,7 @@ class _SettingsPageState extends State<SettingsPage>
                     // search: 悬浮播放器 悬浮迷你播放器 迷你播放器 二级页面 播放栏 圆盘 浮动 关闭 secondary mini player
                     AppSwitchTile(
                       title: const Text('悬浮迷你播放器'),
-                      subtitle: glassEnabled
-                          ? const Text('液态玻璃模式下强制开启')
-                          : null,
+                      subtitle: glassEnabled ? const Text('液态玻璃模式下强制开启') : null,
                       value: glassEnabled || secondaryEnabled,
                       onChanged: (kTvBuild || glassEnabled)
                           ? null
@@ -3980,9 +4003,7 @@ class _SettingsPageState extends State<SettingsPage>
                     // search: 一级页面 主页 首页 标签页 底部常驻 退回常驻条 分级 悬浮底栏 primary page tab
                     AppSwitchTile(
                       title: const Text('一级页面使用悬浮底栏'),
-                      subtitle: glassEnabled
-                          ? const Text('液态玻璃模式下强制开启')
-                          : null,
+                      subtitle: glassEnabled ? const Text('液态玻璃模式下强制开启') : null,
                       value: glassEnabled || _secondaryPlayerOnPrimary,
                       onChanged: (secondaryEnabled && !glassEnabled)
                           ? (value) {
@@ -4100,9 +4121,9 @@ class _SettingsPageState extends State<SettingsPage>
           subtitle: const Text('标题排序时显示右侧拖动条，实时跟手滚动'),
           value: _playlistAlphabetIndexBar,
           onChanged: (value) async {
-          setState(() => _playlistAlphabetIndexBar = value);
-          await _settingsRepository.setPlaylistAlphabetIndexBarEnabled(value);
-        },
+            setState(() => _playlistAlphabetIndexBar = value);
+            await _settingsRepository.setPlaylistAlphabetIndexBarEnabled(value);
+          },
         ),
       ],
     );
@@ -4576,7 +4597,9 @@ class _SettingsPageState extends State<SettingsPage>
         // search: 边距 宽屏 内衬 横屏 播放页 无边距
         AppSwitchTile(
           title: const Text('自定义宽屏边距'),
-          subtitle: const Text('关闭时按屏宽自动适配；开启后用固定边距，0 为最小边距（挖孔机型仍保留挖孔避让），此时可再设置忽略挖孔避让'),
+          subtitle: const Text(
+            '关闭时按屏宽自动适配；开启后用固定边距，0 为最小边距（挖孔机型仍保留挖孔避让），此时可再设置忽略挖孔避让',
+          ),
           value: _customWidePaneMargin,
           onChanged: (value) {
             AppHaptics.lightImpact(HapticCategory.control);
@@ -4644,8 +4667,7 @@ class _SettingsPageState extends State<SettingsPage>
                                   ? '最小'
                                   : _formatWidePaneMargin(_widePaneMargin),
                               onChanged: _onWidePaneMarginDrag,
-                              onChangeEnd: (value) =>
-                                  _persistWidePaneMargin(),
+                              onChangeEnd: (value) => _persistWidePaneMargin(),
                             )
                           : M3ESlider(
                               decoration: const M3ESliderDecoration(
@@ -4685,9 +4707,10 @@ class _SettingsPageState extends State<SettingsPage>
                               controller: _widePaneMarginController,
                               autofocus: true,
                               // 数字键盘 + 小数点，匹配 0–48、最多 1 位小数的口径
-                              keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
                               inputFormatters: [
                                 // 只放行数字与至多一位小数（两位整数已覆盖 0–48）
                                 FilteringTextInputFormatter.allow(
@@ -4725,7 +4748,9 @@ class _SettingsPageState extends State<SettingsPage>
                                   child: Text(
                                     _widePaneMargin <= 0
                                         ? '最小'
-                                        : _formatWidePaneMargin(_widePaneMargin),
+                                        : _formatWidePaneMargin(
+                                            _widePaneMargin,
+                                          ),
                                     textAlign: TextAlign.end,
                                     style: Theme.of(
                                       context,
@@ -4749,9 +4774,7 @@ class _SettingsPageState extends State<SettingsPage>
         if (_customWidePaneMargin)
           AppSwitchTile(
             title: const Text('忽略挖孔避让'),
-            subtitle: const Text(
-              '宽屏内容真贴边，歌词、返回键等可能被挖孔/刘海或状态栏遮挡；关闭即恢复避让',
-            ),
+            subtitle: const Text('宽屏内容真贴边，歌词、返回键等可能被挖孔/刘海或状态栏遮挡；关闭即恢复避让'),
             value: _widePaneIgnoreCutout,
             onChanged: (value) {
               AppHaptics.lightImpact(HapticCategory.control);
@@ -5023,9 +5046,7 @@ class _SettingsPageState extends State<SettingsPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _useDuetLayout
-                    ? '男女对唱优化已接管对齐（男左 / 女右 / 合居中）'
-                    : 'AM 歌词行的水平对齐方式',
+                _useDuetLayout ? '男女对唱优化已接管对齐（男左 / 女右 / 合居中）' : 'AM 歌词行的水平对齐方式',
               ),
               const Gap(AppSpacing.sm),
               TvDropdownMenu<LyricPosition>(
@@ -5099,38 +5120,38 @@ class _SettingsPageState extends State<SettingsPage>
                 ),
                 const Gap(AppSpacing.sm),
                 TvDropdownMenu<LyricFillStyle>(
-                items: [
-                  for (final style in LyricFillStyle.values)
-                    M3EDropdownItem(
-                      label: lyricFillStyleLabel(style),
-                      value: style,
-                      selected: _lyricFillStyle == style,
+                  items: [
+                    for (final style in LyricFillStyle.values)
+                      M3EDropdownItem(
+                        label: lyricFillStyleLabel(style),
+                        value: style,
+                        selected: _lyricFillStyle == style,
+                      ),
+                  ],
+                  singleSelect: true,
+                  showChipAnimation: false,
+                  fieldStyle: M3EDropdownFieldStyle(
+                    hintText: '选择赋色方式',
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
                     ),
-                ],
-                singleSelect: true,
-                showChipAnimation: false,
-                fieldStyle: M3EDropdownFieldStyle(
-                  hintText: '选择赋色方式',
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
+                    selectedTextStyle: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  selectedTextStyle: Theme.of(context).textTheme.bodyMedium,
+                  onSelectionChanged: (selected) {
+                    // 单选下再次点击已选中项会被取消选中：强制重建恢复原值
+                    if (selected.isEmpty) {
+                      setState(() {});
+                      return;
+                    }
+                    final style = selected.first.value;
+                    if (style == _lyricFillStyle) return;
+                    AppHaptics.lightImpact(HapticCategory.control);
+                    setState(() => _lyricFillStyle = style);
+                    LyricPreferences.instance.setFillStyle(style);
+                  },
                 ),
-                onSelectionChanged: (selected) {
-                  // 单选下再次点击已选中项会被取消选中：强制重建恢复原值
-                  if (selected.isEmpty) {
-                    setState(() {});
-                    return;
-                  }
-                  final style = selected.first.value;
-                  if (style == _lyricFillStyle) return;
-                  AppHaptics.lightImpact(HapticCategory.control);
-                  setState(() => _lyricFillStyle = style);
-                  LyricPreferences.instance.setFillStyle(style);
-                },
-              ),
-            ],
+              ],
             ),
           ),
         // 上方已播行跟随已播颜色：当前行以上的行（清晰层 + 模糊层）改用
@@ -5700,7 +5721,9 @@ class _SettingsPageState extends State<SettingsPage>
               ),
             ),
         // 背景层参数：仅 style=2 时显示
-        if (_spectrumEnabled && _spectrumStyle == 2 && supportsMusicSpectrum) ...[
+        if (_spectrumEnabled &&
+            _spectrumStyle == 2 &&
+            supportsMusicSpectrum) ...[
           // search: 频谱 透明度
           ListTile(
             title: const Text('频谱背景透明度'),
@@ -5844,7 +5867,9 @@ class _SettingsPageState extends State<SettingsPage>
                       : Icons.radio_button_unchecked,
                   color: Theme.of(ctx).colorScheme.primary,
                 ),
-                title: Text(Platform.isWindows ? '默认（内置 MD3MusicSans）' : '系统默认'),
+                title: Text(
+                  Platform.isWindows ? '默认（内置 MD3MusicSans）' : '系统默认',
+                ),
                 onTap: () async {
                   await themeProvider.setFontSource(FontSource.system);
                   if (ctx.mounted) Navigator.pop(ctx);
@@ -6145,7 +6170,9 @@ class _SettingsPageState extends State<SettingsPage>
           if (supportsViperMaster)
             AppSwitchTile(
               title: const Text('蝰蛇母带处理'),
-              subtitle: const Text('10 段均衡 + 限幅的母带级处理链（Windows 为 4 段近似）；关闭时输出逐字节透传'),
+              subtitle: const Text(
+                '10 段均衡 + 限幅的母带级处理链（Windows 为 4 段近似）；关闭时输出逐字节透传',
+              ),
               value: _viperMasterEnabled,
               onChanged: (value) {
                 AppHaptics.lightImpact(HapticCategory.control);
@@ -6267,9 +6294,7 @@ class _SettingsPageState extends State<SettingsPage>
         if (!kTvBuild && Platform.isAndroid)
           AppSwitchTile(
             title: const Text('划掉后台自动退出'),
-            subtitle: const Text(
-              '立即停止播放并退出进程；开启时硬件解码自动让路',
-            ),
+            subtitle: const Text('立即停止播放并退出进程；开启时硬件解码自动让路'),
             value: _swipeExitOnTaskRemoved,
             onChanged: (value) async {
               AppHaptics.lightImpact(HapticCategory.control);
@@ -6655,10 +6680,7 @@ class _SettingsPageState extends State<SettingsPage>
               AppSpacing.lg,
               AppSpacing.xs,
             ),
-            child: Text(
-              '伴奏来源',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            child: Text('伴奏来源', style: Theme.of(context).textTheme.titleSmall),
           ),
           for (final source in AccompanySource.values)
             _buildAccompanySourceTile(source),
@@ -6811,7 +6833,8 @@ class _SettingsPageState extends State<SettingsPage>
                     divisions: 9,
                     label: '${(_mvDanmakuOpacity * 100).round()}%',
                     onChanged: (v) => setState(() => _mvDanmakuOpacity = v),
-                    onChangeEnd: (v) => _settingsRepository.setMvDanmakuOpacity(v),
+                    onChangeEnd: (v) =>
+                        _settingsRepository.setMvDanmakuOpacity(v),
                   )
                 : M3ESlider(
                     decoration: const M3ESliderDecoration(
@@ -6824,7 +6847,8 @@ class _SettingsPageState extends State<SettingsPage>
                     label: '${(_mvDanmakuOpacity * 100).round()}%',
                     // 拖动只改本地状态；松手才落盘，避免拖动过程中反复写 SharedPreferences
                     onChanged: (v) => setState(() => _mvDanmakuOpacity = v),
-                    onChangeEnd: (v) => _settingsRepository.setMvDanmakuOpacity(v),
+                    onChangeEnd: (v) =>
+                        _settingsRepository.setMvDanmakuOpacity(v),
                   ),
             trailing: _statusText('${(_mvDanmakuOpacity * 100).round()}%'),
           ),
@@ -6834,8 +6858,7 @@ class _SettingsPageState extends State<SettingsPage>
           ValueListenableBuilder<double>(
             valueListenable: SettingsRepository.mvDanmakuSpeed,
             builder: (context, speed, _) => ListTile(
-              leading:
-                  Icon(Icons.speed_outlined, color: colorScheme.primary),
+              leading: Icon(Icons.speed_outlined, color: colorScheme.primary),
               title: const Text('弹幕速度'),
               subtitle: M3ESlider(
                 decoration: const M3ESliderDecoration(
@@ -6858,8 +6881,7 @@ class _SettingsPageState extends State<SettingsPage>
           ValueListenableBuilder<int?>(
             valueListenable: SettingsRepository.mvDanmakuColor,
             builder: (context, colorValue, _) => ListTile(
-              leading:
-                  Icon(Icons.palette_outlined, color: colorScheme.primary),
+              leading: Icon(Icons.palette_outlined, color: colorScheme.primary),
               title: const Text('弹幕颜色'),
               subtitle: _DanmakuColorRow(
                 current: colorValue,
@@ -6896,8 +6918,10 @@ class _SettingsPageState extends State<SettingsPage>
                 ValueListenableBuilder<double>(
                   valueListenable: SettingsRepository.songDanmakuSpeed,
                   builder: (context, speed, _) => ListTile(
-                    leading: Icon(Icons.speed_outlined,
-                        color: colorScheme.primary),
+                    leading: Icon(
+                      Icons.speed_outlined,
+                      color: colorScheme.primary,
+                    ),
                     title: const Text('弹幕速度'),
                     subtitle: M3ESlider(
                       decoration: const M3ESliderDecoration(
@@ -6921,8 +6945,10 @@ class _SettingsPageState extends State<SettingsPage>
                 ValueListenableBuilder<double>(
                   valueListenable: SettingsRepository.songDanmakuOpacity,
                   builder: (context, opacity, _) => ListTile(
-                    leading: Icon(Icons.opacity_outlined,
-                        color: colorScheme.primary),
+                    leading: Icon(
+                      Icons.opacity_outlined,
+                      color: colorScheme.primary,
+                    ),
                     title: const Text('弹幕透明度'),
                     subtitle: M3ESlider(
                       decoration: const M3ESliderDecoration(
@@ -6946,8 +6972,10 @@ class _SettingsPageState extends State<SettingsPage>
                 ValueListenableBuilder<int?>(
                   valueListenable: SettingsRepository.songDanmakuColor,
                   builder: (context, colorValue, _) => ListTile(
-                    leading: Icon(Icons.palette_outlined,
-                        color: colorScheme.primary),
+                    leading: Icon(
+                      Icons.palette_outlined,
+                      color: colorScheme.primary,
+                    ),
                     title: const Text('弹幕颜色'),
                     subtitle: _DanmakuColorRow(
                       current: colorValue,
@@ -9040,25 +9068,25 @@ class _GlassSliderRowState extends State<_GlassSliderRow> {
           );
     return Row(
       children: [
-      if (widget.icon != null) ...[
-        Icon(widget.icon, size: 20, color: colorScheme.onSurfaceVariant),
+        if (widget.icon != null) ...[
+          Icon(widget.icon, size: 20, color: colorScheme.onSurfaceVariant),
+          const Gap(AppSpacing.sm),
+        ],
+        Text(widget.label, style: Theme.of(context).textTheme.bodyMedium),
         const Gap(AppSpacing.sm),
-      ],
-      Text(widget.label, style: Theme.of(context).textTheme.bodyMedium),
-      const Gap(AppSpacing.sm),
-      Expanded(child: slider),
-      SizedBox(
-        width: 48,
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
+        Expanded(child: slider),
+        SizedBox(
+          width: 48,
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
-      ),
-    ],
+      ],
     );
   }
 }
@@ -9494,12 +9522,18 @@ class _DanmakuColorRow extends StatelessWidget {
                     ),
                   ),
                   child: c == null
-                      ? Icon(Icons.auto_awesome,
-                          size: 16, color: Colors.black45)
+                      ? Icon(
+                          Icons.auto_awesome,
+                          size: 16,
+                          color: Colors.black45,
+                        )
                       : c < 0
-                          ? const Icon(Icons.shuffle,
-                              size: 16, color: Colors.black45)
-                          : null,
+                      ? const Icon(
+                          Icons.shuffle,
+                          size: 16,
+                          color: Colors.black45,
+                        )
+                      : null,
                 ),
               ),
             ),

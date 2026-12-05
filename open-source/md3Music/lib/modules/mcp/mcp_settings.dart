@@ -45,11 +45,11 @@ class McpSettings {
 
   /// 组名 → 开关 的快照，供服务端装配注册表。
   Map<String, bool> get groupFlags => <String, bool>{
-        kMcpGroupPlayer: groupPlayer,
-        kMcpGroupDiscovery: groupDiscovery,
-        kMcpGroupLibraryWrite: groupLibraryWrite,
-        kMcpGroupAppFeatures: groupAppFeatures,
-      };
+    kMcpGroupPlayer: groupPlayer,
+    kMcpGroupDiscovery: groupDiscovery,
+    kMcpGroupLibraryWrite: groupLibraryWrite,
+    kMcpGroupAppFeatures: groupAppFeatures,
+  };
 
   McpSettings copyWith({
     bool? enabled,
@@ -62,24 +62,23 @@ class McpSettings {
     bool? groupLibraryWrite,
     bool? groupAppFeatures,
     bool? requireConfirm,
-  }) =>
-      McpSettings(
-        enabled: enabled ?? this.enabled,
-        port: port ?? this.port,
-        bindLan: bindLan ?? this.bindLan,
-        readOnly: readOnly ?? this.readOnly,
-        token: token ?? this.token,
-        groupPlayer: groupPlayer ?? this.groupPlayer,
-        groupDiscovery: groupDiscovery ?? this.groupDiscovery,
-        groupLibraryWrite: groupLibraryWrite ?? this.groupLibraryWrite,
-        groupAppFeatures: groupAppFeatures ?? this.groupAppFeatures,
-        requireConfirm: requireConfirm ?? this.requireConfirm,
-      );
+  }) => McpSettings(
+    enabled: enabled ?? this.enabled,
+    port: port ?? this.port,
+    bindLan: bindLan ?? this.bindLan,
+    readOnly: readOnly ?? this.readOnly,
+    token: token ?? this.token,
+    groupPlayer: groupPlayer ?? this.groupPlayer,
+    groupDiscovery: groupDiscovery ?? this.groupDiscovery,
+    groupLibraryWrite: groupLibraryWrite ?? this.groupLibraryWrite,
+    groupAppFeatures: groupAppFeatures ?? this.groupAppFeatures,
+    requireConfirm: requireConfirm ?? this.requireConfirm,
+  );
 }
 
 class McpSettingsStore {
   McpSettingsStore([SettingsRepository? repository])
-      : _repo = repository ?? SettingsRepository();
+    : _repo = repository ?? SettingsRepository();
 
   final SettingsRepository _repo;
 

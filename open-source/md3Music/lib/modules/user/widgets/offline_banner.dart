@@ -7,11 +7,7 @@ class OfflineBanner extends StatelessWidget {
   final DateTime? lastSyncTime;
   final VoidCallback? onRetry;
 
-  const OfflineBanner({
-    super.key,
-    required this.lastSyncTime,
-    this.onRetry,
-  });
+  const OfflineBanner({super.key, required this.lastSyncTime, this.onRetry});
 
   String _formatTime(DateTime? t) {
     if (t == null) return '未知';

@@ -50,6 +50,7 @@ class XyScheduler {
     ///
     /// 传空字符串表示不启用负反馈（如预取场景没有 songId）。
     String songId = '',
+
     /// 歌曲标题，用于追踪记录展示。
     String title = '',
     required String quality,

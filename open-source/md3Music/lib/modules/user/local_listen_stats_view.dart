@@ -135,16 +135,14 @@ class _LocalListenStatsViewState extends State<LocalListenStatsView> {
               title: 'Top 艺人',
               icon: Icons.mic_none,
               entries: stats.topArtists,
-              subtitleOf: (e) =>
-                  e.repTitle == null ? '' : '代表作 ${e.repTitle}',
+              subtitleOf: (e) => e.repTitle == null ? '' : '代表作 ${e.repTitle}',
             ),
             const Gap(AppSpacing.lg),
             _buildTopSection(
               title: 'Top 专辑',
               icon: Icons.album_outlined,
               entries: stats.topAlbums,
-              subtitleOf: (e) =>
-                  e.repTitle == null ? '' : '代表曲目 ${e.repTitle}',
+              subtitleOf: (e) => e.repTitle == null ? '' : '代表曲目 ${e.repTitle}',
             ),
             const Gap(AppSpacing.lg),
             _buildTrend(stats.monthlyTrends),
@@ -374,9 +372,9 @@ class _LocalListenStatsViewState extends State<LocalListenStatsView> {
           const Gap(AppSpacing.sm),
           Text(
             '${entry.count}次 · ${_formatPlayedMs(entry.playedMs)}',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -421,9 +419,9 @@ class _LocalListenStatsViewState extends State<LocalListenStatsView> {
       children: [
         Text(
           '${point.count}',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
         ),
         const Gap(AppSpacing.xs),
         // 柱体区必须 Expanded 包住：FractionallySizedBox(heightFactor) 需要
@@ -446,9 +444,9 @@ class _LocalListenStatsViewState extends State<LocalListenStatsView> {
         const Gap(AppSpacing.xs),
         Text(
           '${point.month % 100}月',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
         ),
       ],
     );
@@ -487,9 +485,9 @@ class _LocalListenStatsViewState extends State<LocalListenStatsView> {
               const Gap(AppSpacing.xs),
               Text(
                 title,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),

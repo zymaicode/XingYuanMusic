@@ -34,10 +34,7 @@ class _BlacklistPageState extends State<BlacklistPage>
 
   static const List<String> _labels = ['song', 'singer'];
   static const List<String> _tabTitles = ['不感兴趣', '已屏蔽歌手'];
-  static const List<String> _emptyTexts = [
-    '还没有标记不感兴趣的歌曲',
-    '还没有屏蔽任何歌手',
-  ];
+  static const List<String> _emptyTexts = ['还没有标记不感兴趣的歌曲', '还没有屏蔽任何歌手'];
   static const List<String> _unnamedFallbacks = ['未命名歌曲', '未命名歌手'];
 
   /// 正在移除中的条目 key（行内 loading 并禁点，防重复提交）。
@@ -74,7 +71,9 @@ class _BlacklistPageState extends State<BlacklistPage>
 
   Future<void> _confirmRemove(KugouBlacklistEntry entry) async {
     final isSong = entry.label != 'singer';
-    final name = entry.displayName(isSong ? _unnamedFallbacks[0] : _unnamedFallbacks[1]);
+    final name = entry.displayName(
+      isSong ? _unnamedFallbacks[0] : _unnamedFallbacks[1],
+    );
     final confirmed = await showGlassConfirmDialog(
       context: context,
       title: isSong ? '撤销不感兴趣' : '取消屏蔽歌手',
@@ -96,8 +95,9 @@ class _BlacklistPageState extends State<BlacklistPage>
       final ok = await context.read<BlacklistProvider>().remove(entry);
       if (!mounted) return;
       if (ok) {
-        final name =
-            entry.displayName(isSong ? _unnamedFallbacks[0] : _unnamedFallbacks[1]);
+        final name = entry.displayName(
+          isSong ? _unnamedFallbacks[0] : _unnamedFallbacks[1],
+        );
         showToast(isSong ? '已撤销对「$name」的不感兴趣' : '已取消屏蔽歌手「$name」');
       } else {
         showToast('移除失败，请稍后重试');
@@ -118,8 +118,7 @@ class _BlacklistPageState extends State<BlacklistPage>
         title: const Text('黑名单管理'),
         bottom: GlassTabBar(
           labels: [
-            for (var i = 0; i < _labels.length; i++)
-              _tabTitle(i, provider),
+            for (var i = 0; i < _labels.length; i++) _tabTitle(i, provider),
           ],
           selectedIndex: _tabController.index,
           // 横滑时父页不一定重绘，指示器交给组件自己跟 controller 走。
@@ -308,12 +307,8 @@ class _BlacklistPageState extends State<BlacklistPage>
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Center(
         child: OutlinedButton(
-          onPressed: () =>
-              context.read<BlacklistProvider>().loadMore(label),
-          child: Text(
-            '加载更多',
-            style: TextStyle(color: cs.onSurfaceVariant),
-          ),
+          onPressed: () => context.read<BlacklistProvider>().loadMore(label),
+          child: Text('加载更多', style: TextStyle(color: cs.onSurfaceVariant)),
         ),
       ),
     );
@@ -358,8 +353,9 @@ class _BlacklistPageState extends State<BlacklistPage>
     KugouBlacklistEntry entry,
   ) {
     final isSong = entry.label != 'singer';
-    final name =
-        entry.displayName(isSong ? _unnamedFallbacks[0] : _unnamedFallbacks[1]);
+    final name = entry.displayName(
+      isSong ? _unnamedFallbacks[0] : _unnamedFallbacks[1],
+    );
     final removing = _removingKeys.contains(entry.key);
 
     return Container(
@@ -379,9 +375,7 @@ class _BlacklistPageState extends State<BlacklistPage>
               borderRadius: AppRadius.mdAll,
             ),
             child: Icon(
-              isSong
-                  ? Icons.thumb_down_off_alt
-                  : Icons.visibility_off_outlined,
+              isSong ? Icons.thumb_down_off_alt : Icons.visibility_off_outlined,
               size: 20,
               color: cs.onSurfaceVariant,
             ),

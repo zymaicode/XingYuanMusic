@@ -86,10 +86,9 @@ class _IpDetailPageState extends State<IpDetailPage>
 
   Future<void> _loadZoneHome() async {
     try {
-      final r = await context
-          .read<KugouProvider>()
-          .apiClient
-          .getIpZoneHome(widget.ipId);
+      final r = await context.read<KugouProvider>().apiClient.getIpZoneHome(
+        widget.ipId,
+      );
       if (r != null && mounted) {
         setState(() => _zoneHome = r);
       }
@@ -104,7 +103,9 @@ class _IpDetailPageState extends State<IpDetailPage>
       final api = context.read<KugouProvider>().apiClient;
       switch (index) {
         case 0:
-          _songs = _parseSongs(await api.getIpData(widget.ipId, type: 'audios'));
+          _songs = _parseSongs(
+            await api.getIpData(widget.ipId, type: 'audios'),
+          );
         case 1:
           _albums = _parseAlbums(
             await api.getIpData(widget.ipId, type: 'albums'),
@@ -399,9 +400,9 @@ class _IpDetailPageState extends State<IpDetailPage>
                     intro,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
               ],
@@ -437,7 +438,8 @@ class _IpDetailPageState extends State<IpDetailPage>
             child: Material(
               color: cs.surfaceContainerLow,
               child: InkWell(
-                onTap: () => AdaptiveNav.openDetail(context,
+                onTap: () => AdaptiveNav.openDetail(
+                  context,
                   (_) => AlbumDetailPage(album: album.toAlbum()),
                 ),
                 child: Column(
@@ -461,8 +463,9 @@ class _IpDetailPageState extends State<IpDetailPage>
                         album.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -494,11 +497,10 @@ class _IpDetailPageState extends State<IpDetailPage>
           final v = videos[i];
           // /ip type=videos 的字段在 base 内（mv_name/thumb/hdpic/duration）
           final base = v['base'];
-          final b = base is Map<String, dynamic> ? base : const <String, dynamic>{};
-          final title = _strOf(
-            b,
-            ['mv_name', 'name', 'title', 'video_name'],
-          );
+          final b = base is Map<String, dynamic>
+              ? base
+              : const <String, dynamic>{};
+          final title = _strOf(b, ['mv_name', 'name', 'title', 'video_name']);
           final cover = _coverOf(b) ?? _coverOf(v);
           final duration = _formatDuration(b['duration'] ?? v['duration']);
           return InkWell(
@@ -568,10 +570,10 @@ class _IpDetailPageState extends State<IpDetailPage>
       albumAudioId: albumAudioId,
       artworkUri: cover,
     );
-    Navigator.of(context,
+    Navigator.of(
+      context,
       rootNavigator: true,
-    ).push(
-      MaterialPageRoute(builder: (_) => MvPlayerPage(song: song)));
+    ).push(MaterialPageRoute(builder: (_) => MvPlayerPage(song: song)));
   }
 
   /// 歌手 tab：歌手列表
@@ -603,10 +605,14 @@ class _IpDetailPageState extends State<IpDetailPage>
                         memCacheHeight: 144,
                         fit: BoxFit.cover,
                         errorWidget: (_, _, _) => Container(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
                           child: Icon(
                             Icons.person,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       )
@@ -628,15 +634,16 @@ class _IpDetailPageState extends State<IpDetailPage>
             ),
             trailing: Icon(
               Icons.chevron_right,
-              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(
-                alpha: 0.5,
-              ),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),
-            onTap: () => AdaptiveNav.openDetail(context,
+            onTap: () => AdaptiveNav.openDetail(
+              context,
               (_) => ArtistDetailPage(
-                  artistId: artist.id,
-                  artistName: artist.name,
-                  avatarUrl: artist.avatarUrl,
+                artistId: artist.id,
+                artistName: artist.name,
+                avatarUrl: artist.avatarUrl,
               ),
             ),
           );
@@ -667,7 +674,8 @@ class _IpDetailPageState extends State<IpDetailPage>
             borderRadius: BorderRadius.circular(14),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => AdaptiveNav.openDetail(context,
+              onTap: () => AdaptiveNav.openDetail(
+                context,
                 (_) => PlaylistPage(playlist: p.toPlaylist()),
               ),
               child: Padding(
@@ -678,9 +686,7 @@ class _IpDetailPageState extends State<IpDetailPage>
                       width: 56,
                       height: 56,
                       child: PlaylistCoverHero(
-                        tag: playlistCoverHeroTag(
-                          p.globalCollectionId ?? p.id,
-                        ),
+                        tag: playlistCoverHeroTag(p.globalCollectionId ?? p.id),
                         radius: const BorderRadius.all(Radius.circular(10)),
                         child: p.coverUrl != null
                             ? CachedNetworkImage(
@@ -728,9 +734,18 @@ class _IpDetailPageState extends State<IpDetailPage>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.inbox_outlined, size: 48, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+          Icon(
+            Icons.inbox_outlined,
+            size: 48,
+            color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+          ),
           const SizedBox(height: 12),
-          Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: cs.onSurfaceVariant)),
+          Text(
+            text,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: cs.onSurfaceVariant),
+          ),
         ],
       ),
     );

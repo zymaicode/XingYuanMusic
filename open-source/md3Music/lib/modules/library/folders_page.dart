@@ -91,8 +91,7 @@ class _FoldersPageState extends State<FoldersPage> {
     final confirmed = await showGlassConfirmDialog(
       context: context,
       title: '移除 ${targets.length} 个文件夹？',
-      content:
-          '仅移除本地音乐索引，文件夹及其歌曲将不再显示，也不会被重新扫描加入。设备上的音频文件会保留，可通过加号重新添加文件夹。',
+      content: '仅移除本地音乐索引，文件夹及其歌曲将不再显示，也不会被重新扫描加入。设备上的音频文件会保留，可通过加号重新添加文件夹。',
       confirmText: '移除索引',
     );
     if (confirmed != true || !mounted) return;
@@ -212,9 +211,7 @@ class _FoldersPageState extends State<FoldersPage> {
                     onPressed: _toolbar.removing
                         ? null
                         : _toolbar.toggleSelectAll,
-                    child: Text(
-                      _toolbar.allSelected ? '取消全选' : '全选',
-                    ),
+                    child: Text(_toolbar.allSelected ? '取消全选' : '全选'),
                   ),
                   AppIconButton(
                     tooltip: '移除所选文件夹索引',
@@ -225,8 +222,9 @@ class _FoldersPageState extends State<FoldersPage> {
                   ),
                 ],
                 TextButton(
-                  onPressed:
-                      _toolbar.removing ? null : _toolbar.toggleSelecting,
+                  onPressed: _toolbar.removing
+                      ? null
+                      : _toolbar.toggleSelecting,
                   child: Text(_toolbar.selecting ? '完成' : '多选'),
                 ),
               ],

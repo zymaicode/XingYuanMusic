@@ -158,9 +158,7 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
     try {
       final all = await _db.monthlyTrends();
       if (!mounted) return;
-      final years = <int>{
-        for (final m in all) m.month ~/ 100,
-      }.toList()
+      final years = <int>{for (final m in all) m.month ~/ 100}.toList()
         ..sort((a, b) => b.compareTo(a));
       if (years.isEmpty) {
         setState(() => _loading = false);
@@ -187,16 +185,24 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
     final startMs = DateTime(year).millisecondsSinceEpoch;
     final endMs = DateTime(year + 1).millisecondsSinceEpoch;
     final ov = await _db.overview(startMs: startMs, endMs: endMs);
-    final artists =
-        await _db.topArtists(startMs: startMs, endMs: endMs, limit: _topLimit);
-    final tracks =
-        await _db.topTracks(startMs: startMs, endMs: endMs, limit: _topLimit);
-    final albums =
-        await _db.topAlbums(startMs: startMs, endMs: endMs, limit: _topLimit);
+    final artists = await _db.topArtists(
+      startMs: startMs,
+      endMs: endMs,
+      limit: _topLimit,
+    );
+    final tracks = await _db.topTracks(
+      startMs: startMs,
+      endMs: endMs,
+      limit: _topLimit,
+    );
+    final albums = await _db.topAlbums(
+      startMs: startMs,
+      endMs: endMs,
+      limit: _topLimit,
+    );
     final monthly = await _db.monthlyTrends(startMs: startMs, endMs: endMs);
     final streak = await _db.longestStreak(startMs: startMs, endMs: endMs);
-    final rediscovery =
-        await _db.rediscovery(startMs: startMs, endMs: endMs);
+    final rediscovery = await _db.rediscovery(startMs: startMs, endMs: endMs);
     // 按月摊到 12 格（库只返回有数据的月份）
     final counts = List<int>.filled(12, 0);
     for (final m in monthly) {
@@ -262,8 +268,7 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
       _flipStoryPage(key == LogicalKeyboardKey.arrowLeft ? -1 : 1);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.select ||
-        key == LogicalKeyboardKey.enter) {
+    if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
       // OK：与触屏"点右半屏翻下一页"同义；末页时不动但消费按键，
       // 避免漏给根 Shortcuts 触发无关 ActivateIntent。
       _flipStoryPage(1);
@@ -305,8 +310,9 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
   /// 本页 PageView 本身横向，由框架处理，避免内外两层同时滚（W8 口径）。
   void _onWheelSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
-    if (HardwareKeyboard.instance.logicalKeysPressed
-        .contains(LogicalKeyboardKey.shiftLeft)) {
+    if (HardwareKeyboard.instance.logicalKeysPressed.contains(
+      LogicalKeyboardKey.shiftLeft,
+    )) {
       return;
     }
     _handleWheelDelta(event.scrollDelta.dy);
@@ -372,8 +378,8 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
       body: _loading
           ? const Center(child: M3ELoadingIndicator())
           : _years.isEmpty || _data == null
-              ? _buildEmpty(context)
-              : _buildStory(context, _data!),
+          ? _buildEmpty(context)
+          : _buildStory(context, _data!),
     );
   }
 
@@ -392,17 +398,16 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
           const SizedBox(height: 12),
           Text(
             '今年还没有播放记录',
-            style: Theme.of(context)
-                .textTheme
-                .bodyLarge
-                ?.copyWith(color: cs.onSurfaceVariant),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           Text(
             '听一会儿歌，年底再来看你的年度总结吧',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
+              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+            ),
           ),
         ],
       ),
@@ -445,8 +450,7 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
                 // 触屏拖拽接管翻页时清滚轮基址：只有真拖拽（dragDetails
                 // 非空）才算，滚轮驱动的 animateToPage 不会产生 drag 通知。
                 onNotification: (n) {
-                  if (n is ScrollStartNotification &&
-                      n.dragDetails != null) {
+                  if (n is ScrollStartNotification && n.dragDetails != null) {
                     _resetWheelTarget();
                   }
                   return false;
@@ -465,14 +469,17 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
           // 之下，没有胶囊预留，只补系统 inset）。
           padding: EdgeInsets.only(
             top: AppSpacing.sm,
-            bottom: AppSpacing.sm +
-                (glassAppBarFloats() ? MediaQuery.paddingOf(context).bottom : 0),
+            bottom:
+                AppSpacing.sm +
+                (glassAppBarFloats()
+                    ? MediaQuery.paddingOf(context).bottom
+                    : 0),
           ),
           child: Text(
             '${_pageIndex + 1} / ${pages.length}',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
@@ -527,9 +534,9 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
         child: Text(
           '$year',
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: year == _selectedYear ? cs.onPrimary : cs.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
+            color: year == _selectedYear ? cs.onPrimary : cs.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -573,23 +580,23 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
           Text(
             '我的 $_selectedYear 听歌年度总结',
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: cs.onPrimaryContainer,
-                ),
+              fontWeight: FontWeight.w800,
+              color: cs.onPrimaryContainer,
+            ),
           ),
           const Gap(AppSpacing.lg),
           Text(
             '共播放 ${_formatCount(data.plays)} 次',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: cs.onPrimaryContainer,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(color: cs.onPrimaryContainer),
           ),
           const Gap(AppSpacing.xs),
           Text(
             '净听 ${_formatListenMs(data.playedMs)}',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: cs.onPrimaryContainer,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(color: cs.onPrimaryContainer),
           ),
         ],
       ),
@@ -607,31 +614,35 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(context, Icons.mic_none, '年度最爱艺人',
-              cs.onSecondaryContainer),
+          _cardTitle(
+            context,
+            Icons.mic_none,
+            '年度最爱艺人',
+            cs.onSecondaryContainer,
+          ),
           const Gap(AppSpacing.md),
           if (first != null) ...[
             Text(
               '#1',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: cs.onSecondaryContainer.withValues(alpha: 0.7),
-                  ),
+                color: cs.onSecondaryContainer.withValues(alpha: 0.7),
+              ),
             ),
             Text(
               first['key']! as String,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: cs.onSecondaryContainer,
-                  ),
+                fontWeight: FontWeight.w800,
+                color: cs.onSecondaryContainer,
+              ),
             ),
             const Gap(AppSpacing.xs),
             Text(
               '${_formatCount(first['count']! as int)} 次',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: cs.onSecondaryContainer.withValues(alpha: 0.7),
-                  ),
+                color: cs.onSecondaryContainer.withValues(alpha: 0.7),
+              ),
             ),
           ],
           const Gap(AppSpacing.lg),
@@ -659,7 +670,11 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _cardTitle(
-              context, Icons.queue_music, '年度最常播放', cs.onTertiaryContainer),
+            context,
+            Icons.queue_music,
+            '年度最常播放',
+            cs.onTertiaryContainer,
+          ),
           const Gap(AppSpacing.md),
           for (var i = 0; i < data.topTracks.length; i++)
             _rankRow(
@@ -730,12 +745,11 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
                           counts[i] > 0 ? '${counts[i]}' : '',
                           maxLines: 1,
                           overflow: TextOverflow.clip,
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
+                          style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
-                                color:
-                                    cs.onSurfaceVariant.withValues(alpha: 0.6),
+                                color: cs.onSurfaceVariant.withValues(
+                                  alpha: 0.6,
+                                ),
                               ),
                         ),
                         const Gap(AppSpacing.xxs),
@@ -765,12 +779,13 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
                           '${i + 1}月',
                           maxLines: 1,
                           overflow: TextOverflow.clip,
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    fontSize: 9,
-                                    color: cs.onSurfaceVariant
-                                        .withValues(alpha: 0.6),
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                fontSize: 9,
+                                color: cs.onSurfaceVariant.withValues(
+                                  alpha: 0.6,
+                                ),
+                              ),
                         ),
                       ],
                     ),
@@ -782,8 +797,8 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
           Text(
             '每月播放次数',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                ),
+              color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+            ),
           ),
         ],
       ),
@@ -800,8 +815,11 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _cardTitle(
-              context, Icons.local_fire_department_outlined, '听歌习惯',
-              cs.onSurface),
+            context,
+            Icons.local_fire_department_outlined,
+            '听歌习惯',
+            cs.onSurface,
+          ),
           const Gap(AppSpacing.lg),
           _habitStat(context, '${data.activeDays}', '天', '今年有播放记录的日子'),
           const Gap(AppSpacing.lg),
@@ -824,10 +842,10 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
           _buildSummary(data),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: cs.onPrimaryContainer,
-                height: 1.6,
-              ),
+            fontWeight: FontWeight.w600,
+            color: cs.onPrimaryContainer,
+            height: 1.6,
+          ),
         ),
       ),
     );
@@ -835,8 +853,7 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
 
   /// 结尾文案：第一名艺人是"未知艺人"归桶时退化为天数叙事。
   String _buildSummary(_YearData data) {
-    final first =
-        data.topArtists.isEmpty ? null : data.topArtists.first;
+    final first = data.topArtists.isEmpty ? null : data.topArtists.first;
     final unknown = (first?['isUnknown'] as bool?) ?? false;
     final artist = first?['key'] as String?;
     final hook = (artist == null || artist.isEmpty || unknown)
@@ -856,7 +873,8 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
     required Widget child,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final needsBorder = background == cs.surfaceContainerLow ||
+    final needsBorder =
+        background == cs.surfaceContainerLow ||
         background == cs.surfaceContainerHigh;
     return Container(
       key: key,
@@ -879,8 +897,12 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
   }
 
   /// 卡片标题行（图标 + 文字）。
-  Widget _cardTitle(BuildContext context, IconData icon, String text,
-      Color fg) {
+  Widget _cardTitle(
+    BuildContext context,
+    IconData icon,
+    String text,
+    Color fg,
+  ) {
     return Row(
       children: [
         Icon(icon, size: 16, color: fg.withValues(alpha: 0.7)),
@@ -888,9 +910,9 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
         Text(
           text,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: fg,
-              ),
+            fontWeight: FontWeight.w700,
+            color: fg,
+          ),
         ),
       ],
     );
@@ -916,9 +938,9 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
               '$rank',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: muted,
-                  ),
+                fontWeight: FontWeight.w700,
+                color: muted,
+              ),
             ),
           ),
           const Gap(AppSpacing.sm),
@@ -931,18 +953,18 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: fg,
-                      ),
+                    fontWeight: FontWeight.w600,
+                    color: fg,
+                  ),
                 ),
                 if (subtitle != null && subtitle.isNotEmpty)
                   Text(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: muted,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: muted),
                   ),
               ],
             ),
@@ -950,9 +972,9 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
           const Gap(AppSpacing.sm),
           Text(
             '${_formatCount(count)}次',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: muted,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: muted),
           ),
         ],
       ),
@@ -961,7 +983,11 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
 
   /// 习惯卡单条数值行（大数字 + 单位 + 说明）。
   Widget _habitStat(
-      BuildContext context, String value, String unit, String label) {
+    BuildContext context,
+    String value,
+    String unit,
+    String label,
+  ) {
     final cs = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -970,16 +996,16 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
         Text(
           value,
           style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: cs.onSurface,
-              ),
+            fontWeight: FontWeight.w800,
+            color: cs.onSurface,
+          ),
         ),
         const Gap(AppSpacing.xs),
         Text(
           unit,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: cs.onSurfaceVariant),
         ),
         const Gap(AppSpacing.md),
         Expanded(
@@ -988,9 +1014,9 @@ class _ListenWrappedPageState extends State<ListenWrappedPage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ),
       ],

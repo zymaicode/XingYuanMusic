@@ -223,7 +223,12 @@ class _SceneDetailPageState extends State<SceneDetailPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
       child: Row(
         children: [
           SizedBox(
@@ -251,11 +256,7 @@ class _SceneDetailPageState extends State<SceneDetailPage> {
                         // 与 CachedNetworkImage 内部同键（memCache 会包一层
                         // ResizeImage），不会多解码一份。
                         return Image(
-                          image: ResizeImage(
-                            provider,
-                            width: 360,
-                            height: 360,
-                          ),
+                          image: ResizeImage(provider, width: 360, height: 360),
                           fit: BoxFit.cover,
                         );
                       },
@@ -303,11 +304,13 @@ class _SceneDetailPageState extends State<SceneDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.sm,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.sm,
           ),
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleLarge),
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
         ),
         SizedBox(
           height: 130,
@@ -316,19 +319,19 @@ class _SceneDetailPageState extends State<SceneDetailPage> {
             // dpad 的 region 记忆互相覆盖，从任一带离开再回来都落回同一条带。
             memoryKey: 'tv/scene-tags/$title',
             child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            itemCount: items.length,
-            itemBuilder: (context, i) {
-              final item = items[i];
-              return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.md),
-                child: _TagCard(
-                  tag: item.tag,
-                  onTap: () => _onTagTap(title, item),
-                ),
-              );
-            },
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              itemCount: items.length,
+              itemBuilder: (context, i) {
+                final item = items[i];
+                return Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.md),
+                  child: _TagCard(
+                    tag: item.tag,
+                    onTap: () => _onTagTap(title, item),
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -371,15 +374,22 @@ class _SceneDetailPageState extends State<SceneDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.sm,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.sm,
           ),
-          child: Text(
-            '讨论区',
-            style: Theme.of(context).textTheme.titleLarge),
+          child: Text('讨论区', style: Theme.of(context).textTheme.titleLarge),
         ),
         for (final d in items)
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.xs),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
             child: _DiscussCard(
               discuss: d,
               onSongTap: () {
@@ -391,7 +401,8 @@ class _SceneDetailPageState extends State<SceneDetailPage> {
               onCollectionTap: () {
                 final c = d.collection;
                 if (c == null) return;
-                AdaptiveNav.openDetail(context,
+                AdaptiveNav.openDetail(
+                  context,
                   (_) => PlaylistPage(playlist: c.toPlaylist()),
                 );
               },
@@ -461,7 +472,10 @@ class _TagCard extends StatelessWidget {
                       : _fallback(cs),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: 6,
+                  ),
                   child: Text(
                     tag.name,
                     maxLines: 1,
@@ -591,7 +605,10 @@ class _DiscussCard extends StatelessWidget {
                                     color: cs.onSurfaceVariant,
                                   ),
                                 )
-                              : Icon(Icons.music_note, color: cs.onSurfaceVariant),
+                              : Icon(
+                                  Icons.music_note,
+                                  color: cs.onSurfaceVariant,
+                                ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -681,14 +698,22 @@ class _DiscussCard extends StatelessWidget {
             const Gap(AppSpacing.sm),
             Row(
               children: [
-                Icon(Icons.thumb_up_outlined, size: 14, color: cs.onSurfaceVariant),
+                Icon(
+                  Icons.thumb_up_outlined,
+                  size: 14,
+                  color: cs.onSurfaceVariant,
+                ),
                 const Gap(AppSpacing.xs),
                 Text(
                   '${discuss.likeTotal}',
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
                 const Gap(AppSpacing.lg),
-                Icon(Icons.mode_comment_outlined, size: 14, color: cs.onSurfaceVariant),
+                Icon(
+                  Icons.mode_comment_outlined,
+                  size: 14,
+                  color: cs.onSurfaceVariant,
+                ),
                 const Gap(AppSpacing.xs),
                 Text(
                   '${discuss.commentTotal}',
