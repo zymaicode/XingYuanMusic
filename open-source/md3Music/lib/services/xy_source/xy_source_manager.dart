@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../xy_governance/xy_source_validator.dart';
+import 'xy_imported_source_store.dart';
 import 'xy_source_updater.dart';
 
 /// [XY] 音源脚本管理器
@@ -43,6 +44,35 @@ class XySourceManager {
   Future<String?> load(String name) async {
     final hit = _loaded[name];
     if (hit != null) return hit;
+
+    // [XY] 0. 用户导入的源优先（对比 ll music 的核心能力）
+    //
+    // 内置源失效时，用户导入的源是唯一出路。
+    try {
+      final imported = XyImportedSourceStore.instance;
+      await imported.load();
+      final match = imported.all.where((s) => s.id == name).toList();
+      if (match.isNotEmpty && match.first.enabled) {
+        final script = await imported.readScript(name);
+        if (script != null && script.isNotEmpty) {
+          final v = XySourceValidator.validate(script);
+          if (v.ok) {
+            debugPrint(
+              '[XySource] ' +
+                  name +
+                  ' 来自用户导入（' +
+                  script.length.toString() +
+                  ' 字符）',
+            );
+            _loaded[name] = script;
+            return script;
+          }
+          debugPrint('[XySource] ' + name + ' 导入源校验失败: ' + v.errors.join('; '));
+        }
+      }
+    } catch (e) {
+      debugPrint('[XySource] 读取导入源失败: ' + e.toString());
+    }
 
     // 1. 磁盘缓存（自更新拉下来的最新版）
     final cached = await XySourceUpdater.instance.readCached(name);

@@ -5,6 +5,7 @@ import '../../services/xy_governance/xy_governance_store.dart';
 import '../../services/xy_governance/xy_health_matrix.dart';
 import '../../services/xy_governance/xy_platforms.dart';
 import '../../services/xy_governance/xy_resolve_tracer.dart';
+import '../../services/xy_source/xy_imported_source_store.dart';
 
 /// [XY] 治理层可视化
 ///
@@ -174,6 +175,8 @@ class _XyGovernanceViewState extends State<XyGovernanceView> {
               ),
             ),
           ),
+          // [XY] 音源管理（导入/启停/删除）
+          const XySourceManagerCard(),
           // [XY] 最近取链追踪
           _buildTraceSection(),
           const Divider(height: 1),
@@ -285,5 +288,190 @@ class _XyGovernanceViewState extends State<XyGovernanceView> {
         ],
       ),
     );
+  }
+}
+
+/// [XY] 音源管理卡片（独立 Widget，避免污染主页面 State）
+///
+/// 对比 ll music 的 `luolin_source_pool_page` 的核心子集：
+///   - 已导入源列表
+///   - 导入（文本 / URL）
+///   - 启停 / 删除
+class XySourceManagerCard extends StatefulWidget {
+  const XySourceManagerCard({super.key});
+
+  @override
+  State<XySourceManagerCard> createState() => _XySourceManagerCardState();
+}
+
+class _XySourceManagerCardState extends State<XySourceManagerCard> {
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await XyImportedSourceStore.instance.load();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final imported = XyImportedSourceStore.instance;
+    final list = imported.all;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.extension, size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    '自有音源（' + list.length.toString() + '）',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: _showImportDialog,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('导入', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+              if (list.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Text(
+                    '暂无自有音源。内置源失效时，可在此导入社区源脚本。',
+                    style: TextStyle(fontSize: 10, color: Colors.grey),
+                  ),
+                )
+              else
+                ...list.map((s) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          s.enabled ? Icons.check_circle : Icons.cancel,
+                          size: 14,
+                          color: s.enabled ? Colors.green : Colors.grey,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            s.name +
+                                '  ' +
+                                (s.sizeBytes / 1024).toStringAsFixed(0) +
+                                'KB',
+                            style: const TextStyle(fontSize: 11),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Switch(
+                          value: s.enabled,
+                          onChanged: (v) async {
+                            await imported.setEnabled(s.id, v);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 16),
+                          onPressed: () async {
+                            await imported.remove(s.id);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showImportDialog() async {
+    final urlController = TextEditingController();
+    final textController = TextEditingController();
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('导入音源'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: urlController,
+                decoration: const InputDecoration(
+                  labelText: '从链接导入',
+                  hintText: 'https://.../source.js',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: textController,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  labelText: '或粘贴脚本内容',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, null),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (urlController.text.trim().isNotEmpty) {
+                Navigator.pop(c, 'url:' + urlController.text.trim());
+              } else if (textController.text.trim().isNotEmpty) {
+                Navigator.pop(c, 'text:' + textController.text);
+              }
+            },
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == null) return;
+
+    final store = XyImportedSourceStore.instance;
+    final XyImportResult r;
+    if (result.startsWith('url:')) {
+      r = await store.importFromUrl(result.substring(4));
+    } else {
+      r = await store.importFromText(result.substring(5));
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          r.ok ? '导入成功: ' + (r.source?.name ?? '') : '导入失败: ' + (r.error ?? ''),
+        ),
+      ),
+    );
+    if (r.ok) setState(() {});
   }
 }
