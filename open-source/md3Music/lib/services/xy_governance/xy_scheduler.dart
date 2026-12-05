@@ -50,6 +50,8 @@ class XyScheduler {
     ///
     /// 传空字符串表示不启用负反馈（如预取场景没有 songId）。
     String songId = '',
+    /// 歌曲标题，用于追踪记录展示。
+    String title = '',
     required String quality,
     void Function(String)? onLog,
   }) async {
@@ -260,7 +262,7 @@ class XyScheduler {
               // [XY] 记录追踪（按歌曲聚合，便于诊断）
               XyResolveTracer.instance.record(
                 songId: songId,
-                title: '',
+                title: title,
                 attempts: traceAttempts,
                 finalSource: cand.source,
                 finalPlatform: cand.platform,

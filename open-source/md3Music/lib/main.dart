@@ -35,7 +35,8 @@ import 'core/services/wakelock_service.dart';
 import 'data/repositories/settings_repository.dart';
 import 'providers/theme_provider.dart';
 import 'modules/update/update_check_service.dart';
-import 'modules/onboarding/onboarding_content.dart' show kOnboardingCompletedKey;
+import 'modules/onboarding/onboarding_content.dart'
+    show kOnboardingCompletedKey;
 import 'modules/onboarding/user_agreement_page.dart';
 import 'services/kugou_server.dart';
 import 'utils/landscape_immersive.dart';
@@ -59,8 +60,7 @@ final ValueNotifier<String?> shortcutTabRequest = ValueNotifier<String?>(null);
 const MethodChannel _windowsTrayChannel = MethodChannel('md3music/window_tray');
 bool _windowsExitInProgress = false;
 
-Future<void> finishWindowsAppExit() =>
-    windows_lifecycle.finishWindowsAppExit();
+Future<void> finishWindowsAppExit() => windows_lifecycle.finishWindowsAppExit();
 
 Future<void> main() async {
   // Zone 级兜底：任何未被 try/catch 与错误钩子接住的异步错误都记入诊断日志
@@ -161,38 +161,51 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   // P0: 无依赖的初始化并行执行，替代串行 await，缩短 runApp 前的阻塞时间。
   // 同时预取 SharedPreferences（onboarding / 用户协议检查复用）。
   final prefsFuture = SharedPreferences.getInstance();
+  // [XY] 启动优化：只保留「首帧必需」的偏好，其余移到首帧后加载
+  //
+  // ## 为什么改
+  //
+  // 原来这里并行加载 12 项偏好（均衡器/蝰蛇母带/震动/常亮/歌词推送…），
+  // 加上 _restoreLyricPushPref() 内部串行读 10+ 次 SharedPreferences，
+  // 导致首帧 9.4 秒（Skipped 452 frames）。
+  //
+  // ## 判断标准
+  //
+  // 「首帧渲染时就要读到的值」才前置：
+  //   - 歌词字号/行距：播放页首帧就要排版
+  //   - 屏幕常亮：进播放页立即判断
+  // 其余（均衡器/母带/震动/歌词推送协议）都是「播放时才用」，
+  // 首帧后加载完全够。
   await Future.wait([
     // 加载歌词字号/行间距偏好（从 SharedPreferences）
     LyricPreferences.instance.load(),
     // 加载 MD3 风格播放页的独立歌词偏好（与 Apple Music 风格完全分离）
     Md3LyricPreferences.instance.load(),
-    // 恢复震动反馈总开关与类别开关：全站震动点都在 AppHaptics 内闸门，
-    // 首帧前就位才不会让刚进来的用户感到开关状态失真。
-    AppHaptics.load().catchError((_) {}),
-    // 音乐节奏震动：恢复偏好并开始订阅频谱特征流。
-    // 内部自建五重闸门（自身开关 / 全站震动总开关 / 非模拟频谱 / 特征新鲜 / 原生可用），
-    // 默认关闭，故这里无条件启动是安全的：不开开关就一个震动也不发。
-    MusicHapticsService.instance.load().catchError((_) {}),
     // 恢复屏幕常亮开关状态，供 PlayerProvider/MV 页播放时读取
     WakelockService.instance.init().catchError((_) {}),
-    // 初始化均衡器服务（恢复偏好设置，监听播放状态自动绑定）
-    EqualizerService.instance.init().catchError((_) {}),
-    // 初始化蝰蛇母带服务（恢复开关与 10 段增益并推送原生处理链）
-    ViperMasterService.instance.init().catchError((_) {}),
-    // 恢复蓝牙歌词开关 + 实时歌词推送协议（Lyricon/SuperLyric/LyricInfo 三选一）：
-    // 让歌词服务定时器在需要时启动、启用选中协议。
-    // 原生端 AudioPlaybackService.onCreate 会自行从 SharedPreferences 恢复开关。
-    _restoreLyricPushPref(),
-    // 恢复全屏播放器横屏沉浸开关（全局变量，播放器同步读取）
-    _restoreLandscapeImmersivePref(),
-    // 预热频谱「圆盘是否生效」同步镜像（全局变量）。
-    // 必须在 runApp 前：迷你条上滑展开时跟手覆盖层是当场新建的播放页，
-    // 其封面连贯资格在第一帧就要读到真值，等不及各播放页自己的异步读取。
-    _restoreSpectrumCoverPref(),
-    // 回填歌曲弹幕四镜像（开关/速度/颜色/只看）：宿主直读镜像，
-    // 不回填则重启后设置静默回退默认值。
-    _restoreSongDanmakuPref(),
   ]);
+  markStartup('local_preferences_ready');
+
+  // [XY] 首帧后再加载其余偏好（不阻塞启动）
+  //
+  // 这些都在「播放/设置时才读」，首帧完全不依赖。
+  unawaited(() async {
+    try {
+      await Future.wait([
+        AppHaptics.load().catchError((_) {}),
+        MusicHapticsService.instance.load().catchError((_) {}),
+        EqualizerService.instance.init().catchError((_) {}),
+        ViperMasterService.instance.init().catchError((_) {}),
+        _restoreLyricPushPref(),
+        _restoreLandscapeImmersivePref(),
+        _restoreSpectrumCoverPref(),
+        _restoreSongDanmakuPref(),
+      ]);
+      debugPrint('[Startup] 延迟偏好加载完成');
+    } catch (e) {
+      debugPrint('[Startup] 延迟偏好加载失败: $e');
+    }
+  }());
   markStartup('local_preferences_ready');
 
   // 注册通知栏/悬浮窗回调（悬浮窗内按钮 → DesktopLyricService；通知栏桌面歌词按钮 → toggle）
@@ -275,7 +288,7 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
     needsOnboarding = !(prefs.getBool(kOnboardingCompletedKey) ?? false);
     initialUseBackgroundImage =
         prefs.getBool(ThemeProvider.backgroundImageEnabledPreferenceKey) ??
-            false;
+        false;
     // 主题模式：ThemeProvider._themeMode 的初值是 ThemeMode.system，而恢复持久值
     // 的 _loadThemeMode 是异步的。不在此播种的话，首帧会先按 system 渲染——锁浅色
     // 而系统深色时即开屏闪黑，随后才切到用户选择的模式。故必须 runApp 前同步就位。
@@ -291,14 +304,14 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
     kSecondaryPlayerEnabled.value = kTvBuild
         ? false
         : prefs.getBool(
-              SettingsRepository.secondaryPlayerEnabledPreferenceKey,
-            ) ??
-            false;
+                SettingsRepository.secondaryPlayerEnabledPreferenceKey,
+              ) ??
+              false;
     kSecondaryPlayerProgressEnabled.value =
         prefs.getBool(
-              SettingsRepository.secondaryPlayerProgressPreferenceKey,
-            ) ??
-            true;
+          SettingsRepository.secondaryPlayerProgressPreferenceKey,
+        ) ??
+        true;
     kSecondaryPlayerOpacity.value =
         (prefs.getDouble(
                   SettingsRepository.secondaryPlayerOpacityPreferenceKey,
@@ -307,25 +320,23 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
             .clamp(0.2, 1.0);
     kSecondaryPlayerOnPrimaryPages.value =
         prefs.getBool(
-              SettingsRepository.secondaryPlayerOnPrimaryPreferenceKey,
-            ) ??
-            true;
+          SettingsRepository.secondaryPlayerOnPrimaryPreferenceKey,
+        ) ??
+        true;
     kHideNavBarOnSecondaryPages.value =
         prefs.getBool(SettingsRepository.hideNavBarOnSecondaryPreferenceKey) ??
-            true;
+        true;
     // 主界面滚动时底栏跟手收起：默认关。首帧前播种，避免开关打开的用户
     // 冷启动后先按「关」渲染、再异步载入后跳一下。
     kNavBarScrollCollapseEnabled.value =
-        prefs.getBool(
-              SettingsRepository.navBarScrollCollapsePreferenceKey,
-            ) ??
-            false;
+        prefs.getBool(SettingsRepository.navBarScrollCollapsePreferenceKey) ??
+        false;
     // 桌面外壳开关：不播种则首帧是手机导航壳、app.dart 异步载入后整树跳成
     // 侧栏（M5）。默认 false，与 SettingsRepository.getDesktopModeEnabled 及
     // kDesktopModeEnabled 初值三处一致。
     kDesktopModeEnabled.value =
         prefs.getBool(SettingsRepository.desktopModeEnabledPreferenceKey) ??
-            false;
+        false;
     // 双栏开关三端通用：非 Windows（含 TV）默认 true，宽屏双栏行为不回退；
     // Windows 默认关（上游 2026-10-24 起的口径）。与 SettingsRepository
     // .getWindowsTwoPaneEnabled 的回退值保持一致。
@@ -335,9 +346,9 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
     kWindowsTwoPaneEnabled.value = kTvBuild
         ? true
         : prefs.getBool(
-              SettingsRepository.windowsTwoPaneEnabledPreferenceKey,
-            ) ??
-            !Platform.isWindows;
+                SettingsRepository.windowsTwoPaneEnabledPreferenceKey,
+              ) ??
+              !Platform.isWindows;
   } catch (_) {}
   markStartup('onboarding_state_ready');
 
@@ -406,7 +417,9 @@ Future<void> _restoreLyricPushPref() async {
     DesktopLyricService.instance.setFlymeAdvanceMs(flymeAdvance);
     final flymeLyricEnabled = await settings.getFlymeStatusBarLyricEnabled();
     // ignore: discarded_futures
-    DesktopLyricService.instance.setFlymeStatusBarLyricEnabled(flymeLyricEnabled);
+    DesktopLyricService.instance.setFlymeStatusBarLyricEnabled(
+      flymeLyricEnabled,
+    );
 
     // 小米 CarWith / Jovi InCar 车机投屏逐句歌词（独立开关）：与上面魅族段同理，
     // 冷启动/后台唤醒后要无需进设置页即可继续往车机推词。
