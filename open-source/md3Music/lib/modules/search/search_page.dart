@@ -212,7 +212,14 @@ class _SearchPageState extends State<SearchPage>
 
   /// 输入回调:刷新清除按钮可见性;非空输入防抖 250ms 拉搜索建议。
   void _onSearchInputChanged(String value) {
-    setState(() {});
+    // [XY] 输入态边界：只在「空 ↔ 非空」切换时重建整页
+    //
+    // 原来无条件 setState 会让每个字符都重建结果列表，输入快时掉帧。
+    final hasInput = value.trim().isNotEmpty;
+    if (hasInput != _hadInput) {
+      _hadInput = hasInput;
+      setState(() {});
+    }
     _suggestDebounce?.cancel();
     final q = value.trim();
     if (q.isEmpty) return;
@@ -221,9 +228,32 @@ class _SearchPageState extends State<SearchPage>
     });
   }
 
+  /// [XY] 搜索提交防重（来自 ll music 的 T-056 优化）
+  ///
+  /// 问题：快速连点历史/热搜/键盘搜索键时，每次都发起完整搜索。
+  /// 我们的搜索是 24 组并发（源×平台），重复提交会叠加大量请求造成卡顿。
+  ///
+  /// 方案：记录正在进行的查询词，同词直接忽略；完成后释放。
+  String? _searchInFlight;
+
+  /// [XY] 输入态边界（来自 ll music 优化）
+  ///
+  /// 问题：原来 _onSearchInputChanged 无条件 setState，
+  /// 每输入一个字符就重建整页（含结果列表），输入快时明显掉帧。
+  ///
+  /// 方案：只在「空 ↔ 非空」切换时重建整页。
+  bool _hadInput = false;
+
   Future<void> _performSearch(String query) async {
     final q = query.trim();
     if (q.isEmpty) return;
+
+    // [XY] 防重：同词正在进行中则忽略
+    if (_searchInFlight == q) {
+      debugPrint('[XySearchPage] 忽略重复提交: ' + q);
+      return;
+    }
+    _searchInFlight = q;
     // 统一收键盘:键盘搜索键 / 历史 / 热搜 / 建议四条入口都汇到这里。
     FocusManager.instance.primaryFocus?.unfocus();
     _suggestDebounce?.cancel();
@@ -238,8 +268,13 @@ class _SearchPageState extends State<SearchPage>
     _tabController.animateTo(0);
     _saveSearchHistory(_query);
 
-    final kugouProvider = context.read<KugouProvider>();
-    await kugouProvider.search(_query, type: 'song');
+    try {
+      final kugouProvider = context.read<KugouProvider>();
+      await kugouProvider.search(_query, type: 'song');
+    } finally {
+      // [XY] 无论成功失败都释放，避免单次失败导致该词永久被拦
+      if (_searchInFlight == q) _searchInFlight = null;
+    }
   }
 
   Future<void> _performSearchByType(String query, String type) async {
@@ -253,10 +288,7 @@ class _SearchPageState extends State<SearchPage>
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        kLiquidGlassEnabled,
-        kGlassStyleOverrides,
-      ]),
+      listenable: Listenable.merge([kLiquidGlassEnabled, kGlassStyleOverrides]),
       builder: (context, _) => _buildScaffold(context),
     );
   }
@@ -273,7 +305,8 @@ class _SearchPageState extends State<SearchPage>
     // 类型切换后台加载:provider 正忙、当前处于结果态、且当前类型还没有
     // 自己的缓存数据(首搜时整仓无数据,不满足,走各 tab 自己的整屏 loading)。
     final kugouProvider = context.watch<KugouProvider>();
-    final bool typeSwitchLoading = kugouProvider.isLoading &&
+    final bool typeSwitchLoading =
+        kugouProvider.isLoading &&
         inResultState &&
         !kugouProvider.hasSearchResultForType(_query, _currentSearchType);
     // 液态玻璃开启时：搜索框外套玻璃胶囊、类型切换行换成底部 Dock 同款样式。
@@ -302,8 +335,7 @@ class _SearchPageState extends State<SearchPage>
                 // 壁纸由页面底层统一绘制,顶栏不再重复裁剪一份图片。
                 // 玻璃模式同样置透明:顶栏让位给玻璃搜索框,才能让整帧背景
                 // 捕获把滚动内容折射进输入框胶囊(与底部 Dock 同款透过效果)。
-                backgroundColor:
-                    useBackgroundImage || glass
+                backgroundColor: useBackgroundImage || glass
                     ? Colors.transparent
                     : colorScheme.surface,
                 surfaceTintColor: Colors.transparent,
@@ -332,8 +364,7 @@ class _SearchPageState extends State<SearchPage>
                     child: (glass && !kTvBuild)
                         ? LayoutBuilder(
                             builder: (context, c) {
-                              final w =
-                                  c.maxWidth.isFinite ? c.maxWidth : null;
+                              final w = c.maxWidth.isFinite ? c.maxWidth : null;
                               // Dock 自带宽含「系统手势条净空 + 8dp 投影空间」，
                               // 当页头时那片净空是切换行与内容之间的死白（空隙来源）。
                               // 直接压 extent 会让库内 Flex 溢出：改为 OverflowBox 保
@@ -345,8 +376,8 @@ class _SearchPageState extends State<SearchPage>
                                   prism.NavigationDock.insetOf(context) + 8;
                               final shown =
                                   prism.NavigationDock.heightOf(context) + 8;
-                              final double cropWidth = w ??
-                                  MediaQuery.sizeOf(context).width;
+                              final double cropWidth =
+                                  w ?? MediaQuery.sizeOf(context).width;
                               return GlassDockCrop(
                                 slotHeight: shown,
                                 naturalHeight: natural,
@@ -409,10 +440,7 @@ class _SearchPageState extends State<SearchPage>
       controller: _searchController,
       focusNode: _searchFocusNode,
       // M3 SearchBar:高 48、全圆角、surfaceContainerHighest 填充。
-      constraints: const BoxConstraints(
-        minHeight: 48,
-        maxHeight: 48,
-      ),
+      constraints: const BoxConstraints(minHeight: 48, maxHeight: 48),
       elevation: const WidgetStatePropertyAll(0),
       backgroundColor: WidgetStatePropertyAll(
         // 玻璃模式下填充改透明：让外层 LiquidGlass 成为可视层；
@@ -424,9 +452,9 @@ class _SearchPageState extends State<SearchPage>
       shape: const WidgetStatePropertyAll(StadiumBorder()),
       hintText: '搜索歌曲、歌手、专辑',
       hintStyle: WidgetStatePropertyAll(
-        Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: colorScheme.onSurfaceVariant,
-        ),
+        Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant),
       ),
       leading: Icon(
         Icons.search,
@@ -444,10 +472,7 @@ class _SearchPageState extends State<SearchPage>
               size: 18,
               color: colorScheme.onSurfaceVariant,
             ),
-            constraints: const BoxConstraints.tightFor(
-              width: 32,
-              height: 32,
-            ),
+            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
             padding: EdgeInsets.zero,
             splashRadius: 16,
             onPressed: _clearSearchInput,
@@ -539,9 +564,7 @@ class _SearchPageState extends State<SearchPage>
           ),
         ),
       ],
-      HotSearchBoardCard(
-        onKeywordTap: _searchFromKeyword,
-      ),
+      HotSearchBoardCard(onKeywordTap: _searchFromKeyword),
     ];
   }
 
@@ -731,10 +754,13 @@ class _SearchPageState extends State<SearchPage>
           if (kugouProvider.isLoading)
             const Padding(
               padding: EdgeInsets.all(AppSpacing.md),
-              child: M3ELoadingIndicator(constraints: BoxConstraints.tightFor(width: 24, height: 24)),
+              child: M3ELoadingIndicator(
+                constraints: BoxConstraints.tightFor(width: 24, height: 24),
+              ),
             ),
           // loadMore 失败(已有数据时的 error):底部给出可重试入口。
-          if (kugouProvider.error != null) _buildLoadMoreRetry('song'),        ],
+          if (kugouProvider.error != null) _buildLoadMoreRetry('song'),
+        ],
       ),
     );
   }
@@ -784,7 +810,8 @@ class _SearchPageState extends State<SearchPage>
       });
     }
 
-    final results = kugouProvider.searchResults?.songs ?? const <KugouSongDetail>[];
+    final results =
+        kugouProvider.searchResults?.songs ?? const <KugouSongDetail>[];
 
     if (results.isEmpty) {
       return _buildNoResult();
@@ -844,7 +871,9 @@ class _SearchPageState extends State<SearchPage>
           if (kugouProvider.isLoading)
             const Padding(
               padding: EdgeInsets.all(AppSpacing.md),
-              child: M3ELoadingIndicator(constraints: BoxConstraints.tightFor(width: 24, height: 24)),
+              child: M3ELoadingIndicator(
+                constraints: BoxConstraints.tightFor(width: 24, height: 24),
+              ),
             ),
           if (kugouProvider.error != null) _buildLoadMoreRetry('lyric'),
         ],
@@ -865,16 +894,20 @@ class _SearchPageState extends State<SearchPage>
     // 平台那份是原始值；真机出现过一方为 0 而键盘仍弹着的情况。
     final double mqInsets = MediaQuery.viewInsetsOf(context).bottom;
     final double platformInsets =
-        WidgetsBinding.instance.platformDispatcher.implicitView?.viewInsets.bottom ?? 0;
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .implicitView
+            ?.viewInsets
+            .bottom ??
+        0;
     if (mqInsets <= 0 && platformInsets <= 0) return false;
     FocusManager.instance.primaryFocus?.unfocus();
     return true;
   }
 
   void _showAlbumDetail(Album album) {
-    AdaptiveNav.openDetail(
-      context,
-    (_) => AlbumDetailPage(album: album));
+    AdaptiveNav.openDetail(context, (_) => AlbumDetailPage(album: album));
   }
 
   Widget _buildAlbumResults() {
@@ -965,7 +998,9 @@ class _SearchPageState extends State<SearchPage>
           if (kugouProvider.isLoading)
             const Padding(
               padding: EdgeInsets.all(AppSpacing.md),
-              child: M3ELoadingIndicator(constraints: BoxConstraints.tightFor(width: 24, height: 24)),
+              child: M3ELoadingIndicator(
+                constraints: BoxConstraints.tightFor(width: 24, height: 24),
+              ),
             ),
         ],
       ),
@@ -1056,7 +1091,9 @@ class _SearchPageState extends State<SearchPage>
           if (kugouProvider.isLoading)
             const Padding(
               padding: EdgeInsets.all(AppSpacing.md),
-              child: M3ELoadingIndicator(constraints: BoxConstraints.tightFor(width: 24, height: 24)),
+              child: M3ELoadingIndicator(
+                constraints: BoxConstraints.tightFor(width: 24, height: 24),
+              ),
             ),
         ],
       ),
@@ -1142,7 +1179,8 @@ class _SearchPageState extends State<SearchPage>
                     // 与专辑 tab 同一口径：输入法没收起时第一下只收键盘（见
                     // [_dismissImeBeforeNavigate]）。
                     if (_dismissImeBeforeNavigate()) return;
-                    AdaptiveNav.openDetail(context,
+                    AdaptiveNav.openDetail(
+                      context,
                       (_) => PlaylistPage(playlist: pl.toPlaylist()),
                     );
                   },
@@ -1153,7 +1191,9 @@ class _SearchPageState extends State<SearchPage>
           if (kugouProvider.isLoading)
             const Padding(
               padding: EdgeInsets.all(AppSpacing.md),
-              child: M3ELoadingIndicator(constraints: BoxConstraints.tightFor(width: 24, height: 24)),
+              child: M3ELoadingIndicator(
+                constraints: BoxConstraints.tightFor(width: 24, height: 24),
+              ),
             ),
           if (kugouProvider.error != null) _buildLoadMoreRetry('special'),
         ],
@@ -1269,7 +1309,10 @@ class _SearchPageState extends State<SearchPage>
     }
     return ListView.builder(
       // 同上：SongListItem 自带 10，补 6 凑 16（原 12 会变成 22）
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 6,
+        vertical: AppSpacing.sm,
+      ),
       itemCount: results.length,
       itemBuilder: (context, index) {
         return SongListItem(
@@ -1450,9 +1493,7 @@ class _SearchAlbumCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: _coverImage(colorScheme),
-              ),
+              Expanded(child: _coverImage(colorScheme)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.sm,

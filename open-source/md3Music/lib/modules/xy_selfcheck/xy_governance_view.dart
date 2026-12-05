@@ -5,6 +5,7 @@ import '../../services/xy_governance/xy_governance_store.dart';
 import '../../services/xy_governance/xy_health_matrix.dart';
 import '../../services/xy_governance/xy_platforms.dart';
 import '../../services/xy_governance/xy_resolve_tracer.dart';
+import '../../services/xy_governance/xy_source_probe.dart';
 import '../../services/xy_source/xy_imported_source_store.dart';
 
 /// [XY] 治理层可视化
@@ -32,6 +33,33 @@ class _XyGovernanceViewState extends State<XyGovernanceView> {
   void initState() {
     super.initState();
     _refresh();
+  }
+
+  /// [XY] 运行时自检（对标 ll music 的 lin_selfcheck）
+  ///
+  /// 一键验证：运行时是否就绪、装载了几个源。
+  /// 比翻日志快得多 —— 之前排查 ERR-0002/0003 都是靠读日志猜。
+  Future<void> _runSelfCheck() async {
+    final summary = await XySourceProbe.instance.quickCheck();
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('运行时自检'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            summary.describe(),
+            style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _refresh() async {
