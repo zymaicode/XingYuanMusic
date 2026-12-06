@@ -1,11 +1,11 @@
 import 'dart:async';
+import 'lin_source_validator.dart';
+import 'clock_skew_service.dart'; // [Luolin] T-047 时钟校正
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-
-import '../xy_governance/xy_source_validator.dart';
 
 /// Android 端洛林运行时：用隐藏 WebView 承载第三方落雪音源脚本。
 ///
@@ -21,16 +21,12 @@ class LinRuntime {
   WebViewController? _controller;
   bool _ready = false;
   Completer<void>? _readyCompleter;
-  final StreamController<String> _logStream =
-      StreamController<String>.broadcast();
+  final StreamController<String> _logStream = StreamController<String>.broadcast();
 
   /// callId -> 等待结果
-  final Map<String, Completer<String>> _callWaiters =
-      <String, Completer<String>>{};
-
+  final Map<String, Completer<String>> _callWaiters = <String, Completer<String>>{};
   /// JS 桥请求 reqId -> 等待 Dart 处理完
-  final Map<String, Completer<String>> _bridgePending =
-      <String, Completer<String>>{};
+  final Map<String, Completer<String>> _bridgePending = <String, Completer<String>>{};
   int _seq = 0;
 
   Stream<String> get logs => _logStream.stream;
@@ -44,21 +40,16 @@ class LinRuntime {
 
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..addJavaScriptChannel(
-        'LinBridge',
-        onMessageReceived: _handleBridgeMessage,
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageFinished: (url) => debugPrint('[LinRuntime] page finished'),
-          onWebResourceError: (error) {
-            if (error.isForMainFrame == true) {
-              debugPrint('[LinRuntime] web error: ${error.description}');
-              _fail(StateError('WebView 加载失败: ${error.description}'));
-            }
-          },
-        ),
-      );
+      ..addJavaScriptChannel('LinBridge', onMessageReceived: _handleBridgeMessage)
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageFinished: (url) => debugPrint('[LinRuntime] page finished'),
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true) {
+            debugPrint('[LinRuntime] web error: ${error.description}');
+            _fail(StateError('WebView 加载失败: ${error.description}'));
+          }
+        },
+      ));
     await controller.loadFlutterAsset('assets/lin/runtime.html');
     _controller = controller;
 
@@ -74,9 +65,7 @@ class LinRuntime {
   void _fail(Object error) {
     final c = _readyCompleter;
     if (c != null && !c.isCompleted) {
-      c.completeError(
-        error is Exception ? error : StateError(error.toString()),
-      );
+      c.completeError(error is Exception ? error : StateError(error.toString()));
     }
   }
 
@@ -147,26 +136,19 @@ class LinRuntime {
     switch (kind) {
       case 'http':
         return _bridgeHttp(args?.toString() ?? '{}');
-      case 'fetch':
-        {
-          final payload = args?.toString() ?? '{}';
-          debugPrint(
-            '[LinRuntime] fetch -> ' +
-                payload.substring(0, payload.length.clamp(0, 100)),
-          );
-          try {
-            final out = await _bridgeHttp(payload);
-            debugPrint(
-              '[LinRuntime] fetch <- ' +
-                  out.substring(0, out.length.clamp(0, 150)),
-            );
-            return out;
-          } catch (e, st) {
-            debugPrint('[LinRuntime] fetch !! $e');
-            debugPrint('$st'.substring(0, 200));
-            rethrow;
-          }
+      case 'fetch': {
+        final payload = args?.toString() ?? '{}';
+        debugPrint('[LinRuntime] fetch -> ' + payload.substring(0, payload.length.clamp(0, 100)));
+        try {
+          final out = await _bridgeHttp(payload);
+          debugPrint('[LinRuntime] fetch <- ' + out.substring(0, out.length.clamp(0, 150)));
+          return out;
+        } catch (e, st) {
+          debugPrint('[LinRuntime] fetch !! $e');
+          debugPrint('$st'.substring(0, 200));
+          rethrow;
         }
+      }
       case 'md5':
         return _cryptoOp('md5', data: args?.toString() ?? '');
       case 'aesEncrypt':
@@ -181,27 +163,20 @@ class LinRuntime {
   }
 
   /// 调宿主 Rust 服务的 /lin/crypto（纯计算，不联网）
-  Future<String> _cryptoOp(
-    String op, {
-    String data = '',
-    String key = '',
-    String iv = '',
-  }) async {
+  Future<String> _cryptoOp(String op, {String data = '', String key = '', String iv = ''}) async {
     if (kugouApiBaseUrl.isEmpty) {
       throw StateError('宿主 Rust 服务地址未设置（LinRuntime.kugouApiBaseUrl）');
     }
     final params = <String, String>{'op': op, 'data': data};
     if (key.isNotEmpty) params['key'] = key;
     if (iv.isNotEmpty) params['iv'] = iv;
-    final resp = await _bridgeHttp(
-      jsonEncode({
-        'url': '${kugouApiBaseUrl}/lin/crypto',
-        'method': 'POST',
-        'headers': {'content-type': 'application/json'},
-        'body': jsonEncode(params),
-        'timeout': 10000,
-      }),
-    );
+    final resp = await _bridgeHttp(jsonEncode({
+      'url': '${kugouApiBaseUrl}/lin/crypto',
+      'method': 'POST',
+      'headers': {'content-type': 'application/json'},
+      'body': jsonEncode(params),
+      'timeout': 10000,
+    }));
     final decoded = jsonDecode(resp) as Map<String, dynamic>;
     final bodyText = decoded['body']?.toString() ?? '{}';
     Map<String, dynamic> body;
@@ -230,51 +205,41 @@ class LinRuntime {
     final payload = jsonDecode(payloadJson) as Map<String, dynamic>;
     final url = payload['url']?.toString() ?? '';
     final method = (payload['method']?.toString() ?? 'GET').toUpperCase();
-    final timeoutMs = (payload['timeout'] is num)
-        ? (payload['timeout'] as num).toInt()
-        : 60000;
+    final timeoutMs = (payload['timeout'] is num) ? (payload['timeout'] as num).toInt() : 60000;
     final headers = <String, String>{};
     final rawHeaders = payload['headers'];
     if (rawHeaders is Map) {
       rawHeaders.forEach((k, v) => headers[k.toString()] = v.toString());
     }
 
-    final client = HttpClient()
-      ..connectionTimeout = Duration(milliseconds: timeoutMs);
+    // [Luolin] T-045 沙箱网络护栏（TRD §22.3）：
+    //   ① 协议审计：http 记录但不拦截（kg/kw 搜索接口原生是 http，强制会打死搜索）；
+    //   ② 禁止回环/内网/链路本地（防脚本探测本机服务与云元数据 169.254.169.254）。
+    // 拦截结果以 403 空体返回给脚本，脚本按其自身逻辑报错，不影响宿主。
+    // 裁决集中在 LinSourceValidator.networkBlockReason（可单测），此处只做拦截落地。
+    final blockReason = LinSourceValidator.networkBlockReason(url, hostApiBaseUrl: kugouApiBaseUrl);
+    if (blockReason != null) {
+      debugPrint('[LinRuntime] fetch 拒绝：$blockReason  $url');
+      final code = blockReason == 'bad url' ? 400 : 403;
+      return jsonEncode(<String, dynamic>{'statusCode': code, 'statusMessage': blockReason, 'headers': <String,String>{}, 'bytes': 0, 'body': '', 'bodyBase64': ''});
+    }
+    final guardUri = Uri.parse(url);
+    // 协议：实测 kg/kw 的搜索接口本身就是 http（search.kuwo.cn、songsearch.kugou.com），
+    // 若强制 HTTPS 会直接打死这两个平台的搜索（真机实测拦截 36 次）。
+    // 故只记录不拦截；真正的安全边界是下面的内网/回环拦截。TRD §22.3 该条已修订。
+    if (guardUri.scheme.toLowerCase() == 'http') {
+      debugPrint('[LinRuntime] fetch 明文 http（放行，仅记录）${guardUri.host}');
+    }
+
+    final client = HttpClient()..connectionTimeout = Duration(milliseconds: timeoutMs);
     if (debugProxyUrl.isNotEmpty) {
       final proxy = Uri.parse(debugProxyUrl);
       client.findProxy = (uri) => 'PROXY ${proxy.host}:${proxy.port}';
       debugPrint('[LinRuntime] using proxy $debugProxyUrl for $url');
     }
     try {
-      // [XY] 网络目标护栏：阻止源脚本访问内网
-      //
-      // 源脚本跑在 WebView，通过本桥出网。不加限制的话恶意脚本可以：
-      //   fetch('http://127.0.0.1:8080/admin')      打本地服务
-      //   fetch('http://192.168.1.1/config')        打路由器
-      //   fetch('http://169.254.169.254/...')       打云元数据
-      //
-      // 豁免：宿主自己的 kugou_api_server（127.0.0.1:5xxxx）
-      final blockReason = XySourceValidator.networkBlockReason(
-        url,
-        hostApiBaseUrl: kugouApiBaseUrl,
-      );
-      if (blockReason != null) {
-        debugPrint('[LinRuntime] 拦截: ' + blockReason);
-        return jsonEncode({
-          'statusCode': 403,
-          'statusMessage': 'Blocked',
-          'headers': <String, String>{},
-          'bytes': 0,
-          'body': blockReason,
-          'bodyBase64': '',
-        });
-      }
-
       final uri = Uri.parse(url);
-      final req = await client
-          .openUrl(method, uri)
-          .timeout(Duration(milliseconds: timeoutMs));
+      final req = await client.openUrl(method, uri).timeout(Duration(milliseconds: timeoutMs));
       headers.forEach((k, v) {
         try {
           req.headers.set(k, v);
@@ -288,14 +253,11 @@ class LinRuntime {
         req.add(bytes);
       }
       final resp = await req.close().timeout(Duration(milliseconds: timeoutMs));
-      final respBytes = await resp.fold<List<int>>(
-        <int>[],
-        (p, e) => p..addAll(e),
-      );
+      final respBytes = await resp.fold<List<int>>(<int>[], (p, e) => p..addAll(e));
       final respHeaders = <String, String>{};
-      resp.headers.forEach(
-        (name, values) => respHeaders[name] = values.join(', '),
-      );
+      resp.headers.forEach((name, values) => respHeaders[name] = values.join(', '));
+      // [Luolin] T-047：用服务端 Date 头校正本地时钟（直链有效期判断依赖它）
+      ClockSkewService.instance.calibrateFromHeaders(respHeaders);
       // 两条**同时**返回：
       //   body        文本（.text()/.json() 用）
       //   bodyBase64  原始字节（musicSdk 走 Buffer.from(await res.arrayBuffer())，必须有）
@@ -314,23 +276,44 @@ class LinRuntime {
     }
   }
 
+  // [Luolin] T-045 沙箱宽限期（TRD §22.3）：单脚本调用频率上限 + 超限冷却。
+  // 目的：脚本狂发请求时不拖垮宿主（合约脚本正常取链远低于此阈值）。
+  // 未实现项：内存上限——Dart 侧无法对 WebView JS 堆做硬限制（已在 TRD 标注）。
+  static const int _maxCallsPerWindow = 120;
+  static const Duration _callWindow = Duration(minutes: 1);
+  static const Duration _throttleCooldown = Duration(seconds: 20);
+  final Map<String, int> _winCalls = <String, int>{};
+  final Map<String, DateTime> _winStart = <String, DateTime>{};
+  final Map<String, DateTime> _throttledUntil = <String, DateTime>{};
+
+  /// 是否放行本次脚本调用；超限则设置冷却并返回 false。
+  bool _allowScriptCall(String id) {
+    final now = DateTime.now();
+    final until = _throttledUntil[id];
+    if (until != null && now.isBefore(until)) return false;
+    final start = _winStart[id];
+    if (start == null || now.difference(start) > _callWindow) {
+      _winStart[id] = now;
+      _winCalls[id] = 1;
+      return true;
+    }
+    final n = (_winCalls[id] ?? 0) + 1;
+    _winCalls[id] = n;
+    if (n > _maxCallsPerWindow) {
+      _throttledUntil[id] = now.add(_throttleCooldown);
+      debugPrint('[LinRuntime] 脚本 $id 调用超限，冷却 ${_throttleCooldown.inSeconds}s');
+      return false;
+    }
+    return true;
+  }
+
   /// 通过 callId 等待 JS 回传结果
   Future<Map<String, dynamic>> _call(String jsCall) async {
     await ensureReady();
     final callId = 'c${++_seq}';
     final completer = Completer<String>();
     _callWaiters[callId] = completer;
-    // [XY] runJavaScript 本身可能永久阻塞（实测 changqing 源卡死主 isolate）。
-    // 原实现只给 completer 加超时，runJavaScript 没保护 -> 整页卡住。
-    await _controller!
-        .runJavaScript(jsCall.replaceFirst('__CALLID__', jsonEncode(callId)))
-        .timeout(
-          const Duration(seconds: 8),
-          onTimeout: () {
-            _callWaiters.remove(callId);
-            throw TimeoutException('runJavaScript 阻塞超时: ' + jsCall.toString());
-          },
-        );
+    await _controller!.runJavaScript(jsCall.replaceFirst('__CALLID__', jsonEncode(callId)));
     final payload = await completer.future.timeout(
       const Duration(seconds: 30),
       onTimeout: () {
@@ -345,11 +328,7 @@ class LinRuntime {
     return {'ok': false, 'error': 'non-json payload: $payload'};
   }
 
-  Future<Map<String, dynamic>> loadScript(
-    String id,
-    String script, {
-    Map<String, String>? info,
-  }) {
+  Future<Map<String, dynamic>> loadScript(String id, String script, {Map<String, String>? info}) {
     final infoJson = jsonEncode(info ?? const <String, String>{});
     return _call(
       '__linLoadScript(${jsonEncode(id)}, ${jsonEncode(script)}, ${jsonEncode(infoJson)}, __CALLID__)',
@@ -359,12 +338,17 @@ class LinRuntime {
   Future<Map<String, dynamic>> init(String id) =>
       _call('__linInit(${jsonEncode(id)}, __CALLID__)');
 
-  Future<Map<String, dynamic>> dispatch(
-    String id,
-    Map<String, dynamic> msg,
-  ) => _call(
-    '__linDispatch(${jsonEncode(id)}, ${jsonEncode(jsonEncode(msg))}, __CALLID__)',
-  );
+  Future<Map<String, dynamic>> dispatch(String id, Map<String, dynamic> msg) {
+    // [Luolin] T-045：沙箱频率护栏（超限直接返回失败，不进入 JS 执行）
+    if (!_allowScriptCall(id)) {
+      return Future<Map<String, dynamic>>.value(<String, dynamic>{
+        'ok': false,
+        'error': '该脚本调用过于频繁，已暂时限制（${_throttleCooldown.inSeconds}s 后恢复）',
+      });
+    }
+    return _call('__linDispatch(${jsonEncode(id)}, ${jsonEncode(jsonEncode(msg))}, __CALLID__)');
+  }
+
 
   /// 诊断：在 JS 环境里发一次 fetch 并回传响应体头部。
   Future<Map<String, dynamic>> probeFetch(String url) =>
@@ -373,14 +357,10 @@ class LinRuntime {
   /// 诊断：读取最近一次 Buffer.from 的入参特征（定位跨 realm 问题）。
   Future<Map<String, dynamic>> probeBufDiag() async {
     await ensureReady();
-    final raw = await _controller!.runJavaScriptReturningResult(
-      '__linBufDiag()',
-    );
+    final raw = await _controller!.runJavaScriptReturningResult('__linBufDiag()');
     var text = raw;
     if (text is String && text.startsWith('"') && text.endsWith('"')) {
-      try {
-        text = jsonDecode(text);
-      } catch (_) {}
+      try { text = jsonDecode(text); } catch (_) {}
     }
     if (text is String) {
       try {
@@ -395,14 +375,10 @@ class LinRuntime {
   /// 诊断（同步）：检查 bundle 里 kg 模块的结构，不解网络。
   Future<Map<String, dynamic>> probeKgShape() async {
     await ensureReady();
-    final raw = await _controller!.runJavaScriptReturningResult(
-      '__linKbShape()',
-    );
+    final raw = await _controller!.runJavaScriptReturningResult('__linKbShape()');
     var text = raw;
     if (text is String && text.startsWith('"') && text.endsWith('"')) {
-      try {
-        text = jsonDecode(text);
-      } catch (_) {}
+      try { text = jsonDecode(text); } catch (_) {}
     }
     if (text is String) {
       try {
@@ -431,58 +407,32 @@ class LinRuntime {
     String keyword, {
     int page = 1,
     int limit = 30,
-  }) => _call(
-    '__linSearch(' +
-        jsonEncode(platform) +
-        ', ' +
-        jsonEncode(keyword) +
-        ', ' +
-        page.toString() +
-        ', ' +
-        limit.toString() +
-        ', __CALLID__)',
-  );
 
-  /// [XY] 搜索歌单（WebView 调 bundle 的 searchPlaylist）。
-  Future<Map<String, dynamic>> playlistSearch(
-    String platform,
-    String keyword, {
-    int page = 1,
-    int limit = 20,
-  }) => _call(
-    '__linPlaylistSearch(' +
-        jsonEncode(platform) +
-        ', ' +
-        jsonEncode(keyword) +
-        ', ' +
-        page.toString() +
-        ', ' +
-        limit.toString() +
-        ', __CALLID__)',
-  );
+  }) =>
+      _call(
+        '__linSearch(' +
+            jsonEncode(platform) + ', ' +
+            jsonEncode(keyword) + ', ' +
+            page.toString() + ', ' +
+            limit.toString() + ', __CALLID__)',
+      );
 
   /// [Luolin] 智能导入：解析第三方歌单（WebView 调落雪 songList）。
-  Future<Map<String, dynamic>> getPlaylist(String platform, String id) => _call(
-    '__linSongList(' +
-        jsonEncode(platform) +
-        ', ' +
-        jsonEncode(id) +
-        ', __CALLID__)',
-  );
+  Future<Map<String, dynamic>> getPlaylist(String platform, String id) =>
+      _call('__linSongList(' + jsonEncode(platform) + ', ' + jsonEncode(id) + ', __CALLID__)');
 
+  /// [Luolin] 歌单搜索（各平台 songList.search）。
+  Future<Map<String, dynamic>> searchPlaylists(String platform, String keyword,
+      {int page = 1, int limit = 20}) async {
+    return _call('__linPlaylistSearch(' + jsonEncode(platform) + ', ' +
+        jsonEncode(keyword) + ', ' + page.toString() + ', ' + limit.toString() +
+        ', __CALLID__)');
+  }
   /// [Luolin] 补取封面（落雪搜索结果常无img字段）。
-  Future<String?> getPic(
-    String platform,
-    Map<String, dynamic> musicInfo,
-  ) async {
+  Future<String?> getPic(String platform, Map<String, dynamic> musicInfo) async {
     try {
-      final res = await _call(
-        '__linPic(' +
-            jsonEncode(platform) +
-            ', ' +
-            jsonEncode(musicInfo) +
-            ', __CALLID__)',
-      );
+      final res = await _call('__linPic(' + jsonEncode(platform) + ', ' +
+          jsonEncode(musicInfo) + ', __CALLID__)');
       if (res['ok'] == true && res['url'] != null) return res['url'].toString();
     } catch (_) {}
     return null;

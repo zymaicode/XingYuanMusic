@@ -155,6 +155,36 @@ class XySearchCache {
   }
 
   /// 缓存条目数（调试用）。
+  /// [XY] 清理过期缓存文件（供统一清扫入口调用）。
+  ///
+  /// 原来只有 _evictIfNeeded 在写入时淘汰**数量**，
+  /// 过期文件从不主动删除——用户不搜索就一直躺着。
+  Future<int> purgeExpired() async {
+    try {
+      final d = await _dir();
+      if (!await d.exists()) return 0;
+      final now = DateTime.now();
+      var removed = 0;
+      await for (final e in d.list()) {
+        if (e is! File) continue;
+        try {
+          final stat = await e.stat();
+          if (now.difference(stat.modified) > _ttl) {
+            await e.delete();
+            removed++;
+          }
+        } catch (_) {}
+      }
+      if (removed > 0) {
+        debugPrint('[XySearchCache] 清理过期 ' + removed.toString() + ' 条');
+      }
+      return removed;
+    } catch (e) {
+      debugPrint('[XySearchCache] 清扫失败: ' + e.toString());
+      return 0;
+    }
+  }
+
   Future<int> count() async {
     try {
       final dir = await _dir();

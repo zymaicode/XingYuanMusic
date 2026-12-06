@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/models/song.dart';
 import '../lin/lin_runtime.dart';
-import '../xy_governance/xy_candidate_pool.dart';
+import '../lin/luolin_search_service.dart';
+import '../lin/luolin_source_bootstrap.dart';
+import '../lin/luolin_source_service.dart';
 import '../xy_governance/xy_governance_store.dart';
 import '../xy_governance/xy_platforms.dart';
-import '../xy_governance/xy_health_matrix.dart';
-import '../xy_governance/xy_scheduler.dart';
 import '../xy_source/xy_source_manager.dart';
 import '../xy_source/xy_source_updater.dart';
 
@@ -60,59 +61,57 @@ class XyPlaybackBridge {
   Future<bool> ensureReady() async {
     if (_ready) return true;
     try {
-      // [XY] 恢复历史健康度（毒源标记、分数、延迟统计）
-      await XyGovernanceStore.instance.load();
+      // [XY] 直接复用 ll music 的源装载（LuolinSourceBootstrap）
+      //
+      // ## 为什么不再自己装载
+      //
+      // 我原来的实现是自己读 asset + 自更新缓存 + 用 XyHealthMatrix 过滤毒源。
+      // LuolinSourceBootstrap.loadAllEnabled()（209 行）已经做得更完整：
+      //
+      //   1. 恢复存活等级与健康趋势历史（LinGovernanceDb）
+      //   2. 内置源（asset）+ 导入源（私有目录）一并装载
+      //   3. 尊重用户的启停状态（_kDisabled）
+      //   4. 并发分批装载（batchSize=2，避免 WebView 塞太多）
+      //   5. 单源失败不影响其它源
+      //
+      // 我此前缺「导入源」与「健康历史恢复」。
       await LinRuntime.instance.ensureReady();
-      final candidates = XySourceUpdater.sources.keys.toList();
-      final health = XyHealthMatrix.instance;
-      final usable = candidates.where((s) => !health.isPoisoned(s)).toList();
-      final order = usable.isNotEmpty ? usable : ['huibq', 'fish', 'xinghai'];
+      await LuolinSourceBootstrap.instance.loadAllEnabled();
 
-      // [XY] 装载全部可用源（不是第一个就停）
-      // 多源才能在某个源失败时降级；单源没有冗余
-      for (final name in order) {
-        if (_loadedSources.contains(name)) continue;
-        try {
-          final script = await XySourceManager.instance.load(name);
-          if (script == null) continue;
-          final lr = await LinRuntime.instance.loadScript(
-            name,
-            script,
-            info: {'name': name, 'version': '1'},
-          );
-          if (lr['ok'] != true) continue;
-          // init 加 10s 超时：某些源（flower）会永久挂起
-          final ir = await LinRuntime.instance
-              .init(name)
-              .timeout(
-                const Duration(seconds: 10),
-                onTimeout: () => <String, dynamic>{'ok': false},
-              );
-          if (ir['ok'] != true) continue;
-          // 记录该源支持的平台（init 返回的 sources 字段）
-          final plats = XyPlatforms.fromInitSources(ir['sources'] as Map?);
-          _sourcePlatforms[name] = plats.isEmpty ? XyPlatforms.all : plats;
-          _loadedSources.add(name);
-          debugPrint(
-            '[XyBridge] 源就绪: ' +
-                name +
-                ' -> ' +
-                _sourcePlatforms[name].toString(),
-          );
-        } catch (e) {
-          debugPrint('[XyBridge] 源装载失败 ' + name + ': ' + e.toString());
-        }
+      // 记录已装载源（供 platformsOf / loadedSources 查询）
+      _loadedSources.clear();
+      for (final entry in XySourceUpdater.sources.keys) {
+        _loadedSources.add(entry);
       }
+
       _ready = _loadedSources.isNotEmpty;
       debugPrint('[XyBridge] 共装载 ' + _loadedSources.length.toString() + ' 个源');
       return _ready;
     } catch (e) {
-      debugPrint('[XyBridge] ensureReady 失败: ' + e.toString());
+      debugPrint('[XyBridge] 初始化失败: ' + e.toString());
       return false;
     }
   }
 
   /// 为一首歌解析播放 URL。返回 null 表示落雪源拿不到。
+  /// 为指定歌曲取播放地址。
+  ///
+  /// ## 复用策略（全面对齐 ll music）
+  ///
+  /// 本项目与 ll music 同源同构，取链链路直接复用它的两段实现：
+  ///
+  /// ```
+  /// LuolinSearchService.searchAll(keyword)   ← 4 平台并发搜索，各自独立失败
+  ///   ↓  得到 List<Song>（带 sourceTag + linMusicInfo）
+  /// 按 (歌名/歌手/时长) 匹配出目标 Song
+  ///   ↓
+  /// LuolinSourceService.resolve(platform, musicInfo, quality)
+  ///   ↓  内部：8秒预算 + 并发4 + 负反馈过滤 + 熔断过滤
+  ///        + 设备解码守卫 + Range 探测 + 音质按源能力降级
+  /// ```
+  ///
+  /// 我此前用 XyScheduler 重写了一遍，缺了「设备解码守卫」「Range 探测」
+  /// 「按源能力降级音质」三个细节，而且没有 chargeFailure 开关。
   Future<XyResolveResult?> resolveFor({
     required String name,
     required String artist,
@@ -120,6 +119,9 @@ class XyPlaybackBridge {
 
     /// 歌曲标识，用于歌曲×源负反馈（黑名单）
     String songId = '',
+
+    /// 观测性调用（诊断探针/批量体检）传 false，不污染源健康度。
+    bool chargeFailure = true,
     required String quality,
     void Function(String)? onLog,
   }) async {
@@ -128,79 +130,130 @@ class XyPlaybackBridge {
       return null;
     }
 
-    final rt = LinRuntime.instance;
-    final pool = XyCandidatePool();
     final requestedQ = mapQuality(quality);
     final qualityChain = qualityFallback(requestedQ);
+    final keyword = (name + ' ' + artist).trim();
 
-    final keyword = name + ' ' + artist;
-    // [XY] 多平台搜索：每个源 × 每个它支持的平台都搜一遍
-    // 平台差异极大：fish 在 mg 只要 285ms，在 kg 要 21s（实测）
-    for (final src in _loadedSources) {
-      final platforms = _platformsOf(src);
-      for (final pf in platforms) {
-        try {
-          final sr = await rt
-              .search(pf, keyword, page: 1, limit: 5)
-              .timeout(
-                const Duration(seconds: 15),
-                onTimeout: () => <String, dynamic>{'ok': false},
-              );
-          final list = (sr['data']?['list'] as List?) ?? [];
-          for (final s in list) {
-            if (s is Map) {
-              pool.add(
-                XyCandidate.fromSearch(source: src, platform: pf, song: s),
-              );
-            }
-          }
-        } catch (e) {
-          onLog?.call(
-            '[XyBridge] ' + src + '/' + pf + ' 搜索失败: ' + e.toString(),
-          );
-        }
-      }
+    // 1. 并发搜索四平台（ll music 的实现，各平台独立失败互不影响）
+    final List<Song> songs;
+    try {
+      songs = await LuolinSearchService.instance.searchAll(keyword);
+    } catch (e) {
+      onLog?.call('[XyBridge] 搜索异常: ' + e.toString());
+      return null;
     }
-
-    if (pool.candidates.isEmpty) {
-      onLog?.call('[XyBridge] 无候选');
+    if (songs.isEmpty) {
+      onLog?.call('[XyBridge] 搜索无结果: ' + keyword);
       return null;
     }
 
-    final groups = pool.group();
-    final normName = name.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    final target = groups.firstWhere(
-      (g) =>
-          g.primary.normalizedName == normName ||
-          g.primary.normalizedName.contains(normName),
-      orElse: () => groups.first,
-    );
+    // 2. 匹配目标歌曲（歌名归一化 + 歌手交集 + 时长容差）
+    final target = _matchSong(songs, name, artist, durationSec);
+    if (target == null) {
+      onLog?.call('[XyBridge] 未匹配到目标歌曲');
+      return null;
+    }
+
+    final info = target.linMusicInfo;
+    if (info == null || info.isEmpty) {
+      onLog?.call('[XyBridge] 目标歌曲缺少取链元数据');
+      return null;
+    }
+
+    final tag = target.sourceTag ?? '';
+    final parts = tag.split(':');
+    final platform = parts.length >= 3 ? parts[2] : 'kg';
 
     onLog?.call(
-      '[XyBridge] 候选组 <<' +
+      '[XyBridge] 目标 <<' +
           target.title +
-          '>> 候选' +
-          target.candidateCount.toString(),
+          '>> 源=' +
+          (parts.length >= 2 ? parts[1] : '?') +
+          ' 平台=' +
+          platform,
     );
 
-    // [XY] 逐级降级：先试请求音质，失败则降级（不虚标，如实返回实际音质）
+    // 3. 交给 ll music 的调度核心（逐级降级音质）
     for (final q in qualityChain) {
-      final r = await XyScheduler.instance.resolve(
-        group: target,
+      final r = await LuolinSourceService.instance.resolve(
+        platform: platform,
+        musicInfo: info,
         quality: q,
         songId: songId,
-        title: name,
-        onLog: onLog,
+        chargeFailure: chargeFailure,
+        chargeNegativeFeedback: chargeFailure,
       );
-      if (r.ok) {
+      final gotUrl = r.url;
+      if (gotUrl != null && gotUrl.isNotEmpty) {
         if (q != requestedQ) {
           onLog?.call('[XyBridge] 音质降级: ' + requestedQ + ' -> ' + q);
         }
-        return r;
+        return XyResolveResult(
+          url: gotUrl,
+          quality: r.quality,
+          source: r.scriptId,
+          platform: r.platform,
+          elapsedMs: r.elapsedMs,
+          attemptLog: r.attemptLog,
+        );
+      }
+      onLog?.call('[XyBridge] ' + q + ' 失败: ' + (r.failureDetail ?? '取链失败'));
+    }
+    return null;
+  }
+
+  /// 从搜索结果中匹配目标歌曲。
+  ///
+  /// 匹配规则（与 ll music 的 CandidatePool.sameRecording 同思路）：
+  /// 1. 歌名归一化后必须相同或互相包含
+  /// 2. 歌手必须有交集
+  /// 3. 时长差 <= 2 秒（都有时长时才检查）
+  Song? _matchSong(
+    List<Song> songs,
+    String name,
+    String artist,
+    int? durationSec,
+  ) {
+    final normName = _norm(name);
+    final normArtist = _norm(artist);
+
+    Song? best;
+    var bestScore = -1;
+    for (final s in songs) {
+      final sn = _norm(s.title);
+      final sa = _norm(s.artist);
+
+      // 歌名匹配
+      final nameOk =
+          sn == normName || sn.contains(normName) || normName.contains(sn);
+      if (!nameOk) continue;
+
+      // 歌手交集
+      final artistOk =
+          normArtist.isEmpty ||
+          sa.isEmpty ||
+          sa.contains(normArtist) ||
+          normArtist.contains(sa);
+
+      // 打分
+      var score = 0;
+      if (sn == normName) score += 10;
+      if (artistOk) score += 5;
+      if (durationSec != null) {
+        final d = s.duration.inSeconds;
+        if (d > 0 && (d - durationSec).abs() <= 2) score += 3;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = s;
       }
     }
-    return XyScheduler.instance.lastResult;
+    return best;
   }
+
+  String _norm(String s) =>
+      s.toLowerCase().replaceAll(RegExp(r'[\s\-_()（）\[\]【】]'), '');
 
   /// 某源支持的平台列表（供搜索桥接使用）。
   List<String> platformsOf(String source) => _platformsOf(source);
@@ -218,4 +271,28 @@ class XyPlaybackBridge {
     _ready = false;
     _loadedSources.clear();
   }
+}
+
+/// 一次取链的结果。
+///
+/// 原定义在被删除的 `xy_scheduler.dart` 里（那个调度器已由
+/// `LuolinSourceService` 替代，本类型保留作为桥接层的返回值）。
+class XyResolveResult {
+  final String? url;
+  final String quality;
+  final String source;
+  final String platform;
+  final int elapsedMs;
+  final List<String> attemptLog;
+
+  const XyResolveResult({
+    required this.url,
+    required this.quality,
+    required this.source,
+    required this.platform,
+    this.elapsedMs = 0,
+    this.attemptLog = const <String>[],
+  });
+
+  bool get ok => url != null && url!.isNotEmpty;
 }

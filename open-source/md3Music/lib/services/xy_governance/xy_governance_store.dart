@@ -1,168 +1,57 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
-import 'xy_format_guard.dart';
-import 'xy_health_matrix.dart';
-import 'xy_source_blocklist.dart';
+import '../lin/lin_source_blocklist.dart';
+import '../lin/lin_format_guard.dart';
 
-/// [XY] 治理层持久化
+/// [XY] 治理层启动预热 —— **薄委托层**
 ///
-/// ## 为什么必须持久化
+/// ## 全面复用 ll music
 ///
-/// 健康度矩阵只在内存里的话：
-///   1. 每次重启所有历史归零 —— 毒源（如 changqing）会被反复尝试，每次卡死
-///   2. 用户永远学不到「哪个源好用」—— 每次都是白纸
+/// 我原来的实现是自己写 `health.json` 持久化健康度矩阵。
+/// ll music 的 `LinGovernanceDb`（179 行，SQLite）已经做得更完整：
 ///
-/// 持久化之后：
-///   - 好的源越用越靠前
-///   - 毒源一次标记，永久跳过
+/// | 能力 | 我原来的 | ll music 的 |
+/// | --- | --- | --- |
+/// | 健康度持久化 | ✅ 自写 JSON | ✅ SQLite |
+/// | 健康趋势历史 | ❌ | ✅ `loadHealthHistory` |
+/// | **直链缓存** | ❌ | ✅ `getCachedUrl`（25分钟 TTL + 提前60秒续期） |
+/// | 存活等级 | ❌ | ✅ `saveLevel/loadInto` |
 ///
-/// ## 文件位置
-///
-/// `<AppSupport>/xy_governance/health.json`
-///
-/// ## 写入策略
-///
-/// - 内存更新立即生效（不加锁，不阻塞播放）
-/// - 磁盘写入 **防抖 3 秒**（避免每次取址都写盘）
-/// - App 退出时强制 flush
+/// 所以我这个文件现在只负责「启动时预热各模块」，不再自己管持久化。
 ///
 /// ## 可逆性
-/// 删除本文件 + 移除 load/markDirty 调用 = 回到纯内存。
+/// 删本文件 + 移除 load/markDirty 调用 = 回到无预热。
 class XyGovernanceStore {
   XyGovernanceStore._();
   static final XyGovernanceStore instance = XyGovernanceStore._();
 
-  static const String _subDir = 'xy_governance';
-  static const String _fileName = 'health.json';
-  static const Duration _debounce = Duration(seconds: 3);
-
-  Timer? _writeTimer;
   bool _loaded = false;
 
-  final XyHealthMatrix _matrix = XyHealthMatrix.instance;
-
-  /// 启动时调用：从磁盘恢复健康度。
+  /// 启动预热：加载各模块的持久化状态。
+  ///
+  /// 由 `XyPlaybackBridge.ensureReady()` 在首次取链前调用。
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
-
-    // [XY] 主动探活 Rust（不依赖业务数据积累）
-    XyHealthMatrix.warmUp();
-    // [XY] 预热解码能力快照（fail-open：无快照则全部放行）
-    await XyFormatGuard.instance.warmUp();
-    // [XY] 加载歌曲×源负反馈
-    await XySourceBlocklist.instance.load();
     try {
-      final f = await _file();
-      if (!await f.exists()) {
-        debugPrint('[XyGov] 无历史数据，从零开始');
-        return;
-      }
-      final text = await f.readAsString();
-      if (text.isEmpty) return;
-      final json = jsonDecode(text);
-      if (json is Map<String, dynamic>) {
-        _matrix.restore(json);
-        // [XY] 校验历史毒源标记：如果有成功记录却仍被标记毒源，说明是旧逻辑残留，自动解除
-        _selfHealPoisoned();
-        debugPrint('[XyGov] 已恢复健康度');
-      }
+      // 歌曲×源负反馈
+      await LinSourceBlocklist.instance.load();
     } catch (e) {
-      debugPrint('[XyGov] 加载失败（忽略）: ' + e.toString());
+      debugPrint('[XyGovernance] 加载负反馈失败: ' + e.toString());
+    }
+    try {
+      // 设备解码能力快照（fail-open：无快照则全部放行）
+      await LinFormatGuard.warmUp();
+    } catch (e) {
+      debugPrint('[XyGovernance] 预热解码能力失败: ' + e.toString());
     }
   }
 
-  /// 自愈：清理不合理的毒源标记。
-  ///
-  /// 判定依据：如果某源有任何 (源×平台) 组合存在成功记录（ok > 0），
-  /// 却仍在 poisoned 集合里，说明是旧版永久毒化逻辑的残留 —— 解除。
-  ///
-  /// 正常情况：永久毒化只应在源完全不可用时出现，不该有成功记录。
-  void _selfHealPoisoned() {
-    try {
-      final json = _matrix.export();
-      final poisoned = (json['poisoned'] as List?) ?? [];
-      if (poisoned.isEmpty) return;
-
-      final cells = json['cells'] as Map? ?? {};
-      final healed = <String>[];
-      for (final src in poisoned) {
-        final name = src.toString();
-        var hasSuccess = false;
-        for (final key in cells.keys) {
-          if (key.toString().startsWith(name + '|')) {
-            final c = cells[key] as Map?;
-            if (((c?['ok'] as num?)?.toInt() ?? 0) > 0) {
-              hasSuccess = true;
-              break;
-            }
-          }
-        }
-        if (hasSuccess) {
-          _matrix.clearPoison(name);
-          healed.add(name);
-        }
-      }
-      if (healed.isNotEmpty) {
-        debugPrint('[XyGov] 自愈：解除误标记的毒源 ' + healed.join(', '));
-        unawaited(flush());
-      }
-    } catch (e) {
-      debugPrint('[XyGov] 自愈失败: ' + e.toString());
-    }
-  }
-
-  /// 标记有变更，触发防抖写盘。
+  /// 兼容旧调用点：健康度已由 `LuolinSourceService` 内部管理，无需额外标记。
   void markDirty() {
-    _writeTimer?.cancel();
-    _writeTimer = Timer(_debounce, () {
-      unawaited(flush());
-    });
-  }
-
-  /// 立即写盘（App 退出前调用）。
-  Future<void> flush() async {
-    _writeTimer?.cancel();
-    _writeTimer = null;
-    try {
-      final f = await _file();
-      final parent = f.parent;
-      if (!await parent.exists()) await parent.create(recursive: true);
-      await f.writeAsString(jsonEncode(_matrix.export()));
-      debugPrint('[XyGov] 已保存');
-    } catch (e) {
-      debugPrint('[XyGov] 保存失败: ' + e.toString());
-    }
-  }
-
-  /// 清除历史（调试/重置用）。
-  Future<void> clear() async {
-    try {
-      final f = await _file();
-      if (await f.exists()) await f.delete();
-      debugPrint('[XyGov] 已清除');
-    } catch (e) {
-      debugPrint('[XyGov] 清除失败: ' + e.toString());
-    }
-  }
-
-  Future<File> _file() async {
-    final base = await getApplicationSupportDirectory();
-    return File(base.path + '/' + _subDir + '/' + _fileName);
-  }
-
-  /// 治理层摘要（设置页展示用）。
-  String summary() {
-    final lines = _matrix
-        .dump()
-        .split('\n')
-        .where((l) => l.trim().isNotEmpty)
-        .toList();
-    return lines.isEmpty ? '暂无数据' : lines.join('\n');
+    // 空实现：ll music 的健康度写在 LinSourceHealth 对象里，
+    // 持久化由 LinGovernanceDb 负责，不需要调用方标记。
   }
 }
