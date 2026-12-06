@@ -1,15 +1,9 @@
 import 'dart:async';
 
-import '../../core/build_flags.dart';
-import '../../core/glass/glass_mode.dart';
-import '../../core/glass/glass_style.dart';
-import '../../core/glass/glass_search_glyphs.dart';
 import '../../core/layout/adaptive_navigator.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dpad/dpad.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
-import '../../widgets/app_empty_state.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:m3e_core/m3e_core.dart';
@@ -29,13 +23,8 @@ import '../../providers/player_provider.dart';
 import '../../services/kugou_api/cloud_song_mapper.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
 import '../../services/kugou_api/kugou_models.dart';
-import '../../widgets/glass/glass_controls.dart';
-import '../../widgets/glass/glass_dialog.dart';
-import '../../widgets/glass/glass_dock_crop.dart';
-import '../../widgets/glass/glass_top_mask.dart';
 import '../../widgets/pinchable_grid_view.dart';
 import '../../widgets/playlist_cover_hero.dart';
-import '../../widgets/scroll_aware_app_bar.dart';
 import '../../widgets/song_list_item.dart';
 import '../album/album_detail_page.dart';
 import '../artist/artist_detail_page.dart';
@@ -44,6 +33,12 @@ import '../player/secondary_mini_player.dart';
 import 'explore_sections.dart';
 import 'hot_search_board_card.dart';
 import 'search_section_header.dart';
+import '../../services/lin/luolin_search_service.dart';
+import '../../services/lin/luolin_source_service.dart';
+import '../../services/lin/search_interaction_policy.dart'; // [Luolin] T-056
+import '../../services/lin/unplayable_reason.dart'; // [Luolin] T-056 原因标签 // [Luolin] 双源并列搜索
+import '../../services/lin/lin_runtime.dart'; // [Luolin] 搜索结果封面补取
+import '../../data/repositories/settings_repository.dart'; // [Luolin] F-008 双源开关
 
 /// 搜索页签单一来源:(接口 type, 展示文案)。
 /// TabBar 标签、TabController 长度与 [_SearchPageState._onTabChanged]
@@ -56,6 +51,12 @@ const List<(String, String)> kSearchTabs = [
   ('special', '歌单'),
   ('lyric', '歌词'),
 ];
+
+/// [Luolin] 类型页标识（供 TvScrollRegion memoryKey）。
+class _PageKey {
+  const _PageKey(this.key);
+  final String key;
+}
 
 class SearchPage extends StatefulWidget {
   /// 打开时预填并立即执行的查询（桌面顶部工具栏搜索框提交时传入，见计划 4.3）。
@@ -70,10 +71,22 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage>
     with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
+  // [Luolin] 输入态边界：只在空↔非空切换时 setState 重建整页；
+  // 建议态内连续输入不重建（SearchBar/结果列表避免每字符重建导致 IME/滚动卡顿）。
+  bool _hadInput = false;
+  String _lastInput = '';
+  // [Luolin] 搜索提交防重：快速连点历史/热搜/键盘时忽略同词重复请求，
+  // 避免多次并发洛林 WebView dispatch + 酷狗 API 造成卡顿。
+  String? _searchInFlight;
+  String? _currentLinQuery; // [Luolin] 洛林结果归属词，防快速切词时旧结果串入新词
+  // [Luolin] 洛林歌单搜索结果（落雪 songList.search 归一）
+  List<Map<String, dynamic>> _linPlaylists = const [];
   late TabController _tabController;
   List<String> _searchHistory = [];
   String _query = '';
   String _currentSearchType = 'song';
+  // [Luolin] 每页内双源分段：0=酷狗源，1=洛林源（两源同级，各自独立列表）。
+  int _sourceTabIndex = 0;
 
   /// 搜索建议防抖:onChanged 里 250ms 内的连续输入只发最后一次建议请求。
   Timer? _suggestDebounce;
@@ -98,6 +111,10 @@ class _SearchPageState extends State<SearchPage>
     _tabController = TabController(length: kSearchTabs.length, vsync: this);
     _tabController.addListener(_onTabChanged);
     _loadSearchHistory();
+    // [Luolin] F-008 加载双源展示开关
+    SettingsRepository().getShowLinInSearch().then((v) {
+      if (mounted) setState(() => _showLin = v);
+    });
     // 热搜榜单:进页后台拉一次;失败不自动重试(卡内有「重试」),
     // 状态隔离在 KugouProvider.hotSearch,不影响结果区 loading/error。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -177,15 +194,34 @@ class _SearchPageState extends State<SearchPage>
   }
 
   /// 清空入口:先弹窗二次确认,确认后才执行清空。
-  /// 玻璃开启时确认弹窗走 prism 液态玻璃（见 [showGlassConfirmDialog]）。
   Future<void> _confirmClearSearchHistory() async {
-    final confirmed = await showGlassConfirmDialog(
+    final confirmed = await showDialog<bool>(
       context: context,
-      title: '清空搜索历史',
-      content: '将删除全部 ${_searchHistory.length} 条搜索记录，此操作不可恢复。',
-      confirmText: '清空',
-      destructive: true,
-      filled: false,
+      builder: (dialogContext) {
+        final colorScheme = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          backgroundColor: colorScheme.surface,
+          surfaceTintColor: colorScheme.surfaceTint,
+          title: Text('清空搜索历史', style: TextStyle(color: colorScheme.onSurface)),
+          content: Text(
+            '将删除全部 ${_searchHistory.length} 条搜索记录，此操作不可恢复。',
+            style: TextStyle(color: colorScheme.onSurfaceVariant),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(
+                '取消',
+                style: TextStyle(color: colorScheme.onSurfaceVariant),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text('清空', style: TextStyle(color: colorScheme.error)),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed == true) {
       await _clearSearchHistory(confirmed: true);
@@ -212,47 +248,28 @@ class _SearchPageState extends State<SearchPage>
 
   /// 输入回调:刷新清除按钮可见性;非空输入防抖 250ms 拉搜索建议。
   void _onSearchInputChanged(String value) {
-    // [XY] 输入态边界：只在「空 ↔ 非空」切换时重建整页
-    //
-    // 原来无条件 setState 会让每个字符都重建结果列表，输入快时掉帧。
-    final hasInput = value.trim().isNotEmpty;
-    if (hasInput != _hadInput) {
-      _hadInput = hasInput;
+    final q = value.trim();
+    final hasInput = q.isNotEmpty;
+    // [Luolin] 只在三态边界 setState：连续输入建议态不重建整页（IME/滚动流畅）。
+    // wasResult：上一次输入正好等于已提交词（结果态），本次改动需切回建议态。
+    final wasResult = _lastInput.isNotEmpty && _lastInput == _query;
+    if (hasInput != _hadInput || (wasResult && q != _query)) {
       setState(() {});
     }
+    _hadInput = hasInput;
+    _lastInput = q;
     _suggestDebounce?.cancel();
-    final q = value.trim();
     if (q.isEmpty) return;
-    _suggestDebounce = Timer(const Duration(milliseconds: 250), () {
+    _suggestDebounce = Timer(SearchInteractionPolicy.debounce, () {
       if (mounted) context.read<KugouProvider>().getSearchSuggest(q);
     });
   }
 
-  /// [XY] 搜索提交防重（来自 ll music 的 T-056 优化）
-  ///
-  /// 问题：快速连点历史/热搜/键盘搜索键时，每次都发起完整搜索。
-  /// 我们的搜索是 24 组并发（源×平台），重复提交会叠加大量请求造成卡顿。
-  ///
-  /// 方案：记录正在进行的查询词，同词直接忽略；完成后释放。
-  String? _searchInFlight;
-
-  /// [XY] 输入态边界（来自 ll music 优化）
-  ///
-  /// 问题：原来 _onSearchInputChanged 无条件 setState，
-  /// 每输入一个字符就重建整页（含结果列表），输入快时明显掉帧。
-  ///
-  /// 方案：只在「空 ↔ 非空」切换时重建整页。
-  bool _hadInput = false;
-
   Future<void> _performSearch(String query) async {
     final q = query.trim();
     if (q.isEmpty) return;
-
-    // [XY] 防重：同词正在进行中则忽略
-    if (_searchInFlight == q) {
-      debugPrint('[XySearchPage] 忽略重复提交: ' + q);
-      return;
-    }
+    // [Luolin] 同词重复提交防重（极端连点）：正在搜同一词时直接返回。
+    if (_searchInFlight == q) return;
     _searchInFlight = q;
     // 统一收键盘:键盘搜索键 / 历史 / 热搜 / 建议四条入口都汇到这里。
     FocusManager.instance.primaryFocus?.unfocus();
@@ -268,13 +285,15 @@ class _SearchPageState extends State<SearchPage>
     _tabController.animateTo(0);
     _saveSearchHistory(_query);
 
-    try {
-      final kugouProvider = context.read<KugouProvider>();
-      await kugouProvider.search(_query, type: 'song');
-    } finally {
-      // [XY] 无论成功失败都释放，避免单次失败导致该词永久被拦
-      if (_searchInFlight == q) _searchInFlight = null;
-    }
+    // [Luolin] R35：洛林源与酷狗**并发**发起，晚到就追加，绝不阻塞酷狗首屏。
+    // 两源同级，不 await 洛林的完成 —— 某源慢/失败只影响它自己那几条。
+    unawaited(_searchLuolin(_query));
+    // [Luolin] 歌单搜索（与歌曲搜索并发，落雪 songList.search 全平台支持）。
+    unawaited(_searchLinPlaylists(_query));
+
+    final kugouProvider = context.read<KugouProvider>();
+    await kugouProvider.search(_query, type: 'song');
+    if (_searchInFlight == q) _searchInFlight = null; // [Luolin] 允许下次同词重搜
   }
 
   Future<void> _performSearchByType(String query, String type) async {
@@ -283,17 +302,8 @@ class _SearchPageState extends State<SearchPage>
     await kugouProvider.search(query, type: type);
   }
 
-  /// 页面整树。液态玻璃开关在设置页翻转：搜索框外壳与结果类型切换行随开关
-  /// 即时换型，故整棵子树经 [ListenableBuilder] 订阅 [kLiquidGlassEnabled] 重建。
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([kLiquidGlassEnabled, kGlassStyleOverrides]),
-      builder: (context, _) => _buildScaffold(context),
-    );
-  }
-
-  Widget _buildScaffold(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final themeProvider = context.watch<ThemeProvider>();
     final useBackgroundImage = themeProvider.useBackgroundImage;
@@ -309,106 +319,147 @@ class _SearchPageState extends State<SearchPage>
         kugouProvider.isLoading &&
         inResultState &&
         !kugouProvider.hasSearchResultForType(_query, _currentSearchType);
-    // 液态玻璃开启时：搜索框外套玻璃胶囊、类型切换行换成底部 Dock 同款样式。
-    final bool glass = kLiquidGlassSupported && kLiquidGlassEnabled.value;
     return Scaffold(
       body: SecondaryMiniPlayerHost(
         child: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) {
-            // TabBar 恒构造（非玻璃分支直接用、玻璃分支供 extent 读数）。
-            // 页签单停点包装保持原语义（tv: search-tab-$label）。
-            final tabBar = TabBar(
-              controller: _tabController,
-              dividerColor: Colors.transparent,
-              tabs: [
-                for (final (i, (_, label)) in kSearchTabs.indexed)
-                  TvCardFocus(
-                    onSelect: () => _tabController.animateTo(i),
-                    debugLabel: 'search-tab-$label',
-                    child: Tab(text: label),
-                  ),
-              ],
-            );
             return [
               SliverAppBar(
                 pinned: true,
                 // 壁纸由页面底层统一绘制,顶栏不再重复裁剪一份图片。
-                // 玻璃模式同样置透明:顶栏让位给玻璃搜索框,才能让整帧背景
-                // 捕获把滚动内容折射进输入框胶囊(与底部 Dock 同款透过效果)。
-                backgroundColor: useBackgroundImage || glass
+                backgroundColor: useBackgroundImage
                     ? Colors.transparent
                     : colorScheme.surface,
                 surfaceTintColor: Colors.transparent,
-                // 全项目唯一漏了 scrolledUnderElevation 的顶栏：其它自定义
-                // 渐变顶栏（album/playlist/artist 详情）都关了它，只有这里
-                // 滚动时会莫名起一道阴影，翻页对比时最刺眼。
-                scrolledUnderElevation: 0,
-                // 液态玻璃：顶栏透明 + 顶部 alpha 渐变遮罩，让下方滚动内容
-                // 从状态栏/工具栏底下透出；关闭玻璃时不挂遮罩，逐像素不变。
-                flexibleSpace: glass ? const GlassTopMask() : null,
-                // 玻璃模式换成正圆玻璃返回键（本页以路由形态存在时有返回键）；
-                // 关闭时回落 Material 自动 leading，与现状逐像素一致。
-                leading: glassBackLeading(context),
-                title: _buildSearchField(context, colorScheme),
+                // M3 SearchBar:高 48、全圆角、surfaceContainerHighest 填充。
+                title: SearchBar(
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    maxHeight: 48,
+                  ),
+                  elevation: const WidgetStatePropertyAll(0),
+                  backgroundColor: WidgetStatePropertyAll(
+                    colorScheme.surfaceContainerHighest,
+                  ),
+                  shape: const WidgetStatePropertyAll(StadiumBorder()),
+                  hintText: '搜索歌曲、歌手、专辑',
+                  hintStyle: WidgetStatePropertyAll(
+                    Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  leading: Icon(
+                    Icons.search,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  trailing: [
+                    if (_searchController.text.isNotEmpty)
+                      IconButton(
+                        icon: Icon(
+                          Icons.clear,
+                          size: 18,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        onPressed: _clearSearchInput,
+                      ),
+                    // [Luolin] F-008 双源展示开关（搜索上下文直接切换）
+
+                    IconButton(
+                      tooltip: _showLin ? '隐藏洛林结果' : '显示洛林结果',
+
+                      icon: Icon(
+                        _showLin ? Icons.filter_alt : Icons.filter_alt_off,
+
+                        size: 18,
+
+                        color: _showLin
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                      ),
+
+                      onPressed: () {
+                        final v = !_showLin;
+
+                        setState(() => _showLin = v);
+
+                        SettingsRepository().setShowLinInSearch(v);
+                      },
+                    ),
+
+                    // [Luolin] T-056 用户主动「全源搜索」：只重试上次失败的平台，每会话 1 次。
+                    // 用 IconButton + 条件可见，避免结果为空时给一个永远点不动的按钮。
+                    if (_linFailedPlatforms.isNotEmpty)
+                      IconButton(
+                        tooltip: _fullSearchQuota.available
+                            ? '重试失败的源（本次会话限 1 次）'
+                            : '本次会话已用过全源搜索',
+                        icon: Icon(
+                          Icons.bolt_outlined,
+                          size: 18,
+                          color: _fullSearchQuota.available
+                              ? colorScheme.primary
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                        onPressed: _fullSearchQuota.available
+                            ? _retryFailedSources
+                            : null,
+                      ),
+
+                    // [Luolin] 音源池入口（F-026 三入口之二：搜索页）
+
+                    // 两源同级并列，用户需要能在搜索上下文里直接管理音源
+                    IconButton(
+                      tooltip: '洛林音源',
+                      icon: Icon(
+                        Icons.extension_outlined,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      onPressed: () => Navigator.of(
+                        context,
+                        rootNavigator: true,
+                      ).pushNamed('/lin_sources'),
+                    ),
+                  ],
+                  contextMenuBuilder: buildAppTextContextMenu,
+                  textInputAction: TextInputAction.search,
+                  onChanged: _onSearchInputChanged,
+                  onSubmitted: _performSearch,
+                ),
               ),
               if (inResultState)
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _TabBarDelegate(
-                    // 玻璃（手机版）直接用 prism NavigationDock 本体：按压缩镜
-                    // 归位、拖动跟手、松手吸附、悬浮高亮与透镜浮起全部由库提供，
-                    // 与底部导航 Dock 完全同款实现。LayoutBuilder 钳宽：Dock
-                    // 根 SizedBox 声明全宽，头槽位只有视口宽。
-                    // tv: 玻璃与 TV 并存时回落 TabBar——Dock 无遥控焦点语义，
-                    // 保持既有页签单停点（search-tab-$label）。
-                    child: (glass && !kTvBuild)
-                        ? LayoutBuilder(
-                            builder: (context, c) {
-                              final w = c.maxWidth.isFinite ? c.maxWidth : null;
-                              // Dock 自带宽含「系统手势条净空 + 8dp 投影空间」，
-                              // 当页头时那片净空是切换行与内容之间的死白（空隙来源）。
-                              // 直接压 extent 会让库内 Flex 溢出：改为 OverflowBox 保
-                              // 持自然布局、只露出「行高 + 投影位」——既不改库也不报
-                              // 布局错，内容从此紧贴切换行底缘。
-                              // 按压/拖动时胶囊会放大并被投影撑出槽位，故可见窗由
-                              // [GlassDockCrop] 向下多放一段，避免下沿被平切。
-                              final natural =
-                                  prism.NavigationDock.insetOf(context) + 8;
-                              final shown =
-                                  prism.NavigationDock.heightOf(context) + 8;
-                              final double cropWidth =
-                                  w ?? MediaQuery.sizeOf(context).width;
-                              return GlassDockCrop(
-                                slotHeight: shown,
-                                naturalHeight: natural,
-                                width: cropWidth,
-                                child: SizedBox(
-                                  width: cropWidth,
-                                  child: prismThemed(
-                                    context,
-                                    prism.NavigationDock(
-                                      destinations: [
-                                        for (final (_, label) in kSearchTabs)
-                                          prism.NavigationDockDestination(
-                                            glyph: searchTabGlyph(label),
-                                            label: label,
-                                          ),
-                                      ],
-                                      selectedIndex: _tabController.index,
-                                      onSelected: (index) =>
-                                          _tabController.animateTo(index),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                        : tabBar,
-                    extent: glass
-                        ? prism.NavigationDock.heightOf(context) + 8
-                        : tabBar.preferredSize.height,
+                    // tv: 每个 Tab 一个单停点(OK = 切到该页),非 TV 构建
+                    // TvCardFocus 原样透传。这里不包 TvScrollRegion:
+                    // _TabBarDelegate 的字段类型是 TabBar,且 minExtent 要读
+                    // 它的 preferredSize;5 个页签在 TV 宽度下不滚动,
+                    // 左右换页签由同 scope 内的几何候选即可胜任。
+                    tabBar: TabBar(
+                      controller: _tabController,
+                      dividerColor: Colors.transparent,
+                      tabs: [
+                        for (final (i, (_, label)) in kSearchTabs.indexed)
+                          TvCardFocus(
+                            onSelect: () => _tabController.animateTo(i),
+                            debugLabel: 'search-tab-$label',
+                            child: Tab(text: label),
+                          ),
+                      ],
+                    ),
                     useBackgroundImage: useBackgroundImage,
-                    glass: glass,
+                  ),
+                ),
+              // [Luolin] 双源分段 pinned：滑动时始终置顶，随时切换酷狗/洛林。
+              if (inResultState)
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _SourceSwitcherDelegate(
+                    child: _buildSourceSwitcher(colorScheme),
                   ),
                 ),
             ];
@@ -433,79 +484,13 @@ class _SearchPageState extends State<SearchPage>
     );
   }
 
-  /// 搜索框：玻璃模式下外套液态玻璃胶囊（输入行为、防抖、历史、
-  /// 中文输入菜单、清除键全部沿用原 M3 SearchBar 真身），关闭时逐像素沿用现状。
-  Widget _buildSearchField(BuildContext context, ColorScheme colorScheme) {
-    final bar = SearchBar(
-      controller: _searchController,
-      focusNode: _searchFocusNode,
-      // M3 SearchBar:高 48、全圆角、surfaceContainerHighest 填充。
-      constraints: const BoxConstraints(minHeight: 48, maxHeight: 48),
-      elevation: const WidgetStatePropertyAll(0),
-      backgroundColor: WidgetStatePropertyAll(
-        // 玻璃模式下填充改透明：让外层 LiquidGlass 成为可视层；
-        // 输入框行高与圆角形状不变，键盘菜单等接线照走原 SearchBar。
-        kLiquidGlassSupported && kLiquidGlassEnabled.value
-            ? Colors.transparent
-            : colorScheme.surfaceContainerHighest,
-      ),
-      shape: const WidgetStatePropertyAll(StadiumBorder()),
-      hintText: '搜索歌曲、歌手、专辑',
-      hintStyle: WidgetStatePropertyAll(
-        Theme.of(
-          context,
-        ).textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant),
-      ),
-      leading: Icon(
-        Icons.search,
-        size: 20,
-        color: colorScheme.onSurfaceVariant,
-      ),
-      trailing: [
-        if (_searchController.text.isNotEmpty)
-          // 清除键刻意**不走玻璃**：它待在玻璃输入胶囊内部，再叠一枚玻璃圆
-          // 会在同一面板里二次折射、很抢戏；用普通小尺寸图标键（与关闭玻璃
-          // 态的 X 同款），只负责功能、不抢视觉。
-          IconButton(
-            icon: Icon(
-              Icons.clear,
-              size: 18,
-              color: colorScheme.onSurfaceVariant,
-            ),
-            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-            padding: EdgeInsets.zero,
-            splashRadius: 16,
-            onPressed: _clearSearchInput,
-          ),
-      ],
-      contextMenuBuilder: buildAppTextContextMenu,
-      textInputAction: TextInputAction.search,
-      onChanged: _onSearchInputChanged,
-      onSubmitted: _performSearch,
-    );
-    if (!(kLiquidGlassSupported && kLiquidGlassEnabled.value)) return bar;
-    return prismThemed(
-      context,
-      prism.LiquidGlass(
-        style: glassPillStyleOf(context),
-        child: Padding(
-          // 胶囊比输入框大一圈：上下的留白给按压形变留空间。
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: bar,
-        ),
-      ),
-    );
-  }
-
   Widget _buildEmptyState() {
     // 未输入关键词:热搜榜单卡 + 搜索历史 + 音乐探索(从发现页迁移的内容模块)。
     // 热搜数据在进页时后台拉一次,失败只在卡内呈现(见 HotSearchBoardCard)。
     return TvScrollRegion(
       memoryKey: 'tv/search-empty',
       child: ListView(
-        padding: EdgeInsets.only(
-          bottom: glassBottomContentInset(context, min: AppSpacing.sm),
-        ),
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         children: [
           ..._buildHistoryAndHotSearch(),
           // 热门搜索与下方「音乐探索」之间加大间距,形成明显分段(见改版计划补充三)。
@@ -579,25 +564,25 @@ class _SearchPageState extends State<SearchPage>
       controller: _tabController,
       physics: const TabSnapPhysics(),
       children: [
-        TvScrollRegion(
-          memoryKey: 'tv/search-song',
-          horizontalEdge: DpadEdgeBehavior.leave,
-          child: _buildSongResults(),
+        _sourceWrapped(
+          const _PageKey('tv/search-song'),
+          0,
+          _buildSongResults(),
         ),
-        TvScrollRegion(
-          memoryKey: 'tv/search-album',
-          horizontalEdge: DpadEdgeBehavior.leave,
-          child: _buildAlbumResults(),
+        _sourceWrapped(
+          const _PageKey('tv/search-album'),
+          1,
+          _buildAlbumResults(),
         ),
-        TvScrollRegion(
-          memoryKey: 'tv/search-artist',
-          horizontalEdge: DpadEdgeBehavior.leave,
-          child: _buildArtistResults(),
+        _sourceWrapped(
+          const _PageKey('tv/search-artist'),
+          2,
+          _buildArtistResults(),
         ),
-        TvScrollRegion(
-          memoryKey: 'tv/search-playlist',
-          horizontalEdge: DpadEdgeBehavior.leave,
-          child: _buildPlaylistResults(),
+        _sourceWrapped(
+          const _PageKey('tv/search-playlist'),
+          3,
+          _buildPlaylistResults(),
         ),
         // 云盘结果页（随搜索页「云盘」tab 一并下线，入口仍在我的 → 云盘）：
         // TvScrollRegion(
@@ -605,10 +590,10 @@ class _SearchPageState extends State<SearchPage>
         //   horizontalEdge: DpadEdgeBehavior.leave,
         //   child: _buildCloudResults(),
         // ),
-        TvScrollRegion(
-          memoryKey: 'tv/search-lyric',
-          horizontalEdge: DpadEdgeBehavior.leave,
-          child: _buildLyricResults(),
+        _sourceWrapped(
+          const _PageKey('tv/search-lyric'),
+          4,
+          _buildLyricResults(),
         ),
       ],
     );
@@ -687,85 +672,498 @@ class _SearchPageState extends State<SearchPage>
     );
   }
 
+  /// [Luolin] 洛林源的并列搜索结果（R35：与酷狗同级，追加展示，不替换）。
+  List<Song> _linResults = const <Song>[];
+  bool _linSearching = false;
+  // [Luolin] F-008 是否并列展示洛林结果
+  bool _showLin = true;
+  // [Luolin] T-056 全源搜索配额（每会话 1 次）
+  final FullSearchQuota _fullSearchQuota = FullSearchQuota();
+  // [Luolin] T-056 着色：首屏探测出的不可播条目（songId -> 原因）
+  final Map<String, String> _linUnavailable = <String, String>{};
+  // [Luolin] T-056 上次搜索失败的平台（决定「重试失败的源」是否可点）
+  List<String> _linFailedPlatforms = const <String>[];
+
+  /// [Luolin] 发起洛林并列搜索。与酷狗**并发**，晚到就追加，不阻塞首屏。
+  Future<void> _searchLuolin(String keywords) async {
+    if (!mounted) return;
+    _currentLinQuery = keywords; // [Luolin] 标记本次归属词
+    setState(() {
+      _linSearching = true;
+      _linResults = const <Song>[];
+    });
+    try {
+      var list = await LuolinSearchService.instance.searchAll(keywords);
+      // [Luolin] 极端操作：旧词结果晚到时丢弃，防止串入新词结果。
+      if (!mounted || _currentLinQuery != keywords) return;
+      // [Luolin] 封面补取：落雪搜索结果常无 img，列表会显示单音符占位。
+      // 对无封面的前 12 条并发 getPic（有进程缓存），补回真实封面；限流避免打爆 WebView。
+      list = await _fillLinArtwork(list, keywords);
+      if (!mounted || _currentLinQuery != keywords) return;
+      setState(() {
+        _linResults = SearchInteractionPolicy.dedupeWithinSource(list);
+        _linUnavailable.clear();
+        _linFailedPlatforms = LuolinSearchService.instance.lastErrors.keys
+            .toList();
+        _linSearching = false;
+      });
+      // [Luolin] T-056：只对首屏前 N 条做着色（预算内、后台、不阻塞）
+      unawaited(_prescreenLinResults(keywords));
+    } catch (e) {
+      debugPrint('[LinSearch] 并列搜索异常: $e');
+      if (!mounted || _currentLinQuery != keywords)
+        return; // [Luolin] 旧词异常不覆盖新词
+      setState(() {
+        _linResults = const <Song>[];
+        _linSearching = false;
+      });
+    }
+  }
+
+  /// [Luolin] T-056 用户主动「全源搜索」：重试上次失败的平台并与现有结果合并。
+  /// 每会话限 1 次（配额在 UI 层把关），失败也照常提示，不做静默重试。
+  Future<void> _retryFailedSources() async {
+    if (!_fullSearchQuota.consume()) {
+      showToast('本次会话已用过全源搜索');
+      return;
+    }
+    final kw = _currentLinQuery;
+    if (kw == null || kw.isEmpty) return;
+    showToast('正在重试 ${_linFailedPlatforms.length} 个源…');
+    try {
+      final more = await LuolinSearchService.instance.retryFailed(kw);
+      if (!mounted || _currentLinQuery != kw) return;
+      if (more.isEmpty) {
+        showToast('仍然没有结果，可稍后再试');
+        return;
+      }
+      setState(() {
+        _linResults = SearchInteractionPolicy.dedupeWithinSource(<Song>[
+          ..._linResults,
+          ...more,
+        ]);
+        _linFailedPlatforms = LuolinSearchService.instance.lastErrors.keys
+            .toList();
+      });
+      showToast('已补入 ${more.length} 条');
+    } catch (e) {
+      debugPrint('[LinSearch] 重试失败源异常: $e');
+      if (mounted) showToast('重试失败，请稍后再试');
+    }
+  }
+
+  /// [Luolin] T-056 可播性着色：只探首屏前 N 条，总预算 6s，超出即停。
+  /// 目的：让用户一眼看出哪几条点不动，而不是点一次等 10 秒才发现播不了。
+  /// 约束：不得写源健康度（搜索阶段的失败不代表源故障），只做本地标注。
+  Future<void> _prescreenLinResults(String keywords) async {
+    final sw = Stopwatch()..start();
+    final idx = SearchInteractionPolicy.prescreenIndexes(_linResults.length);
+    for (final i in idx) {
+      if (!mounted || _currentLinQuery != keywords) return;
+      if (sw.elapsed > SearchInteractionPolicy.prescreenTotalBudget) break;
+      if (i >= _linResults.length) break;
+      final s = _linResults[i];
+      final tag = s.sourceTag;
+      final info = s.linMusicInfo;
+      if (tag == null || info == null) continue;
+      final parts = tag.split(':');
+      if (parts.length < 2) continue;
+      try {
+        // 观测性调用：不改健康度、不写负反馈（否则浏览搜索结果就能把好源熔断）
+        final res = await LuolinSourceService.instance.resolve(
+          platform: parts[1],
+          musicInfo: info,
+          quality: '128k',
+          songId: s.id,
+          chargeFailure: false,
+          chargeNegativeFeedback: false,
+        );
+        if (!mounted || _currentLinQuery != keywords) return;
+        if (!res.ok) {
+          setState(
+            () => _linUnavailable[s.id] = UnplayableReason.fromFailKind(
+              res.failure,
+            ).label,
+          );
+        } else if (_linUnavailable.remove(s.id) != null) {
+          setState(() {});
+        }
+      } catch (_) {
+        // 着色失败不影响列表（宁可不着色，也不能让搜索页报错）
+      }
+    }
+  }
+
+  /// [Luolin] 洛林歌单搜索（并发，带归属词校验防串词）。
+  Future<void> _searchLinPlaylists(String keywords) async {
+    if (!mounted) return;
+    final mark = keywords;
+    try {
+      final list = await LuolinSearchService.instance.searchPlaylists(keywords);
+      if (!mounted || _currentLinQuery != mark) return;
+      setState(() => _linPlaylists = list);
+    } catch (_) {}
+  }
+
+  /// [Luolin] 给无封面的洛林结果并发补取封面（限前12条，避免打爆 WebView）。
+  Future<List<Song>> _fillLinArtwork(List<Song> list, String keywords) async {
+    final need = <int>[];
+    for (var i = 0; i < list.length && need.length < 12; i++) {
+      if (list[i].artworkUri == null || list[i].artworkUri!.isEmpty)
+        need.add(i);
+    }
+    if (need.isEmpty) return list;
+    final out = List<Song>.from(list);
+    await Future.wait(
+      need.map((i) async {
+        final s = out[i];
+        final tag = s.sourceTag;
+        final info = s.linMusicInfo;
+        if (tag == null || info == null) return;
+        final parts = tag.split(':');
+        if (parts.length < 2) return;
+        try {
+          final url = await LinRuntime.instance.getPic(parts[1], info);
+          if (url != null && url.isNotEmpty)
+            out[i] = s.copyWith(artworkUri: url);
+        } catch (_) {}
+      }),
+    );
+    return out;
+  }
+
+  /// [Luolin] 双源分段控件：酷狗源 / 洛林源，放在每个类型子页顶部。
+  /// [Luolin] 每类型页的包装：顶部双源分段 + 对应源内容。
+  Widget _sourceWrapped(_PageKey key, int typeIndex, Widget kugouChild) {
+    final isLin = _sourceTabIndex == 1;
+    return Column(
+      children: [
+        Expanded(
+          child: isLin
+              ? _buildLinSourcePanel(typeIndex)
+              : TvScrollRegion(
+                  memoryKey: key.key,
+                  horizontalEdge: DpadEdgeBehavior.leave,
+                  child: kugouChild,
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// [Luolin] 二次加工：从洛林歌曲结果聚合专辑（按 albumId 分组去重）。
+  /// 注意：这是'与搜索词相关的专辑'，不是落雪原生专辑搜索（vendor 无该能力）。
+  List<Map<String, dynamic>> _aggregateLinAlbums() {
+    final groups = <String, Map<String, dynamic>>{};
+    for (final s in _linResults) {
+      final m = s.linMusicInfo;
+      if (m == null) continue;
+      final albumId = (m['albumId'] ?? '').toString();
+      final name = (m['albumName'] ?? s.album).toString().trim();
+      if (name.isEmpty) continue;
+      final key = albumId.isNotEmpty ? 'id:$albumId' : 'name:$name-${s.artist}';
+      final g = groups.putIfAbsent(
+        key,
+        () => {
+          'name': name,
+          'artist': s.artist,
+          'cover': s.artworkUri,
+          'count': 0,
+        },
+      );
+      g['count'] = (g['count'] as int) + 1;
+      if ((g['cover'] == null || g['cover'].toString().isEmpty) &&
+          s.artworkUri != null)
+        g['cover'] = s.artworkUri;
+    }
+    return groups.values.toList();
+  }
+
+  /// [Luolin] 二次加工：从洛林歌曲结果聚合歌手（按 singer 分组去重）。
+  List<Map<String, dynamic>> _aggregateLinArtists() {
+    final groups = <String, Map<String, dynamic>>{};
+    for (final s in _linResults) {
+      final name = s.artist.trim();
+      if (name.isEmpty) continue;
+      final g = groups.putIfAbsent(
+        name,
+        () => {'name': name, 'count': 0, 'cover': s.artworkUri},
+      );
+      g['count'] = (g['count'] as int) + 1;
+    }
+    return groups.values.toList();
+  }
+
+  /// [Luolin] 二次加工：歌词页复用洛林歌曲结果（歌词需进播放页查看，
+  /// vendor 的 getLyric 需先有歌曲，无'按歌词文本搜歌'能力）。
+  List<Song> _aggregateLinLyrics() => List<Song>.from(_linResults);
+
+  /// [Luolin] 洛林源面板：歌曲/歌单用原生搜索；专辑/歌手/歌词为歌曲结果二次加工聚合。
+  Widget _buildLinSourcePanel(int typeIndex) {
+    final cs = Theme.of(context).colorScheme;
+    if (typeIndex == 0) return _buildSongResults();
+    if (typeIndex == 3) {
+      // [Luolin] 歌单页：落雪 songList.search 全平台支持，真实结果。
+      if (_linPlaylists.isEmpty) return _buildNoResult();
+      return PinchableGridView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        childAspectRatio: 0.8,
+        spacing: AppSpacing.md,
+        itemCount: _linPlaylists.length,
+        itemBuilder: (context, index) {
+          final pl = _linPlaylists[index];
+          return _SearchAlbumCard(
+            name: (pl['name'] ?? '').toString().replaceAll(
+              RegExp(r'<[^>]*>'),
+              '',
+            ),
+            artist:
+                '${pl['total'] ?? pl['trackCount'] ?? 0} 首 · 洛林·${pl['source'] ?? ''}',
+            artworkUri: pl['img']?.toString() ?? pl['cover']?.toString(),
+            icon: Icons.queue_music,
+          );
+        },
+      );
+    }
+    // [Luolin] 专辑页：歌曲结果按 albumId 聚合（二次加工，非原生专辑搜索）。
+    if (typeIndex == 1) {
+      final albums = _aggregateLinAlbums();
+      if (albums.isEmpty) return _buildNoResult();
+      return PinchableGridView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        childAspectRatio: 0.8,
+        spacing: AppSpacing.md,
+        itemCount: albums.length,
+        itemBuilder: (context, index) {
+          final a = albums[index];
+          return _SearchAlbumCard(
+            name: a['name'].toString().replaceAll(RegExp(r'<[^>]*>'), ''),
+            artist: '${a['count']} 首 · 洛林聚合',
+            artworkUri: a['cover']?.toString(),
+            icon: Icons.album,
+          );
+        },
+      );
+    }
+    // [Luolin] 歌手页：按 singer 聚合。
+    if (typeIndex == 2) {
+      final artists = _aggregateLinArtists();
+      if (artists.isEmpty) return _buildNoResult();
+      return ListView.builder(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        itemCount: artists.length,
+        itemBuilder: (context, index) {
+          final a = artists[index];
+          return ListTile(
+            leading: CircleAvatar(
+              backgroundColor: cs.surfaceContainerHighest,
+              child: Icon(Icons.person, size: 20, color: cs.onSurfaceVariant),
+            ),
+            title: Text(
+              a['name'].toString(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '${a['count']} 首 · 洛林聚合',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          );
+        },
+      );
+    }
+    // [Luolin] 歌词页：复用洛林歌曲结果，歌词需进播放页查看。
+    if (typeIndex == 4) {
+      final songs = _aggregateLinLyrics();
+      if (songs.isEmpty) return _buildNoResult();
+      return ListView.builder(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        itemCount: songs.length,
+        itemBuilder: (context, index) => SongListItem(
+          song: songs[index],
+          showDuration: false,
+          trailingActions: SongTrailingActions.detailAndMv,
+          subtitleOverride: Text(
+            '歌词请在播放页查看 · 洛林聚合',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          ),
+          onTap: () =>
+              context.read<PlayerProvider>().playOnlinePlaylist(songs, index),
+        ),
+      );
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.travel_explore, size: 40, color: cs.onSurfaceVariant),
+            const SizedBox(height: 12),
+            Text(
+              '洛林源暂无相关内容',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '专辑/歌手/歌词为歌曲结果聚合，受搜索词范围限制',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSourceSwitcher(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(child: _sourceChip('酷狗源', 0, cs)),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: _sourceChip('洛林源', 1, cs)),
+        ],
+      ),
+    );
+  }
+
+  Widget _sourceChip(String label, int idx, ColorScheme cs) {
+    final selected = _sourceTabIndex == idx;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _sourceTabIndex = idx),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? cs.primaryContainer : cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSongResults() {
     final kugouProvider = context.watch<KugouProvider>();
+    final cs = Theme.of(context).colorScheme;
 
     if (kugouProvider.isLoading &&
-        (kugouProvider.searchResults?.songs.isEmpty ?? true)) {
+        (kugouProvider.searchResults?.songs.isEmpty ?? true) &&
+        _sourceTabIndex == 0) {
       return const Center(child: M3ELoadingIndicator());
     }
-
     if (kugouProvider.error != null &&
-        (kugouProvider.searchResults?.songs.isEmpty ?? true)) {
+        (kugouProvider.searchResults?.songs.isEmpty ?? true) &&
+        _sourceTabIndex == 0) {
       return _buildErrorState(kugouProvider.error!, () {
         kugouProvider.clearError();
         _performSearchByType(_query, 'song');
       });
     }
 
-    final searchResults = kugouProvider.searchResults;
-    List<Song> results = [];
-
-    if (searchResults != null && searchResults.songs.isNotEmpty) {
-      results = searchResults.songs.map((e) => e.toSong()).toList();
+    // [Luolin] 双源分段：0=酷狗源（原逻辑），1=洛林源（独立列表）。
+    final isLin = _sourceTabIndex == 1;
+    List<Song> results;
+    if (isLin) {
+      results = _showLin ? List<Song>.from(_linResults) : <Song>[];
+    } else {
+      final searchResults = kugouProvider.searchResults;
+      results = (searchResults != null && searchResults.songs.isNotEmpty)
+          ? searchResults.songs.map((e) => e.toSong()).toList()
+          : <Song>[];
     }
 
-    if (results.isEmpty) {
-      return _buildNoResult();
-    }
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification is ScrollEndNotification &&
-            notification.metrics.pixels >=
-                notification.metrics.maxScrollExtent - 200) {
-          context.read<KugouProvider>().loadMoreSearchResults(type: 'song');
-        }
-        return false;
-      },
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              // SongListItem 自带 10dp 内衬，这里补 6 凑成页面 16dp；
-              // 原来给 16 会变成 26（双重缩进），比其它页深一截。
-              // 玻璃模式 Dock 抬升后会压住最后几项，按 Dock 净空补齐底部。
-              padding: EdgeInsets.only(
-                left: 6,
-                right: 6,
-                top: AppSpacing.sm,
-                bottom: glassBottomContentInset(context, min: AppSpacing.sm),
-              ),
-              itemCount: results.length,
-              itemBuilder: (context, index) {
-                return SongListItem(
-                  song: results[index],
-                  showDuration: false,
-                  trailingActions: SongTrailingActions.detailAndMv,
-                  onTap: () {
-                    context.read<PlayerProvider>().playOnlinePlaylist(
-                      results,
-                      index,
-                    );
+    return Column(
+      children: [
+        Expanded(
+          child: results.isEmpty
+              ? (isLin && _linSearching
+                    ? const Center(child: M3ELoadingIndicator())
+                    : _buildNoResult())
+              : NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (!isLin &&
+                        notification is ScrollEndNotification &&
+                        notification.metrics.pixels >=
+                            notification.metrics.maxScrollExtent - 200) {
+                      context.read<KugouProvider>().loadMoreSearchResults(
+                        type: 'song',
+                      );
+                    }
+                    return false;
                   },
-                );
-              },
-            ),
-          ),
-          if (kugouProvider.isLoading)
-            const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: M3ELoadingIndicator(
-                constraints: BoxConstraints.tightFor(width: 24, height: 24),
-              ),
-            ),
-          // loadMore 失败(已有数据时的 error):底部给出可重试入口。
-          if (kugouProvider.error != null) _buildLoadMoreRetry('song'),
-        ],
-      ),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
+                    ),
+                    itemCount:
+                        results.length + (isLin && _linSearching ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index >= results.length)
+                        return const Padding(
+                          padding: EdgeInsets.all(AppSpacing.md),
+                          child: M3ELoadingIndicator(),
+                        );
+                      final rowSong = results[index];
+                      final why = isLin ? _linUnavailable[rowSong.id] : null;
+                      return SongListItem(
+                        song: rowSong,
+                        showDuration: false,
+                        trailingActions: SongTrailingActions.detailAndMv,
+                        // [Luolin] T-056 着色：探测不可播的直接标原因（灰化保留，不删 R-5）
+                        subtitleOverride: why == null
+                            ? null
+                            : Text(
+                                why,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                        onTap: () {
+                          context.read<PlayerProvider>().playOnlinePlaylist(
+                            results,
+                            index,
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
     );
   }
 
-  /// 加载更多失败的兜底行:已有数据但翻页请求出错时,列表底部提供重试。
   Widget _buildLoadMoreRetry(String type) {
     final colorScheme = Theme.of(context).colorScheme;
     void retry() {
@@ -780,7 +1178,7 @@ class _SearchPageState extends State<SearchPage>
       child: TvCardFocus(
         onSelect: retry,
         debugLabel: 'search-loadmore-retry',
-        child: AppTextButton(
+        child: TextButton(
           onPressed: retry,
           child: Text(
             '加载失败，点击重试',
@@ -829,14 +1227,9 @@ class _SearchPageState extends State<SearchPage>
         children: [
           Expanded(
             child: ListView.builder(
-              // SongListItem 自带 10dp 内衬，这里补 6 凑成页面 16dp；
-              // 原来给 16 会变成 26（双重缩进），比其它页深一截。
-              // 玻璃模式 Dock 抬升后会压住最后几项，按 Dock 净空补齐底部。
-              padding: EdgeInsets.only(
-                left: 6,
-                right: 6,
-                top: AppSpacing.sm,
-                bottom: glassBottomContentInset(context, min: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
               ),
               itemCount: results.length,
               itemBuilder: (context, index) {
@@ -962,12 +1355,9 @@ class _SearchPageState extends State<SearchPage>
             // 用 PinchableGridView 替代固定 2 列的 GridView,
             // Pad 模式下可双指捏合动态调整列数,非 Pad 模式按局部可用宽度自动调整列数
             child: PinchableGridView(
-              padding: EdgeInsets.only(
-                left: AppSpacing.lg,
-                right: AppSpacing.lg,
-                top: AppSpacing.sm,
-                // 玻璃模式 Dock 抬升，底部按净空补齐，避免最后一行被压住。
-                bottom: glassBottomContentInset(context, min: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
               ),
               childAspectRatio: 0.8,
               spacing: AppSpacing.md,
@@ -1048,12 +1438,9 @@ class _SearchPageState extends State<SearchPage>
           Expanded(
             // 歌手是卡片型结果:手机竖屏(<600)单列,变宽后铺成多列横向卡片(计划 ⑥)。
             child: AdaptiveContentGrid(
-              padding: EdgeInsets.only(
-                left: AppSpacing.lg,
-                right: AppSpacing.lg,
-                top: AppSpacing.sm,
-                // 玻璃模式 Dock 抬升，底部按净空补齐。
-                bottom: glassBottomContentInset(context, min: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
               ),
               targetExtent: 380,
               childAspectRatio: 3.5,
@@ -1153,12 +1540,9 @@ class _SearchPageState extends State<SearchPage>
             // 用 PinchableGridView 替代固定 2 列的 GridView，
             // Pad 模式下可双指捏合动态调整列数，非 Pad 模式按局部可用宽度自动调整列数
             child: PinchableGridView(
-              padding: EdgeInsets.only(
-                left: AppSpacing.lg,
-                right: AppSpacing.lg,
-                top: AppSpacing.sm,
-                // 玻璃模式 Dock 抬升，底部按净空补齐，避免最后一行被压住。
-                bottom: glassBottomContentInset(context, min: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
               ),
               childAspectRatio: 0.8,
               spacing: AppSpacing.md,
@@ -1308,9 +1692,8 @@ class _SearchPageState extends State<SearchPage>
       return _buildNoResult();
     }
     return ListView.builder(
-      // 同上：SongListItem 自带 10，补 6 凑 16（原 12 会变成 22）
       padding: const EdgeInsets.symmetric(
-        horizontal: 6,
+        horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
       itemCount: results.length,
@@ -1328,26 +1711,63 @@ class _SearchPageState extends State<SearchPage>
   }
 
   Widget _buildErrorState(String error, VoidCallback onRetry) {
-    return AppEmptyState(
-      icon: Icons.error_outline,
-      title: '搜索失败',
-      subtitle: error,
-      action: FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
+    final colorScheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline, size: 48, color: colorScheme.outline),
+            const Gap(AppSpacing.md),
+            Text(
+              '搜索失败',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: colorScheme.onSurface),
+            ),
+            const Gap(AppSpacing.sm),
+            Text(
+              error,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const Gap(AppSpacing.lg),
+            FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildNoResult() {
-    return AppEmptyState(
-      icon: Icons.search_off,
-      title: '未找到相关结果',
-      action: FilledButton.tonal(
-        onPressed: () {
-          _suggestDebounce?.cancel();
-          _searchController.clear();
-          setState(() {});
-          _searchFocusNode.requestFocus();
-        },
-        child: const Text('换个关键词'),
+    final colorScheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.search_off, size: 48, color: colorScheme.outline),
+          const Gap(AppSpacing.md),
+          Text(
+            '未找到相关结果',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const Gap(AppSpacing.lg),
+          // 无结果时的下一步引导:清空输入并聚焦搜索框,回到空态重新输入。
+          FilledButton.tonal(
+            onPressed: () {
+              _suggestDebounce?.cancel();
+              _searchController.clear();
+              setState(() {});
+              _searchFocusNode.requestFocus();
+            },
+            child: const Text('换个关键词'),
+          ),
+        ],
       ),
     );
   }
@@ -1571,38 +1991,47 @@ class _SearchAlbumCard extends StatelessWidget {
   }
 }
 
-class _TabBarDelegate extends SliverPersistentHeaderDelegate {
-  /// 非玻璃 = 原 TabBar；玻璃 = [_GlassTabStrip]。
+/// [Luolin] 双源分段 pinned sliver delegate（滑动置顶）。
+class _SourceSwitcherDelegate extends SliverPersistentHeaderDelegate {
+  _SourceSwitcherDelegate({required this.child});
   final Widget child;
+  static const double kHeight = 56;
+  @override
+  double get minExtent => kHeight;
+  @override
+  double get maxExtent => kHeight;
+  @override
+  bool shouldRebuild(covariant _SourceSwitcherDelegate old) =>
+      child != old.child;
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(color: cs.surface, child: child);
+  }
+}
 
-  final double extent;
+class _TabBarDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar tabBar;
 
   /// 启用壁纸时让页面底层背景直接透出。
   final bool useBackgroundImage;
 
-  /// 玻璃模式下整头透明：让结果列表滚动内容直接透进切换行
-  /// （与底部 Dock 同款透过效果；旧版此处垫的不透明 surface 是遮挡来源）。
-  final bool glass;
-
-  _TabBarDelegate({
-    required this.child,
-    required this.extent,
-    required this.useBackgroundImage,
-    required this.glass,
-  });
+  _TabBarDelegate({required this.tabBar, required this.useBackgroundImage});
 
   @override
-  double get minExtent => extent;
+  double get minExtent => tabBar.preferredSize.height;
 
   @override
-  double get maxExtent => extent;
+  double get maxExtent => tabBar.preferredSize.height;
 
   @override
   bool shouldRebuild(covariant _TabBarDelegate oldDelegate) {
-    return child != oldDelegate.child ||
-        extent != oldDelegate.extent ||
-        useBackgroundImage != oldDelegate.useBackgroundImage ||
-        glass != oldDelegate.glass;
+    return tabBar != oldDelegate.tabBar ||
+        useBackgroundImage != oldDelegate.useBackgroundImage;
   }
 
   @override
@@ -1611,12 +2040,10 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // 玻璃：不垫任何底色，内容逐帧透出（与壁纸分支同处理）。
-    if (glass) return child;
     final colorScheme = Theme.of(context).colorScheme;
     if (!useBackgroundImage) {
-      return Container(color: colorScheme.surface, child: child);
+      return Container(color: colorScheme.surface, child: tabBar);
     }
-    return child;
+    return tabBar;
   }
 }

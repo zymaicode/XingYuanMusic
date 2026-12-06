@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import 'dart:async';
+
+import '../../data/db/lin_governance_db.dart';
 import '../../data/models/song.dart';
 import '../lin/lin_runtime.dart';
 import '../lin/luolin_search_service.dart';
@@ -132,6 +135,40 @@ class XyPlaybackBridge {
 
     final requestedQ = mapQuality(quality);
     final qualityChain = qualityFallback(requestedQ);
+
+    // [XY] 跨会话直链缓存（复用 ll music 的 LinGovernanceDb）
+    //
+    // ## 为什么值得
+    //
+    // 同一首歌 25 分钟内重复播放 → 零网络请求。
+    // ll music 实测：省去 1.3~4.2 秒取链（冷启动播放也快）。
+    //
+    // ## 提前续期的意义（urlRenewAhead = 60 秒）
+    //
+    // 不是等到 25 分钟整才失效，而是第 24 分钟就当作过期重新取。
+    // 避免「取到直链时还剩 20 秒，播到一半断流」。
+    //
+    // ## 时钟校正
+    //
+    // 用 ClockSkewService.now() 而非 DateTime.now() —— 设备时钟不准会误判
+    // 「过期/未过期」（偏快→反复重取、偏慢→播一半断流）。
+    if (songId.isNotEmpty) {
+      try {
+        final cached = await LinGovernanceDb.instance.getCachedUrl(songId);
+        if (cached != null && cached.isNotEmpty) {
+          onLog?.call('[XyBridge] ' + songId + ' 命中直链缓存');
+          return XyResolveResult(
+            url: cached,
+            quality: requestedQ,
+            source: 'cache',
+            platform: 'cache',
+          );
+        }
+      } catch (e) {
+        onLog?.call('[XyBridge] 读缓存失败(忽略): ' + e.toString());
+      }
+    }
+
     final keyword = (name + ' ' + artist).trim();
 
     // 1. 并发搜索四平台（ll music 的实现，各平台独立失败互不影响）
@@ -187,6 +224,12 @@ class XyPlaybackBridge {
       if (gotUrl != null && gotUrl.isNotEmpty) {
         if (q != requestedQ) {
           onLog?.call('[XyBridge] 音质降级: ' + requestedQ + ' -> ' + q);
+        }
+        // [XY] 写跨会话直链缓存（25 分钟 TTL）
+        if (songId.isNotEmpty) {
+          unawaited(
+            LinGovernanceDb.instance.saveUrl(songId, gotUrl, r.quality),
+          );
         }
         return XyResolveResult(
           url: gotUrl,

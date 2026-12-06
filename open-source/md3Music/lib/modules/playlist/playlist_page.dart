@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -5,11 +7,11 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/build_flags.dart';
-import '../../core/glass/glass_mode.dart';
 import '../../core/layout/adaptive_navigator.dart';
 import '../../core/layout/responsive_layout.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/utils/app_toast.dart';
+import '../../data/repositories/local_playlist_repository.dart'; // [Luolin] F-003 云歌单另存
 import '../../core/utils/entry_transition_gate.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../core/utils/app_text_context_menu.dart';
@@ -19,18 +21,14 @@ import '../../data/models/song.dart';
 import '../../data/repositories/collected_playlist_store.dart';
 import '../../data/repositories/favorite_lists_cache.dart';
 import '../../data/repositories/history_repository.dart';
-import '../../data/repositories/settings_repository.dart';
 import '../../providers/favorites_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/playlist_collection_notifier.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
+import '../../services/lin/lin_playlist_health_scanner.dart'; // [Luolin] T-025
+import '../../services/lin/unplayable_reason.dart'; // [Luolin] T-025
 import '../../services/kugou_api/kugou_models.dart';
-import '../../widgets/alphabet_index_bar.dart';
-import '../../widgets/glass/glass_controls.dart';
-import '../../widgets/glass/glass_dialog.dart';
-import '../../widgets/glass/glass_sheet.dart';
-import '../../widgets/scroll_aware_app_bar.dart';
 import '../../widgets/song_list_item.dart';
 import '../../widgets/playlist_track_order_list.dart';
 import '../../utils/playlist_song_sort.dart';
@@ -65,6 +63,9 @@ class PlaylistPage extends StatefulWidget {
   extraMultiSelectActions;
 
   final Playlist playlist;
+  // [Luolin] T-093 本地混合歌单：非空时直接用这些歌，跳过云端 _fetchSongs。
+  // 让本地歌单在"我的收藏"里与云歌单无差别呈现（用户无感）。
+  final List<Song>? localSongs;
   // 「我收藏」里的歌单：本身已是已收藏状态，不显示红心收藏按钮。
   final bool isInMyFavorites;
   // 是否为专辑（用于评论类型判断）
@@ -85,6 +86,7 @@ class PlaylistPage extends StatefulWidget {
     this.albumGlobalCollectionId,
     this.isUserCreated = false,
     this.isDefaultFavorite = false,
+    this.localSongs,
   });
 
   @override
@@ -92,10 +94,10 @@ class PlaylistPage extends StatefulWidget {
 }
 
 class _PlaylistPageState extends State<PlaylistPage> {
-  /// A-Z 字母索引条开关（设置页控制，默认关闭）。
-  bool _alphabetIndexBarEnabled = false;
   bool _isLoading = true;
   List<Song> _songs = [];
+  // [Luolin] T-052：「我喜欢」的洛林成员（仅本地，云端不存）。与云端酷狗成员合并显示。
+  List<Song> _linFavSongs = const <Song>[];
   String? _error;
 
   /// 分页中途失败导致列表不完整（部分数据已展示，提示可重试）。
@@ -226,28 +228,24 @@ class _PlaylistPageState extends State<PlaylistPage> {
   /// 用于 SliverAppBar pinned 后 fade-in 显示歌单名称
   final ScrollController _scrollController = ScrollController();
 
-  /// 顶栏渐变起点/窗口：与主页 [ScrollAwareAppBar] 同口径的 alpha 渐变，
-  /// 仅在 offset 越过 header 折叠点时渐变，窗口 60px（与原版一致）。
-  double get _appBarFadeStart =>
-      DetailPaneContent.headerHeight(context, 280) - kToolbarHeight;
-  static const double _appBarFadeRange = 60;
+  /// 顶栏折叠阈值：原渐变区间 offset ∈ [224, 284]（224 = 280 - kToolbarHeight，
+  /// +60 为渐变完成点）。改为阈值切换 + 动画过渡后，SliverAppBar 只在跨越
+  /// 该阈值时重建一次（而非每帧），滚动中主线程不再承担 SliverAppBar 重建。
+  double get _appBarFoldThreshold =>
+      DetailPaneContent.headerHeight(context, 280) - kToolbarHeight + 60;
 
-  /// 连续渐变进度（0→1），量化到 60 档：滚动时只在跨档时重建顶栏，
-  /// 避免每帧重建 SliverAppBar（与性能口径一致），同时得到平滑 alpha 过渡。
-  final ValueNotifier<double> _appBarFade = ValueNotifier<double>(0);
-
-  /// 把 offset 映射成量化后的渐变进度（1/60 步长，控制重建频率）。
-  double _appBarFadeOf(double offset) {
-    final t = ((offset - _appBarFadeStart) / _appBarFadeRange).clamp(0.0, 1.0);
-    return (t * _appBarFadeRange).round() / _appBarFadeRange;
-  }
+  /// 折叠状态（offset 越过 [_appBarFoldThreshold] 后为 true）：
+  /// ValueNotifier 只在该状态翻转时通知，SliverAppBar 仅重建 1-2 次/滚屏。
+  final ValueNotifier<bool> _appBarCollapsed = ValueNotifier<bool>(false);
 
   @override
   void dispose() {
+    _favoritesRef?.removeListener(_onFavoritesChanged);
+    _favoritesRef = null;
     PlaylistPage.songFilterListenable?.removeListener(_onFilterChanged);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
-    _appBarFade.dispose();
+    _appBarCollapsed.dispose();
     _headerCoverReady.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
@@ -266,9 +264,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
       'name=${widget.playlist.name} hash=$hashCode',
     );
     // 筛选缓存的失效挂在监听上：放在 build 里会让每次页面重建都重排整个歌单
+    // [Luolin] T-052：监听收藏变化，页内取消洛林红心后「我喜欢」列表即时更新。
+    if (widget.isDefaultFavorite) {
+      _favoritesRef = context.read<FavoritesProvider>()
+        ..addListener(_onFavoritesChanged);
+    }
     PlaylistPage.songFilterListenable?.addListener(_onFilterChanged);
     _scrollController.addListener(_onScroll);
-    _loadAlphabetIndexBarPreference();
     _loadSortPreference();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -277,7 +279,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
       _checkCollected();
       // 页面恢复滚动位置（如返回上一页）时校正顶栏折叠状态
       if (_scrollController.hasClients) {
-        _appBarFade.value = _appBarFadeOf(_scrollController.offset);
+        _appBarCollapsed.value =
+            _scrollController.offset >= _appBarFoldThreshold;
       }
       await _startLoadingAfterEntry();
     });
@@ -314,6 +317,16 @@ class _PlaylistPageState extends State<PlaylistPage> {
     if (!mounted) return;
     // 「我的收藏」里的歌单：先 await 缓存就位（避免 dio 失败先于
     // SharedPreferences 读到 cache，导致 _error 覆盖了缓存歌曲列表）
+    // [Luolin] T-093 本地混合歌单：直接用本地 songs，跳过云端加载（无账号也能用）。
+    if (widget.localSongs != null) {
+      if (mounted)
+        setState(() {
+          _songs = widget.localSongs!;
+          _isLoading = false;
+          _error = null;
+        });
+      return;
+    }
     if (widget.isInMyFavorites) {
       await _loadCachedSongs();
     }
@@ -352,13 +365,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
         widget.playlist.id;
   }
 
-  /// 滚动监听：只更新量化后的渐变进度，跨档才通知（60 档/滚屏），
-  /// SliverAppBar 仅在跨档时重建；flexibleSpace 有实例缓存不参与重建。
+  /// 滚动监听：仅在折叠状态跨越阈值翻转时更新 notifier——
+  /// SliverAppBar 只重建 1-2 次/滚屏，滚动中绝大多数帧零顶栏重建。
   void _onScroll() {
     if (!mounted) return;
-    final fade = _appBarFadeOf(_scrollController.offset);
-    if (fade != _appBarFade.value) {
-      _appBarFade.value = fade;
+    final collapsed = _scrollController.offset >= _appBarFoldThreshold;
+    if (collapsed != _appBarCollapsed.value) {
+      _appBarCollapsed.value = collapsed;
     }
   }
 
@@ -400,12 +413,17 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   void _rebuildDisplaySongs() {
+    // [Luolin] T-052：「我喜欢」是混合容器——洛林成员（仅本地）前置，云端酷狗成员在后。
+    // 两源同级并存（R35）：不合并同曲、不去重，各自作为独立成员展示并标源。
+    final base = _linFavSongs.isEmpty
+        ? _songs
+        : <Song>[..._linFavSongs, ..._songs];
     List<Song> list;
     if (_searchQuery.isEmpty) {
-      list = List.of(_songs);
+      list = List.of(base);
     } else {
       final q = _searchQuery.toLowerCase();
-      list = _songs.where((s) {
+      list = base.where((s) {
         return s.title.toLowerCase().contains(q) ||
             s.artist.toLowerCase().contains(q) ||
             (s.album?.toLowerCase().contains(q) ?? false);
@@ -413,7 +431,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     }
     sortPlaylistSongs(
       list,
-      baseOrder: _songs,
+      baseOrder: base,
       sort: _sortBy,
       ascending: _sortAscending,
       playCounts: _playCounts,
@@ -431,27 +449,21 @@ class _PlaylistPageState extends State<PlaylistPage> {
     _cachedFilteredSongs = null;
   }
 
-  // ==================== A-Z 字母索引（仅标题排序时） ====================
+  // [Luolin] T-052：「我喜欢」混合成员——收藏变化时重读本地洛林成员。
+  FavoritesProvider? _favoritesRef;
 
-  /// 计算当前显示列表中**实际出现的首字母集合**，保持排序方向。
-  ///
-  /// 使用 [pinyinSortKey] 取拼音首字母，确保中文歌名也归入正确的 A-Z 段。
-  /// 非字母字符（数字、标点）归入 `#`。降序排列时列表由父级反转传入 letters。
-  List<String> _computeActiveLetters() {
-    final songs = _displaySongs;
-    if (songs.isEmpty) return const [];
-    final seen = <String>{};
-    for (final song in songs) {
-      final key = pinyinSortKey(song.displayName);
-      if (key.isEmpty) continue;
-      var first = key.substring(0, 1).toUpperCase();
-      // 非字母开头 → 归入 #
-      if (!first.contains(RegExp(r'[A-Z]'))) first = '#';
-      seen.add(first);
-    }
-    var sorted = seen.toList()..sort();
-    if (!_sortAscending) sorted = sorted.reversed.toList();
-    return sorted;
+  void _onFavoritesChanged() {
+    if (!widget.isDefaultFavorite) return;
+    unawaited(_reloadLinFavorites());
+  }
+
+  Future<void> _reloadLinFavorites() async {
+    final lin = await LocalPlaylistRepository.instance.sysFavoriteLinSongs();
+    if (!mounted) return;
+    setState(() {
+      _linFavSongs = lin;
+      _invalidateDisplaySongs();
+    });
   }
 
   /// 播放次数/最近播放数据只在首次选中对应维度时加载一次；
@@ -505,12 +517,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
       : widget.isDefaultFavorite
       ? _kFavoriteSortAscKey
       : _kSortAscKey;
-
-  Future<void> _loadAlphabetIndexBarPreference() async {
-    final enabled = await SettingsRepository()
-        .getPlaylistAlphabetIndexBarEnabled();
-    if (mounted) setState(() => _alphabetIndexBarEnabled = enabled);
-  }
 
   Future<void> _loadSortPreference() async {
     final prefs = await SharedPreferences.getInstance();
@@ -592,12 +598,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     if (_isMultiSelectMode) {
       _toggleSongSelection(song.id);
     } else {
-      // 整单播放入口：标记队列来源歌单（歌单内切歌/上下首不变更该标记）。
-      context.read<PlayerProvider>().playOnlinePlaylist(
-        _displaySongs,
-        index,
-        playingSourcePlaylistId: widget.playlist.id,
-      );
+      context.read<PlayerProvider>().playOnlinePlaylist(_displaySongs, index);
     }
   }
 
@@ -645,11 +646,22 @@ class _PlaylistPageState extends State<PlaylistPage> {
     if (listid == null || listid.isEmpty) return;
 
     final count = _selectedSongIds.length;
-    final confirmed = await showGlassConfirmDialog(
+    final confirmed = await showDialog<bool>(
       context: context,
-      title: '删除歌曲',
-      content: '确定从歌单中删除选中的 $count 首歌曲吗？',
-      confirmText: '删除',
+      builder: (ctx) => AlertDialog(
+        title: const Text('删除歌曲'),
+        content: Text('确定从歌单中删除选中的 $count 首歌曲吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
     );
     if (confirmed != true || !mounted) return;
 
@@ -854,7 +866,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     );
     const minChildSize = 0.3;
     const maxChildSize = 1.0;
-    showGlassModalSheet<void>(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -868,49 +880,77 @@ class _PlaylistPageState extends State<PlaylistPage> {
         maxChildSize: maxChildSize,
         builderWithController: (context, scrollController, sheetController) {
           final colorScheme = Theme.of(context).colorScheme;
-          return Column(
-            children: [
-              DraggableSheetHeader(
-                controller: sheetController,
-                minChildSize: minChildSize,
-                maxChildSize: maxChildSize,
-                // 把手由玻璃 pane 提供，这里只保留标题行（可拖拽调高）。
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.md,
-                  ),
-                  child: Row(
+          return Container(
+            decoration: BoxDecoration(
+              color: colorScheme.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+            ),
+            child: Column(
+              children: [
+                DraggableSheetHeader(
+                  controller: sheetController,
+                  minChildSize: minChildSize,
+                  maxChildSize: maxChildSize,
+                  child: Column(
                     children: [
-                      Icon(
-                        Icons.comment_outlined,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
+                      // 拖动手柄
+                      Container(
+                        margin: const EdgeInsets.only(top: AppSpacing.md),
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.4,
+                          ),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                      const Gap(AppSpacing.sm),
-                      Text(
-                        '评论',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        onPressed: () => Navigator.pop(context),
+                      // 标题栏
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.comment_outlined,
+                              size: 20,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            const Gap(AppSpacing.sm),
+                            Text(
+                              '评论',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              // 评论列表（使用 DraggableScrollableSheet 的 controller 实现拖拽扩展）
-              Expanded(
-                child: PlaylistCommentsView(
-                  specialId: commentId,
-                  commentType: commentType,
-                  scrollController: scrollController,
+                Divider(
+                  height: 1,
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
                 ),
-              ),
-            ],
+                // 评论列表（使用 DraggableScrollableSheet 的 controller 实现拖拽扩展）
+                Expanded(
+                  child: PlaylistCommentsView(
+                    specialId: commentId,
+                    commentType: commentType,
+                    scrollController: scrollController,
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -922,7 +962,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
   void _showSimilarPlaylists(BuildContext context) {
     final gid = widget.playlist.listCreateGid ?? widget.playlist.id;
     if (gid.isEmpty) return;
-    showGlassModalSheet<void>(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -933,12 +973,18 @@ class _PlaylistPageState extends State<PlaylistPage> {
         expand: false,
         builder: (context, scrollController) {
           final colorScheme = Theme.of(context).colorScheme;
-          // 实色 surface Container 已删：内容直接坐在玻璃 pane 上
-          //（顶角由 pane 的 28dp 圆角提供）。
-          return _SimilarPlaylistsView(
-            gid: gid,
-            scrollController: scrollController,
-            colorScheme: colorScheme,
+          return Container(
+            decoration: BoxDecoration(
+              color: colorScheme.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+            ),
+            child: _SimilarPlaylistsView(
+              gid: gid,
+              scrollController: scrollController,
+              colorScheme: colorScheme,
+            ),
           );
         },
       ),
@@ -1030,6 +1076,42 @@ class _PlaylistPageState extends State<PlaylistPage> {
       // 忽略
     }
     return null;
+  }
+
+  /// [Luolin] F-003 云歌单只读 + 另存为洛林歌单（成员级真值分流，R-1不写云）
+
+  Future<void> _saveAsLinPlaylist() async {
+    if (_songs.isEmpty) {
+      showToast('歌单为空，无法另存');
+      return;
+    }
+
+    try {
+      final repo = LocalPlaylistRepository.instance;
+
+      final name = widget.playlist.name.isNotEmpty
+          ? widget.playlist.name + '（洛林）'
+          : '导入歌单';
+
+      final pl = await repo.create(
+        name,
+        description: '从云歌单另存 · ' + widget.playlist.name,
+      );
+
+      var n = 0;
+
+      for (final s in _songs) {
+        await repo.addSong(pl.id, s);
+
+        n++;
+      }
+
+      if (!mounted) return;
+
+      showToast('已另存 $n 首到「$name」');
+    } catch (e) {
+      if (mounted) showToast('另存失败：$e', long: true);
+    }
   }
 
   Future<void> _collectPlaylist() async {
@@ -1187,6 +1269,20 @@ class _PlaylistPageState extends State<PlaylistPage> {
       _isLoading = true;
       _error = null;
     });
+    // [Luolin] T-052：「我喜欢」的洛林成员先读本地——不依赖云端接口，
+    // 未登录/断网导致云加载失败时，本地洛林成员仍要能显示（R-5 不因源失效丢数据）。
+    if (widget.isDefaultFavorite) {
+      final lin = await LocalPlaylistRepository.instance.sysFavoriteLinSongs();
+      if (!mounted) return;
+      if (lin.length != _linFavSongs.length) {
+        setState(() {
+          _linFavSongs = lin;
+          _invalidateDisplaySongs();
+        });
+      } else {
+        _linFavSongs = lin;
+      }
+    }
     try {
       // 复用歌单详情页 / 收藏页共用的加载器（listid / global_collection_id
       // 接口 + 本地缓存，见 PlaylistSongsLoader），避免两套歌单解析逻辑。
@@ -1303,7 +1399,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     children: [
                       // 加载失败时显示顶部 banner（不再完全覆盖 UI，
                       // 歌单的元数据/封面/描述仍可见）
-                      if (_error != null)
+                      // [Luolin] T-052：本地洛林成员可显示时不弹「加载失败」，避免与内容矛盾。
+                      if (_error != null && _displaySongs.isEmpty)
                         _buildErrorBanner(context, colorScheme, textTheme),
                       // 分页中途失败、列表不完整：次级提示条（区别于整页加载失败）
                       if (_error == null && _songsIncomplete)
@@ -1312,436 +1409,385 @@ class _PlaylistPageState extends State<PlaylistPage> {
                         _buildMultiSelectBar(colorScheme, textTheme),
                       if (_orderSaving) const LinearProgressIndicator(),
                       Expanded(
-                        child: Stack(
-                          children: [
-                            CustomScrollView(
-                              controller: _scrollController,
-                              slivers: [
-                                if (!_isMultiSelectMode)
-                                  // 顶栏只在渐变进度跨档时重建（60 档），
-                                  // 背景/标题用连续 alpha 过渡，与主页顶栏一致。
-                                  ValueListenableBuilder<double>(
-                                    valueListenable: _appBarFade,
-                                    builder: (context, fade, _) => _buildAppBar(
+                        child: CustomScrollView(
+                          controller: _scrollController,
+                          slivers: [
+                            if (!_isMultiSelectMode)
+                              // 顶栏只在折叠状态翻转（跨越阈值）时重建，
+                              // 滚动中不再每帧重建（背景/标题用动画过渡）
+                              ValueListenableBuilder<bool>(
+                                valueListenable: _appBarCollapsed,
+                                builder: (context, collapsed, _) =>
+                                    _buildAppBar(
                                       context,
                                       colorScheme,
                                       textTheme,
                                       displayPlaylist,
                                       useBackgroundImage,
-                                      fade,
+                                      collapsed,
                                     ),
+                              ),
+                            // 歌单介绍（默认折叠，最多显示2行，带动画）
+                            if (!_isMultiSelectMode &&
+                                displayPlaylist.description != null &&
+                                displayPlaylist.description!.isNotEmpty)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.lg,
+                                    AppSpacing.sm,
+                                    AppSpacing.lg,
+                                    0,
                                   ),
-                                // 歌单介绍（默认折叠，最多显示2行，带动画）
-                                if (!_isMultiSelectMode &&
-                                    displayPlaylist.description != null &&
-                                    displayPlaylist.description!.isNotEmpty)
-                                  SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        AppSpacing.lg,
-                                        AppSpacing.sm,
-                                        AppSpacing.lg,
-                                        0,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        _isDescriptionExpanded =
+                                            !_isDescriptionExpanded;
+                                      });
+                                    },
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(
+                                        AppSpacing.md,
                                       ),
-                                      child: GestureDetector(
-                                        onTap: () {
-                                          setState(() {
-                                            _isDescriptionExpanded =
-                                                !_isDescriptionExpanded;
-                                          });
-                                        },
-                                        child: Container(
-                                          width: double.infinity,
-                                          padding: const EdgeInsets.all(
-                                            AppSpacing.md,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: colorScheme
-                                                .surfaceContainerHighest
-                                                .withValues(alpha: 0.5),
-                                            borderRadius: AppRadius.mdAll,
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                      decoration: BoxDecoration(
+                                        color: colorScheme
+                                            .surfaceContainerHighest
+                                            .withValues(alpha: 0.5),
+                                        borderRadius: AppRadius.mdAll,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
                                             children: [
-                                              Row(
-                                                children: [
-                                                  Icon(
-                                                    Icons.info_outline,
-                                                    size: 16,
-                                                    color: colorScheme
-                                                        .onSurfaceVariant,
-                                                  ),
-                                                  const Gap(AppSpacing.sm),
-                                                  Text(
-                                                    '歌单介绍',
-                                                    style: textTheme.labelLarge
-                                                        ?.copyWith(
-                                                          color: colorScheme
-                                                              .onSurfaceVariant,
-                                                        ),
-                                                  ),
-                                                  const Spacer(),
-                                                  AnimatedRotation(
-                                                    turns:
-                                                        _isDescriptionExpanded
-                                                        ? 0.5
-                                                        : 0,
-                                                    duration: const Duration(
-                                                      milliseconds: 200,
-                                                    ),
-                                                    child: Icon(
-                                                      Icons.keyboard_arrow_down,
-                                                      size: 20,
+                                              Icon(
+                                                Icons.info_outline,
+                                                size: 16,
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                '歌单介绍',
+                                                style: textTheme.labelLarge
+                                                    ?.copyWith(
                                                       color: colorScheme
                                                           .onSurfaceVariant,
                                                     ),
-                                                  ),
-                                                ],
                                               ),
-                                              const Gap(AppSpacing.sm),
-                                              AnimatedSize(
+                                              const Spacer(),
+                                              AnimatedRotation(
+                                                turns: _isDescriptionExpanded
+                                                    ? 0.5
+                                                    : 0,
                                                 duration: const Duration(
-                                                  milliseconds: 250,
+                                                  milliseconds: 200,
                                                 ),
-                                                curve: Curves.easeInOut,
-                                                alignment: Alignment.topCenter,
-                                                clipBehavior: Clip.hardEdge,
-                                                child: Text(
-                                                  displayPlaylist.description!,
-                                                  maxLines:
-                                                      _isDescriptionExpanded
-                                                      ? null
-                                                      : 2,
-                                                  overflow:
-                                                      _isDescriptionExpanded
-                                                      ? null
-                                                      : TextOverflow.ellipsis,
-                                                  style: textTheme.bodyMedium
-                                                      ?.copyWith(
-                                                        color: colorScheme
-                                                            .onSurfaceVariant,
-                                                        height: 1.5,
-                                                      ),
+                                                child: Icon(
+                                                  Icons.keyboard_arrow_down,
+                                                  size: 20,
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
                                                 ),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                // 歌单内搜索栏（点击搜索图标后展开）
-                                if (!_isMultiSelectMode &&
-                                    _isSearching &&
-                                    _trackOrder == null)
-                                  SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        AppSpacing.lg,
-                                        AppSpacing.sm,
-                                        AppSpacing.lg,
-                                        0,
-                                      ),
-                                      child: TextField(
-                                        controller: _searchController,
-                                        focusNode: _searchFocusNode,
-                                        contextMenuBuilder:
-                                            buildAppTextContextMenu,
-                                        decoration: InputDecoration(
-                                          hintText: '搜索歌单内的歌曲...',
-                                          prefixIcon: const Icon(Icons.search),
-                                          suffixIcon: _searchQuery.isNotEmpty
-                                              ? IconButton(
-                                                  icon: const Icon(Icons.clear),
-                                                  onPressed: () {
-                                                    _searchController.clear();
-                                                    setState(() {
-                                                      _searchQuery = '';
-                                                      _invalidateDisplaySongs();
-                                                    });
-                                                  },
-                                                )
-                                              : null,
-                                          filled: true,
-                                          fillColor: colorScheme
-                                              .surfaceContainerHighest
-                                              .withValues(alpha: 0.5),
-                                          border: OutlineInputBorder(
-                                            borderRadius: AppRadius.xlAll,
-                                            borderSide: BorderSide.none,
-                                          ),
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: AppSpacing.lg,
-                                                vertical: AppSpacing.md,
-                                              ),
-                                        ),
-                                        onChanged: (value) {
-                                          setState(() {
-                                            _searchQuery = value;
-                                            _invalidateDisplaySongs();
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                // 加载中：歌曲区先占位，加载完再挂列表（页头/介绍/按钮
-                                // 首帧即渲染——原实现整页加载闸门期间只显示转圈，页头
-                                // （含封面连贯过渡的终点实体）要等歌单加载完才存在，观感
-                                // 变成「先看加载、再看到动画」，转场与页面各走各的）。
-                                if (_isLoading)
-                                  const SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: 48,
-                                      ),
-                                      child: Center(
-                                        child: M3ELoadingIndicator(),
-                                      ),
-                                    ),
-                                  )
-                                else if (!_isMultiSelectMode)
-                                  SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.lg,
-                                        vertical: AppSpacing.sm,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: FilledButton.icon(
-                                              onPressed: _trackOrder != null
+                                          const Gap(AppSpacing.sm),
+                                          AnimatedSize(
+                                            duration: const Duration(
+                                              milliseconds: 250,
+                                            ),
+                                            curve: Curves.easeInOut,
+                                            alignment: Alignment.topCenter,
+                                            clipBehavior: Clip.hardEdge,
+                                            child: Text(
+                                              displayPlaylist.description!,
+                                              maxLines: _isDescriptionExpanded
                                                   ? null
-                                                  : () {
-                                                      final songs =
-                                                          _displaySongs;
-                                                      if (songs.isNotEmpty) {
-                                                        context
-                                                            .read<
-                                                              PlayerProvider
-                                                            >()
-                                                            .playOnlinePlaylist(
-                                                              songs,
-                                                              0,
-                                                              // 整单播放入口：标记队列来源歌单
-                                                              playingSourcePlaylistId:
-                                                                  widget
-                                                                      .playlist
-                                                                      .id,
-                                                            );
-                                                      }
-                                                    },
-                                              icon: const Icon(
-                                                Icons.play_arrow,
-                                              ),
-                                              label: Text(
-                                                '播放全部${_isSearching && _searchQuery.isNotEmpty ? ' (${_displaySongs.length})' : ''}',
-                                              ),
-                                            ),
-                                          ),
-                                          const Gap(AppSpacing.md),
-                                          Expanded(
-                                            child: OutlinedButton.icon(
-                                              onPressed: _trackOrder != null
+                                                  : 2,
+                                              overflow: _isDescriptionExpanded
                                                   ? null
-                                                  : () {
-                                                      final songs =
-                                                          _displaySongs;
-                                                      if (songs.isNotEmpty) {
-                                                        final shuffled =
-                                                            List<Song>.from(
-                                                              songs,
-                                                            )..shuffle();
-                                                        context
-                                                            .read<
-                                                              PlayerProvider
-                                                            >()
-                                                            .playOnlinePlaylist(
-                                                              shuffled,
-                                                              0,
-                                                              // 随机整单播放：同样标记队列来源歌单
-                                                              playingSourcePlaylistId:
-                                                                  widget
-                                                                      .playlist
-                                                                      .id,
-                                                            );
-                                                      }
-                                                    },
-                                              icon: const Icon(Icons.shuffle),
-                                              label: const Text('随机播放'),
+                                                  : TextOverflow.ellipsis,
+                                              style: textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
+                                                    height: 1.5,
+                                                  ),
                                             ),
                                           ),
-                                          // 红心收藏按钮：搜索/发现页需要收藏功能，保留显示；
-                                          // 「我收藏」和「我创建的歌单」可通过长按删除，隐藏红心。
-                                          if (!widget.isInMyFavorites &&
-                                              !widget.isUserCreated) ...[
-                                            const Gap(AppSpacing.md),
-                                            IconButton.filledTonal(
-                                              onPressed: _isCollected
-                                                  ? _uncollectPlaylist
-                                                  : _collectPlaylist,
-                                              icon: Icon(
-                                                _isCollected
-                                                    ? Icons.favorite
-                                                    : Icons.favorite_border,
-                                                color: _isCollected
-                                                    ? colorScheme.error
-                                                    : null,
-                                              ),
-                                            ),
-                                          ],
                                         ],
                                       ),
-                                    ),
-                                  ),
-                                // tv: TV 构建下退回普通 SliverList——m3e 分段项自身持有
-                                // 可遍历 Focus（m3e 包不支持关闭行级焦点），会与
-                                // SongListItem 的整行 DpadFocusable 形成双重停点；
-                                // 退回后单停点由 SongListItem 承担（OK=播放/切换选中，
-                                // OK 长按=进多选），触屏路径不变。
-                                if (_trackOrder != null)
-                                  PlaylistTrackOrderList(
-                                    songs: _orderSongs,
-                                    enabled: !_orderSaving,
-                                    onReorder: (from, to) => setState(() {
-                                      _orderSongs.insert(
-                                        to,
-                                        _orderSongs.removeAt(from),
-                                      );
-                                    }),
-                                  )
-                                else if (kTvBuild)
-                                  SliverList(
-                                    delegate: SliverChildBuilderDelegate(
-                                      _buildSongRow,
-                                      childCount: _displaySongs.length,
-                                    ),
-                                  )
-                                else
-                                  // 歌曲列表：改用 m3e_core 分段列表（试点）。
-                                  // 这里用 sliver 变体 SliverM3ESegmentedList 替换原 SliverList：
-                                  // 它同样基于 SliverChildBuilderDelegate 懒构建、不引入嵌套
-                                  // Scrollable，所以 _scrollController 折叠逻辑与
-                                  // Scrollable.ensureVisible 定位链路完全不受影响。
-                                  // 分段项自带卡片背景/圆角/内边距，这里全部置零——行内已有
-                                  // 自己的内边距（水平 10 / 垂直 6）且背景透明，避免出现
-                                  // 双层留白与多余底色。行本身无自带圆角，故无双层圆角。
-                                  SliverM3ESegmentedList(
-                                    itemCount: _displaySongs.length,
-                                    outerRadius: 0,
-                                    innerRadius: 0,
-                                    gap: 0,
-                                    padding: EdgeInsets.zero,
-                                    color: Colors.transparent,
-                                    // 悬停底色：M3E 分段项会先用该色铺容器底色、再把它作为
-                                    // InkWell 悬停色叠一层，故取主题悬停色的一半——两层叠加
-                                    // 后 ≈ 原行内 InkWell 的单层悬停高亮；若传 null 会铺
-                                    // surfaceContainerHigh 大块实色，离现状更远。
-                                    hoverColor: Theme.of(context).hoverColor
-                                        .withValues(
-                                          alpha:
-                                              Theme.of(context).hoverColor.a /
-                                              2,
-                                        ),
-                                    // 聚焦不铺底色（聚焦反馈由 M3E 焦点环提供）
-                                    focusColor: Colors.transparent,
-                                    // 点击/长按统一由列表级手势接管：行内不再挂手势，否则行内
-                                    // InkWell 会在 gesture arena 中胜出，列表级回调永远不会触发。
-                                    // enableFeedback: false 关闭 InkWell 自带的平台反馈。
-                                    // 触觉不再交给 m3e：m3e 的 haptic 走 m3e_haptics 原生通道，
-                                    // 只能被「滑块调节」闸门整体拦下（见 MainActivity HapticsGate），
-                                    // 列表行必须由 Dart 侧声明成 listItem，否则「列表条目」开关对
-                                    // 最常用的歌单列表失效。
-                                    enableFeedback: false,
-                                    haptic: M3EHapticFeedback.none,
-                                    onTap: _activateSongRow,
-                                    onLongPress: (index) =>
-                                        _enterMultiSelectMode(
-                                          _displaySongs[index].id,
-                                        ),
-                                    itemBuilder: _buildSongRow,
-                                  ),
-                                // 胶囊悬浮在列表上方；显式消费宿主注入的占位，
-                                // 让末行能滚到悬浮栏上方，不被其点击层挡住。
-                                SliverToBoxAdapter(
-                                  // 必须在宿主注入 MediaQuery 的子树中取 context，不能用页面外层 context。
-                                  child: Builder(
-                                    builder: (context) => SizedBox(
-                                      key: const ValueKey(
-                                        'playlist-player-clearance',
-                                      ),
-                                      height: MediaQuery.paddingOf(
-                                        context,
-                                      ).bottom,
                                     ),
                                   ),
                                 ),
-                                // 搜索无结果提示
-                                if (!_isLoading &&
-                                    _trackOrder == null &&
-                                    !_isMultiSelectMode &&
-                                    _isSearching &&
-                                    _displaySongs.isEmpty &&
-                                    _songs.isNotEmpty)
-                                  SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(
-                                        AppSpacing.xxl,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Icon(
-                                            Icons.search_off,
-                                            size: 48,
-                                            color: colorScheme.onSurfaceVariant
-                                                .withValues(alpha: 0.5),
-                                          ),
-                                          const Gap(AppSpacing.sm),
-                                          Text(
-                                            '没有找到「$_searchQuery」相关的歌曲',
-                                            style: textTheme.bodyMedium
-                                                ?.copyWith(
-                                                  color: colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                              ),
+                            // 歌单内搜索栏（点击搜索图标后展开）
+                            if (!_isMultiSelectMode &&
+                                _isSearching &&
+                                _trackOrder == null)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.lg,
+                                    AppSpacing.sm,
+                                    AppSpacing.lg,
+                                    0,
                                   ),
-                                // 离线/首次打开无缓存时：歌单歌曲为空状态
-                                if (!_isLoading &&
-                                    !_isMultiSelectMode &&
-                                    _songs.isEmpty)
-                                  SliverToBoxAdapter(
-                                    child: _buildEmptySongsHint(
-                                      colorScheme,
-                                      textTheme,
+                                  child: TextField(
+                                    controller: _searchController,
+                                    focusNode: _searchFocusNode,
+                                    contextMenuBuilder: buildAppTextContextMenu,
+                                    decoration: InputDecoration(
+                                      hintText: '搜索歌单内的歌曲...',
+                                      prefixIcon: const Icon(Icons.search),
+                                      suffixIcon: _searchQuery.isNotEmpty
+                                          ? IconButton(
+                                              icon: const Icon(Icons.clear),
+                                              onPressed: () {
+                                                _searchController.clear();
+                                                setState(() {
+                                                  _searchQuery = '';
+                                                  _invalidateDisplaySongs();
+                                                });
+                                              },
+                                            )
+                                          : null,
+                                      filled: true,
+                                      fillColor: colorScheme
+                                          .surfaceContainerHighest
+                                          .withValues(alpha: 0.5),
+                                      border: OutlineInputBorder(
+                                        borderRadius: AppRadius.xlAll,
+                                        borderSide: BorderSide.none,
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.lg,
+                                            vertical: AppSpacing.md,
+                                          ),
                                     ),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _searchQuery = value;
+                                        _invalidateDisplaySongs();
+                                      });
+                                    },
                                   ),
-                              ],
+                                ),
+                              ),
+                            // 加载中：歌曲区先占位，加载完再挂列表（页头/介绍/按钮
+                            // 首帧即渲染——原实现整页加载闸门期间只显示转圈，页头
+                            // （含封面连贯过渡的终点实体）要等歌单加载完才存在，观感
+                            // 变成「先看加载、再看到动画」，转场与页面各走各的）。
+                            if (_isLoading)
+                              const SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 48),
+                                  child: Center(child: M3ELoadingIndicator()),
+                                ),
+                              )
+                            else if (!_isMultiSelectMode)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.lg,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: FilledButton.icon(
+                                          onPressed: _trackOrder != null
+                                              ? null
+                                              : () {
+                                                  final songs = _displaySongs;
+                                                  if (songs.isNotEmpty) {
+                                                    context
+                                                        .read<PlayerProvider>()
+                                                        .playOnlinePlaylist(
+                                                          songs,
+                                                          0,
+                                                        );
+                                                  }
+                                                },
+                                          icon: const Icon(Icons.play_arrow),
+                                          label: Text(
+                                            '播放全部${_isSearching && _searchQuery.isNotEmpty ? ' (${_displaySongs.length})' : ''}',
+                                          ),
+                                        ),
+                                      ),
+                                      const Gap(AppSpacing.md),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: _trackOrder != null
+                                              ? null
+                                              : () {
+                                                  final songs = _displaySongs;
+                                                  if (songs.isNotEmpty) {
+                                                    final shuffled =
+                                                        List<Song>.from(songs)
+                                                          ..shuffle();
+                                                    context
+                                                        .read<PlayerProvider>()
+                                                        .playOnlinePlaylist(
+                                                          shuffled,
+                                                          0,
+                                                        );
+                                                  }
+                                                },
+                                          icon: const Icon(Icons.shuffle),
+                                          label: const Text('随机播放'),
+                                        ),
+                                      ),
+                                      // 红心收藏按钮：搜索/发现页需要收藏功能，保留显示；
+                                      // 「我收藏」和「我创建的歌单」可通过长按删除，隐藏红心。
+                                      if (!widget.isInMyFavorites &&
+                                          !widget.isUserCreated) ...[
+                                        const Gap(AppSpacing.md),
+                                        IconButton.filledTonal(
+                                          onPressed: _isCollected
+                                              ? _uncollectPlaylist
+                                              : _collectPlaylist,
+                                          icon: Icon(
+                                            _isCollected
+                                                ? Icons.favorite
+                                                : Icons.favorite_border,
+                                            color: _isCollected
+                                                ? colorScheme.error
+                                                : null,
+                                          ),
+                                        ),
+                                        // [Luolin] F-003 云歌单另存为本地洛林歌单
+                                        IconButton.filledTonal(
+                                          tooltip: '另存为洛林歌单',
+                                          onPressed: _saveAsLinPlaylist,
+                                          icon: const Icon(
+                                            Icons.bookmark_add_outlined,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            // tv: TV 构建下退回普通 SliverList——m3e 分段项自身持有
+                            // 可遍历 Focus（m3e 包不支持关闭行级焦点），会与
+                            // SongListItem 的整行 DpadFocusable 形成双重停点；
+                            // 退回后单停点由 SongListItem 承担（OK=播放/切换选中，
+                            // OK 长按=进多选），触屏路径不变。
+                            if (_trackOrder != null)
+                              PlaylistTrackOrderList(
+                                songs: _orderSongs,
+                                enabled: !_orderSaving,
+                                onReorder: (from, to) => setState(() {
+                                  _orderSongs.insert(
+                                    to,
+                                    _orderSongs.removeAt(from),
+                                  );
+                                }),
+                              )
+                            else if (kTvBuild)
+                              SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  _buildSongRow,
+                                  childCount: _displaySongs.length,
+                                ),
+                              )
+                            else
+                              // 歌曲列表：改用 m3e_core 分段列表（试点）。
+                              // 这里用 sliver 变体 SliverM3ESegmentedList 替换原 SliverList：
+                              // 它同样基于 SliverChildBuilderDelegate 懒构建、不引入嵌套
+                              // Scrollable，所以 _scrollController 折叠逻辑与
+                              // Scrollable.ensureVisible 定位链路完全不受影响。
+                              // 分段项自带卡片背景/圆角/内边距，这里全部置零——行内已有
+                              // 自己的内边距（水平 10 / 垂直 6）且背景透明，避免出现
+                              // 双层留白与多余底色。行本身无自带圆角，故无双层圆角。
+                              SliverM3ESegmentedList(
+                                itemCount: _displaySongs.length,
+                                outerRadius: 0,
+                                innerRadius: 0,
+                                gap: 0,
+                                padding: EdgeInsets.zero,
+                                color: Colors.transparent,
+                                // 悬停底色：M3E 分段项会先用该色铺容器底色、再把它作为
+                                // InkWell 悬停色叠一层，故取主题悬停色的一半——两层叠加
+                                // 后 ≈ 原行内 InkWell 的单层悬停高亮；若传 null 会铺
+                                // surfaceContainerHigh 大块实色，离现状更远。
+                                hoverColor: Theme.of(context).hoverColor
+                                    .withValues(
+                                      alpha: Theme.of(context).hoverColor.a / 2,
+                                    ),
+                                // 聚焦不铺底色（聚焦反馈由 M3E 焦点环提供）
+                                focusColor: Colors.transparent,
+                                // 点击/长按统一由列表级手势接管：行内不再挂手势，否则行内
+                                // InkWell 会在 gesture arena 中胜出，列表级回调永远不会触发。
+                                // enableFeedback: false 关闭 InkWell 自带的平台反馈。
+                                // 触觉不再交给 m3e：m3e 的 haptic 走 m3e_haptics 原生通道，
+                                // 只能被「滑块调节」闸门整体拦下（见 MainActivity HapticsGate），
+                                // 列表行必须由 Dart 侧声明成 listItem，否则「列表条目」开关对
+                                // 最常用的歌单列表失效。
+                                enableFeedback: false,
+                                haptic: M3EHapticFeedback.none,
+                                onTap: _activateSongRow,
+                                onLongPress: (index) => _enterMultiSelectMode(
+                                  _displaySongs[index].id,
+                                ),
+                                itemBuilder: _buildSongRow,
+                              ),
+                            // 胶囊悬浮在列表上方；显式消费宿主注入的占位，
+                            // 让末行能滚到悬浮栏上方，不被其点击层挡住。
+                            SliverToBoxAdapter(
+                              // 必须在宿主注入 MediaQuery 的子树中取 context，不能用页面外层 context。
+                              child: Builder(
+                                builder: (context) => SizedBox(
+                                  key: const ValueKey(
+                                    'playlist-player-clearance',
+                                  ),
+                                  height: MediaQuery.paddingOf(context).bottom,
+                                ),
+                              ),
                             ),
-
-                            // ── A-Z 字母索引条（仅标题排序、非搜索/编辑/拖拽排序）──
-                            if (_sortBy == PlaylistSongSort.title &&
-                                _alphabetIndexBarEnabled &&
-                                !_isSearching &&
-                                !_isMultiSelectMode &&
+                            // 搜索无结果提示
+                            if (!_isLoading &&
                                 _trackOrder == null &&
-                                !kTvBuild)
-                              Positioned(
-                                right: 1,
-                                top: kToolbarHeight + 8,
-                                bottom: 0,
-                                width: 20,
-                                child: AlphabetIndexBar(
-                                  scrollController: _scrollController,
-                                  letters: _computeActiveLetters(),
-                                  bubbleBgColor: colorScheme.primaryContainer,
-                                  bubbleFgColor: colorScheme.onPrimaryContainer,
+                                !_isMultiSelectMode &&
+                                _isSearching &&
+                                _displaySongs.isEmpty &&
+                                _songs.isNotEmpty)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.xxl),
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.search_off,
+                                        size: 48,
+                                        color: colorScheme.onSurfaceVariant
+                                            .withValues(alpha: 0.5),
+                                      ),
+                                      const Gap(AppSpacing.sm),
+                                      Text(
+                                        '没有找到「$_searchQuery」相关的歌曲',
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            // 离线/首次打开无缓存时：歌单歌曲为空状态
+                            if (!_isLoading &&
+                                !_isMultiSelectMode &&
+                                _displaySongs.isEmpty)
+                              SliverToBoxAdapter(
+                                child: _buildEmptySongsHint(
+                                  colorScheme,
+                                  textTheme,
                                 ),
                               ),
                           ],
@@ -1760,50 +1806,39 @@ class _PlaylistPageState extends State<PlaylistPage> {
     );
   }
 
-  /// 顶栏 SliverAppBar：背景/标题依赖连续渐变进度 [fade]（量化 60 档），
-  /// 由 `ValueListenableBuilder<double>` 在跨档时局部重建——滚动中绝大多数
-  /// 帧零重建；背景用主页同款 alpha 渐变（surface.withValues(alpha: t)），
-  /// 玻璃模式顶栏透明，让滚动内容从栏下透出供玻璃按钮折射。
+  /// 顶栏 SliverAppBar：背景/标题只依赖折叠状态 [collapsed]（阈值切换），
+  /// 由 `ValueListenableBuilder<bool>` 在状态翻转时局部重建——滚动中绝大多数
+  /// 帧零重建（此前渐变 lerp 让 SliverAppBar 每帧重建、主线程每帧承担
+  /// actions/title/背景更新）；标题用 AnimatedOpacity 200ms 过渡保持平滑。
   Widget _buildAppBar(
     BuildContext context,
     ColorScheme colorScheme,
     TextTheme textTheme,
     Playlist displayPlaylist,
     bool useBackgroundImage,
-    double fade,
+    bool collapsed,
   ) {
     final showTrackOrder =
         !widget.isAlbum &&
         (widget.isUserCreated || widget.isDefaultFavorite) &&
         KugouApiClient().isLoggedIn &&
         _songs.isNotEmpty;
-    final bool glass = kLiquidGlassSupported && kLiquidGlassEnabled.value;
     return SliverAppBar(
       expandedHeight: DetailPaneContent.headerHeight(context, 280),
       pinned: true,
-      // 玻璃模式：顶栏透明，滚动内容从栏下透出供玻璃按钮折射；
-      // 背景图模式恒透明透出壁纸；其余走主页同款 surface alpha 渐变
-      // （不再 Color.lerp 中点发灰）。
-      backgroundColor: glass || useBackgroundImage
+      // 背景图模式：顶栏恒透明，透出页面底层的同一张壁纸；
+      // 非背景图：折叠后一次性切到 surface（原渐变 lerp 改为阈值切换，
+      // 避免 SliverAppBar 每帧重建；跨阈值时由 AnimatedOpacity 过渡）
+      backgroundColor: useBackgroundImage
           ? Colors.transparent
-          : colorScheme.surface.withValues(alpha: fade),
+          : (collapsed ? colorScheme.surface : Colors.transparent),
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
-      // 保留完整头部（封面/渐变）：玻璃模式下它本身就是被折射的内容，
-      // 不能被顶栏遮罩替换掉。
-      flexibleSpace: _buildCachedFlexibleSpace(
-        context,
-        colorScheme,
-        textTheme,
-        displayPlaylist,
-        useBackgroundImage,
-      ),
-      leading: glassBackLeading(context),
       actions: [
         // 可选扩展：宿主注入的额外操作按钮（默认无）
         ...?PlaylistPage.extraAppBarActionsBuilder?.call(context),
         if (showTrackOrder)
-          AppIconButton(
+          IconButton(
             tooltip: _sortBy != PlaylistSongSort.time
                 ? '请先切换为歌单顺序'
                 : _trackOrder == null
@@ -1824,19 +1859,27 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 ? _editTrackOrder
                 : _finishTrackOrder,
           ),
+        // [Luolin] T-025 / F-016：歌单内洛林成员体检
+        if (_songs.any((s) => s.sourceTag != null && s.sourceTag!.isNotEmpty) &&
+            _trackOrder == null)
+          IconButton(
+            icon: const Icon(Icons.health_and_safety_outlined),
+            tooltip: '洛林成员体检',
+            onPressed: _isLoading ? null : _runLinHealthScan,
+          ),
         if (_songs.isNotEmpty && _trackOrder == null)
-          AppIconButton(
+          IconButton(
             icon: Icon(_isSearching ? Icons.close : Icons.search),
             onPressed: _toggleSearch,
           ),
         if (_songs.isNotEmpty && _trackOrder == null)
-          AppIconButton(
+          IconButton(
             icon: const Icon(Icons.comment_outlined),
             onPressed: () => _showCommentsSheet(context),
             tooltip: '评论',
           ),
         if (_songs.isNotEmpty && _trackOrder == null)
-          AppIconButton(
+          IconButton(
             icon: const Icon(Icons.my_location),
             onPressed: _scrollToPlayingSong,
             tooltip: '定位正在播放',
@@ -1846,14 +1889,13 @@ class _PlaylistPageState extends State<PlaylistPage> {
             !widget.isAlbum &&
             !widget.isUserCreated &&
             _trackOrder == null)
-          AppIconButton(
+          IconButton(
             icon: const Icon(Icons.auto_awesome),
             onPressed: () => _showSimilarPlaylists(context),
             tooltip: '相似歌单',
           ),
         if (_songs.isNotEmpty && _trackOrder == null)
           M3ESortButton<PlaylistSongSort>(
-            glass: glass,
             tooltip: '排序',
             // 新增自由排序时，高亮范围向左扩展一个按钮位。
             panelWidth: showTrackOrder ? 268 : 220,
@@ -1894,15 +1936,24 @@ class _PlaylistPageState extends State<PlaylistPage> {
             },
           ),
       ],
-      // pinned 后顶栏标题：与背景同一渐变进度连续淡入（主页同款口径）。
-      title: Opacity(
-        opacity: fade,
+      // pinned 后顶栏标题：折叠后 fade-in（AnimatedOpacity 200ms 过渡）
+      title: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: collapsed ? 1.0 : 0.0,
         child: Text(
           displayPlaylist.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
+      ),
+      // 不用 FlexibleSpaceBar：折叠时封面与文字按可用高度缩放。
+      flexibleSpace: _buildCachedFlexibleSpace(
+        context,
+        colorScheme,
+        textTheme,
+        displayPlaylist,
+        useBackgroundImage,
       ),
     );
   }
@@ -1931,7 +1982,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         _cachedFsName == displayPlaylist.name &&
         _cachedFsArtwork == displayPlaylist.artworkUri &&
         _cachedFsCreator == displayPlaylist.creator &&
-        _cachedFsSongCount == _songs.length &&
+        _cachedFsSongCount == _songs.length + _linFavSongs.length &&
         _cachedFsUseBgImage == useBackgroundImage &&
         _cachedFsColorScheme == colorScheme) {
       return _cachedFlexibleSpace!;
@@ -1939,7 +1990,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     _cachedFsName = displayPlaylist.name;
     _cachedFsArtwork = displayPlaylist.artworkUri;
     _cachedFsCreator = displayPlaylist.creator;
-    _cachedFsSongCount = _songs.length;
+    _cachedFsSongCount = _songs.length + _linFavSongs.length;
     _cachedFsUseBgImage = useBackgroundImage;
     _cachedFsColorScheme = colorScheme;
     _cachedFlexibleSpace = RepaintBoundary(
@@ -2070,7 +2121,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                     ),
                             ),
                           ),
-                          const Gap(AppSpacing.xl),
+                          const SizedBox(width: 20),
                           Expanded(
                             // 文字区可视高度随 availH 收缩：超出部分由 ClipRect
                             // 裁掉并配合淡出（opacity），封面缩小时不会残留文字
@@ -2098,7 +2149,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                         ),
                                         const Gap(AppSpacing.xs),
                                         Text(
-                                          '${displayPlaylist.creator ?? ''} · ${_songs.length} 首',
+                                          '${displayPlaylist.creator ?? ''} · ${_songs.length + _linFavSongs.length} 首',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: textTheme.labelMedium
@@ -2166,6 +2217,133 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   /// 加载失败顶部 banner：歌单元数据仍可看，不完全覆盖 UI。
+  /// [Luolin] T-025 / F-016 一键全源体检：分批探测本歌单洛林成员存活度。
+  /// 语义是**体检**不是**修复**：只报告哪几首取不到链，绝不自动替换/删除（R-4/R-5）。
+  Future<void> _runLinHealthScan() async {
+    final eligible = LinPlaylistHealthScanner.eligible(_songs);
+    if (eligible.isEmpty) {
+      showToast('本歌单没有洛林成员，无需体检');
+      return;
+    }
+    final cap = LinPlaylistHealthScanner.maxPerRun;
+    final total = eligible.length > cap ? cap : eligible.length;
+    final progress = ValueNotifier<List<int>>(<int>[0, total]);
+    var cancelled = false;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('洛林成员体检'),
+          content: ValueListenableBuilder<List<int>>(
+            valueListenable: progress,
+            builder: (_, v, __) {
+              final done = v[0];
+              final all = v[1];
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LinearProgressIndicator(value: all == 0 ? null : done / all),
+                  const SizedBox(height: 12),
+                  Text(
+                    '正在探测 ' + done.toString() + ' / ' + all.toString() + ' 首',
+                  ),
+                  if (eligible.length > total) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '本轮最多 ' + cap.toString() + ' 首，其余下轮继续',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                cancelled = true;
+                Navigator.pop(ctx);
+              },
+              child: const Text('取消'),
+            ),
+          ],
+        ),
+      ),
+    );
+    LinScanReport report;
+    try {
+      report = await LinPlaylistHealthScanner.instance.scan(
+        _songs,
+        onProgress: (d, t) => progress.value = <int>[d, t],
+        shouldStop: () => cancelled || !mounted,
+      );
+    } catch (e) {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      showToast('体检失败：' + e.toString());
+      return;
+    }
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (!mounted) return;
+    await _showLinHealthResult(report);
+  }
+
+  Future<void> _showLinHealthResult(LinScanReport report) async {
+    final cs = Theme.of(context).colorScheme;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.6,
+          builder: (_, controller) => ListView(
+            controller: controller,
+            children: [
+              ListTile(
+                title: Text('体检结果：' + report.scanned.toString() + ' 首已探测'),
+                subtitle: Text(
+                  '不可播 ' +
+                      report.failures.length.toString() +
+                      ' 首' +
+                      (report.skipped > 0
+                          ? ' · 本轮未覆盖 ' + report.skipped.toString() + ' 首'
+                          : '') +
+                      (report.stopped ? ' · 已中断' : ''),
+                ),
+              ),
+              const Divider(height: 1),
+              if (report.failures.isEmpty)
+                const ListTile(
+                  leading: Icon(Icons.check_circle_outline),
+                  title: Text('全部可用'),
+                  subtitle: Text('本批洛林成员都能取到可播直链'),
+                ),
+              for (final h in report.failures)
+                ListTile(
+                  leading: Icon(Icons.error_outline, color: cs.error),
+                  title: Text(
+                    h.song.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    (h.reason?.label ?? '暂不可用') +
+                        (h.detail == null ? '' : ' · ' + h.detail!),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildErrorBanner(
     BuildContext context,
     ColorScheme colorScheme,
