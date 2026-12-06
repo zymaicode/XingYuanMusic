@@ -25,6 +25,13 @@ class Playlist {
   /// 编辑保存时原样回传，避免 sort=0 把歌单挪到列表顶部。
   final int sort;
 
+  /// [Luolin] T-037 数据归属：`local:guest`=设备资产（任何账号可见），
+  /// `kg:<uid>`=该账号资产（其它账号默认隐藏）。老数据缺省为设备资产，避免升级后歌单消失。
+  /// 值来源：LocalPlaylistRepository.accountResolver（宿主注入当前登录账号）。
+  final String ownerAccount;
+
+  static const String guestAccount = 'local:guest';
+
   const Playlist({
     required this.id,
     required this.name,
@@ -41,6 +48,7 @@ class Playlist {
     this.totalVer = 0,
     this.isPri = false,
     this.sort = 0,
+    this.ownerAccount = guestAccount,
   });
 
   factory Playlist.fromJson(Map<String, dynamic> json) {
@@ -56,6 +64,8 @@ class Playlist {
           .toList(),
       isLocal: (json['isLocal'] as bool?) ?? false,
       listCreateGid: json['listCreateGid'] as String?,
+      // 老数据没有 ownerAccount → 视为设备资产（不隐藏、不丢歌单）
+      ownerAccount: (json['ownerAccount'] as String?) ?? guestAccount,
     );
   }
 
@@ -74,10 +84,12 @@ class Playlist {
       'totalVer': totalVer,
       'isPri': isPri,
       'sort': sort,
+      'ownerAccount': ownerAccount,
     };
   }
 
   Playlist copyWith({
+    String? ownerAccount,
     String? id,
     String? name,
     String? description,
@@ -110,6 +122,7 @@ class Playlist {
       totalVer: totalVer ?? this.totalVer,
       isPri: isPri ?? this.isPri,
       sort: sort ?? this.sort,
+          ownerAccount: ownerAccount ?? this.ownerAccount,
     );
   }
 

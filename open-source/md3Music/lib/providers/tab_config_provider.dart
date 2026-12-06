@@ -61,6 +61,11 @@ const List<TabItem> kDefaultTabs = [
   TabItem(id: 'favorites', label: '收藏', pinnedTitle: true),
   TabItem(id: 'launchpad', label: 'LaunchPad', pinnedTitle: true),
   TabItem(id: 'library', label: '本地音乐', pinnedTitle: true),
+  // [XY] 音源管理页是主导航一等公民（ll music 原设计）
+  //
+  // ll music 的口径：音源治理必须与内容页同权重，用户一进入就能看到。
+  // 不是「我的」里的卡片、也不是设置里的二级页。
+  TabItem(id: 'lin_sources', label: '音源', pinnedTitle: true),
   TabItem(id: 'user', label: '我的', isRemovable: false, pinnedTitle: true),
 ];
 
@@ -109,9 +114,7 @@ class TabConfigProvider extends ChangeNotifier {
   List<TabItem> _allTabs = List.from(kAllAvailableTabs);
 
   /// 隐藏的 tab id 集合。可选 Tab 默认隐藏。
-  Set<String> _hiddenTabs = {
-    for (final t in kOptionalTabs) t.id,
-  };
+  Set<String> _hiddenTabs = {for (final t in kOptionalTabs) t.id};
 
   List<TabItem> get visibleTabs => _visibleTabs;
   List<TabItem> get allTabs => _allTabs;
@@ -200,8 +203,9 @@ class TabConfigProvider extends ChangeNotifier {
       await _repo.setTabOrder(_allTabs.map((t) => t.id).toList());
     } else {
       // 不允许隐藏所有可移除 tab（至少保留一个可见）
-      final visibleCount =
-          _allTabs.where((t) => !_hiddenTabs.contains(t.id)).length;
+      final visibleCount = _allTabs
+          .where((t) => !_hiddenTabs.contains(t.id))
+          .length;
       if (visibleCount <= 1) return;
       _hiddenTabs.add(tabId);
     }
@@ -229,9 +233,7 @@ class TabConfigProvider extends ChangeNotifier {
   /// 重置为默认配置。
   Future<void> resetToDefault() async {
     _allTabs = List.from(kAllAvailableTabs);
-    _hiddenTabs = {
-      for (final t in kOptionalTabs) t.id,
-    };
+    _hiddenTabs = {for (final t in kOptionalTabs) t.id};
     _rebuildVisible();
     notifyListeners();
     await _repo.setTabOrder(kAllAvailableTabs.map((t) => t.id).toList());

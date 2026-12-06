@@ -95,6 +95,11 @@ import 'modules/xy_selfcheck/xy_playback_test_page.dart'; // [XY] 播放验证
 import 'modules/xy_selfcheck/xy_source_compare_page.dart'; // [XY] 多源对比
 import 'modules/xy_selfcheck/xy_governance_page.dart'; // [XY] 治理层
 import 'modules/xy_selfcheck/xy_governance_view.dart'; // [XY] 治理可视化
+// [XY] 音源管理页（ll music 原样复用）
+import 'modules/lin_source/luolin_source_pool_page.dart';
+import 'modules/lin_source/lin_source_health_page.dart';
+import 'modules/lin_source/lin_governance_page.dart';
+import 'modules/lin_source/local_playlist_page.dart';
 import 'modules/player/full_player_route.dart';
 import 'modules/player/player_zen_bridge.dart';
 import 'modules/player/mini_player.dart';
@@ -224,6 +229,7 @@ class MyApp extends StatelessWidget {
   final bool showOnboarding;
   final bool showUserAgreement;
   final bool initialUseBackgroundImage;
+
   /// 主题模式的启动播种值：null = 从未持久化，保持 ThemeProvider 初值 ThemeMode.system。
   final ThemeMode? initialThemeMode;
 
@@ -256,16 +262,18 @@ class MyApp extends StatelessWidget {
           ChangeNotifierProvider(create: (_) => RemoteControlProvider()),
         ],
         ChangeNotifierProvider(create: (_) => GridColumnsProvider()),
-        ChangeNotifierProvider(create: (_) {
-          final player = PlayerProvider();
-          // 播放状态 → 音乐节奏震动：「App 内/始终」两档在无播放页时也要拿到
-          // 播放/暂停沿。notifyListeners 只在播放/暂停/切歌等低频时机触发
-          // （高频位置更新走 positionNotifier），服务内部按值去重，零成本。
-          player.addListener(() {
-            MusicHapticsService.instance.setPlaybackActive(player.isPlaying);
-          });
-          return player;
-        }),
+        ChangeNotifierProvider(
+          create: (_) {
+            final player = PlayerProvider();
+            // 播放状态 → 音乐节奏震动：「App 内/始终」两档在无播放页时也要拿到
+            // 播放/暂停沿。notifyListeners 只在播放/暂停/切歌等低频时机触发
+            // （高频位置更新走 positionNotifier），服务内部按值去重，零成本。
+            player.addListener(() {
+              MusicHapticsService.instance.setPlaybackActive(player.isPlaying);
+            });
+            return player;
+          },
+        ),
         // 本地曲库：MCP 构造时要 read 它（本地工具的真实源），故声明在 MCP 之前。
         ChangeNotifierProvider(create: (_) => LibraryProvider()),
         // AI 代理接口（MCP）：默认关闭。非惰性创建——需要在每次冷启动时读取
@@ -458,9 +466,11 @@ class _AppViewState extends State<_AppView> {
       // MD3Music fork v21 车机卡片：点系统媒体卡片直达全屏歌词。冷启动残留
       // （引擎未就绪时原生只置 pending）在本帧根导航就绪后拉取一次。
       MediaNotificationService.onOpenCardLyric = _openFullPlayerOnLyrics;
-      unawaited(MediaNotificationService.consumePendingOpenCardLyric().then((pending) {
-        if (pending) _openFullPlayerOnLyrics();
-      }));
+      unawaited(
+        MediaNotificationService.consumePendingOpenCardLyric().then((pending) {
+          if (pending) _openFullPlayerOnLyrics();
+        }),
+      );
       // 当前账号登录态后台检查：首帧后开始计时，10 分钟后首次检查，
       // 确定过期才复用账号过期弹窗（无网络/未知不弹）。
       LoginExpiryMonitor.instance.attach();
@@ -523,9 +533,7 @@ class _AppViewState extends State<_AppView> {
       library: context.read<LibraryProvider>(),
     );
     // MD3Music fork v66：车机语音点歌（playFromSearch / legacy browse 搜索）。
-    VoiceSearchBridge.instance.attach(
-      player: context.read<PlayerProvider>(),
-    );
+    VoiceSearchBridge.instance.attach(player: context.read<PlayerProvider>());
   }
 
   /// MD3Music fork v21 车机卡片：直达全屏歌词页。预置「歌词页」为初始 tab——
@@ -744,52 +752,53 @@ class _AppViewState extends State<_AppView> {
             ),
             child: Stack(
               children: [
-              // tv: 滚动不产生 FocusManager 通知——播放列表切歌后的「自动滚到
-              // 当前曲」等程序化 animateTo 在红框 Ticker 静音后不会被跟随，红框
-              // 会滞留旧位置（焦点与页面元素错位）。统一接住滚动通知唤醒红框；
-              // 唤醒只在已静音时生效，不会打断正在进行的滑行（见 wake 的注释）。
-              NotificationListener<ScrollNotification>(
-                onNotification: (_) {
-                  _tvFocusFrameKey.currentState?.wake();
-                  return false;
-                },
-                // dpad 遍历引擎。debugOverlay 传 false：它开启后会连同红框一起
-                // 画出调试标签（`region: … 112×112`，dpad root.dart:499+），
-                // 且该开关是整体的、无法只关标签。焦点框改由下面的
-                // [TvFocusHighlight] 自绘（同规格红框、无标签），正式包也保留
-                // —— TV 没有光标，焦点可见是硬需求。
-                child: Dpad.wrap(
-                  theme: const DpadThemeData(
-                    // tv: 焦点视觉只保留 [TvFocusHighlight] 的描边框，不再叠加
-                    // dpad 自带的辉光阴影——两者并存会在控件外多一圈光晕，
-                    // 遮住相邻的细边框/分割线，且滚动时阴影与描边不同步。
-                    // 传空列表而非依赖默认值（默认含 scale + border 两项）。
-                    effects: <DpadEffect>[],
-                    scrollPadding: 64,
-                  ),
-                  onBack: _handleTvBack,
-                )(
-                  context,
-                  // tv: 输入法保活守卫（见 TvImeGuard）：包在 Dpad 之内、
-                  // TvKeyRepeatLayer 之外。按键沿 primaryFocus 向上冒泡时本层
-                  // 先于 dpad 根部 Shortcuts 拿到方向键，输入框持焦时把四方向
-                  // 键就地吃掉——防止 dpad「单行输入框上下键=移出字段」的逃逸
-                  // 把 TextField 挤失焦、连带收起系统输入法（TV 键盘"一按就
-                  // 没"的直接触发层；Flutter #177360 同族）。退出输入框靠 BACK。
-                  TvImeGuard(
-                    child: TvKeyRepeatLayer(
-                      child: child ?? const SizedBox.shrink(),
-                    ),
-                  ),
+                // tv: 滚动不产生 FocusManager 通知——播放列表切歌后的「自动滚到
+                // 当前曲」等程序化 animateTo 在红框 Ticker 静音后不会被跟随，红框
+                // 会滞留旧位置（焦点与页面元素错位）。统一接住滚动通知唤醒红框；
+                // 唤醒只在已静音时生效，不会打断正在进行的滑行（见 wake 的注释）。
+                NotificationListener<ScrollNotification>(
+                  onNotification: (_) {
+                    _tvFocusFrameKey.currentState?.wake();
+                    return false;
+                  },
+                  // dpad 遍历引擎。debugOverlay 传 false：它开启后会连同红框一起
+                  // 画出调试标签（`region: … 112×112`，dpad root.dart:499+），
+                  // 且该开关是整体的、无法只关标签。焦点框改由下面的
+                  // [TvFocusHighlight] 自绘（同规格红框、无标签），正式包也保留
+                  // —— TV 没有光标，焦点可见是硬需求。
+                  child:
+                      Dpad.wrap(
+                        theme: const DpadThemeData(
+                          // tv: 焦点视觉只保留 [TvFocusHighlight] 的描边框，不再叠加
+                          // dpad 自带的辉光阴影——两者并存会在控件外多一圈光晕，
+                          // 遮住相邻的细边框/分割线，且滚动时阴影与描边不同步。
+                          // 传空列表而非依赖默认值（默认含 scale + border 两项）。
+                          effects: <DpadEffect>[],
+                          scrollPadding: 64,
+                        ),
+                        onBack: _handleTvBack,
+                      )(
+                        context,
+                        // tv: 输入法保活守卫（见 TvImeGuard）：包在 Dpad 之内、
+                        // TvKeyRepeatLayer 之外。按键沿 primaryFocus 向上冒泡时本层
+                        // 先于 dpad 根部 Shortcuts 拿到方向键，输入框持焦时把四方向
+                        // 键就地吃掉——防止 dpad「单行输入框上下键=移出字段」的逃逸
+                        // 把 TextField 挤失焦、连带收起系统输入法（TV 键盘"一按就
+                        // 没"的直接触发层；Flutter #177360 同族）。退出输入框靠 BACK。
+                        TvImeGuard(
+                          child: TvKeyRepeatLayer(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
                 ),
-              ),
-              // 焦点红框叠在最上层（IgnorePointer，不拦按键）。
-              Positioned.fill(child: TvFocusHighlight(key: _tvFocusFrameKey)),
-            ],
-          ),
-        );
-      },
-    ),
+                // 焦点红框叠在最上层（IgnorePointer，不拦按键）。
+                Positioned.fill(child: TvFocusHighlight(key: _tvFocusFrameKey)),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1102,6 +1111,11 @@ class _AppViewState extends State<_AppView> {
         '/xy_playback_test': (_) => const XyPlaybackTestPage(), // [XY] 播放验证
         '/xy_compare': (_) => const XySourceComparePage(), // [XY] 多源对比
         '/xy_governance': (_) => const XyGovernancePage(), // [XY] 治理层
+        // [XY] 音源管理（ll music 原样复用，1536 行 UI）
+        '/lin_sources': (_) => const LuolinSourcePoolPage(),
+        '/lin_source_health': (_) => const LinSourceHealthPage(),
+        '/lin_governance': (_) => const LinGovernancePage(),
+        '/lin_local_playlist': (_) => const LocalPlaylistPage(),
         '/xy_gov_view': (_) => const XyGovernanceView(), // [XY] 治理可视化
       },
       onGenerateRoute: (settings) {
@@ -1202,13 +1216,14 @@ class _AppViewState extends State<_AppView> {
     );
     return withTransparentSurfaces.copyWith(
       appBarTheme: withTransparentSurfaces.appBarTheme.copyWith(
-        titleTextStyle:
-            withTransparentSurfaces.appBarTheme.titleTextStyle?.copyWith(
-          shadows: shadows,
-        ),
+        titleTextStyle: withTransparentSurfaces.appBarTheme.titleTextStyle
+            ?.copyWith(shadows: shadows),
       ),
       textTheme: AppTheme.applyTextShadows(base.textTheme, shadows),
-      primaryTextTheme: AppTheme.applyTextShadows(base.primaryTextTheme, shadows),
+      primaryTextTheme: AppTheme.applyTextShadows(
+        base.primaryTextTheme,
+        shadows,
+      ),
       // 实色表面：把 Flutter 的 M3 默认值（都从 textTheme 兜底取）在这里钉死，
       // 取的是 base 里还没加阴影的那份文字层级。
       dialogTheme: base.dialogTheme.copyWith(
@@ -1221,11 +1236,13 @@ class _AppViewState extends State<_AppView> {
         textStyle: base.popupMenuTheme.textStyle ?? base.textTheme.labelLarge,
       ),
       snackBarTheme: base.snackBarTheme.copyWith(
-        contentTextStyle: base.snackBarTheme.contentTextStyle ??
+        contentTextStyle:
+            base.snackBarTheme.contentTextStyle ??
             base.textTheme.bodyMedium?.copyWith(color: cs.onInverseSurface),
       ),
       tooltipTheme: base.tooltipTheme.copyWith(
-        textStyle: base.tooltipTheme.textStyle ??
+        textStyle:
+            base.tooltipTheme.textStyle ??
             base.textTheme.bodySmall?.copyWith(color: cs.onInverseSurface),
       ),
     );
@@ -1448,7 +1465,9 @@ class _MainLayoutState extends State<_MainLayout>
     // 常驻条收起同理：被盖住时动画看不见，落端点即可（回主页不会补播这段动画）。
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _syncMiniPlayerHide());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _syncMiniPlayerHide(),
+      );
     } else {
       _syncMiniPlayerHide();
     }
@@ -1516,6 +1535,10 @@ class _MainLayoutState extends State<_MainLayout>
           onTabUnpinned: _unpinTab,
           onTabOpened: _openTabAsPage,
         );
+        break;
+      // [XY] 音源管理页（ll music 原样复用，1064 行）
+      case 'lin_sources':
+        page = const LuolinSourcePoolPage();
         break;
       case 'discover':
         page = const DiscoverPage();
@@ -1608,6 +1631,16 @@ class _MainLayoutState extends State<_MainLayout>
             selected: isSelected,
             outlinedIcon: Icons.album_outlined,
             filledIcon: Icons.album,
+          ),
+          label: tab.label,
+        );
+      // [XY] 音源管理图标
+      case 'lin_sources':
+        return NavigationDestination(
+          icon: _AnimatedTabIcon(
+            selected: isSelected,
+            outlinedIcon: Icons.extension_outlined,
+            filledIcon: Icons.extension,
           ),
           label: tab.label,
         );
@@ -2030,13 +2063,17 @@ class _MainLayoutState extends State<_MainLayout>
     _exitScale = Tween<double>(begin: 1.0, end: 0.1).animate(
       CurvedAnimation(parent: _exitController, curve: Curves.easeInOutCubic),
     );
-    _exitOpacity = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _exitController, curve: Curves.easeIn),
-    );
+    _exitOpacity = Tween<double>(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(parent: _exitController, curve: Curves.easeIn));
     _exitOffset = Tween<Offset>(begin: Offset.zero, end: const Offset(0.7, 0.7))
         .animate(
-      CurvedAnimation(parent: _exitController, curve: Curves.easeInOutCubic),
-    );
+          CurvedAnimation(
+            parent: _exitController,
+            curve: Curves.easeInOutCubic,
+          ),
+        );
     // 常驻 MiniPlayer 收起：时长/曲线与 ResponsiveScaffold._chromeHide 完全一致，
     // 由 [_syncMiniPlayerHide] 在同一帧驱动到目标态。
     // 初值按目标态定端点（与 _chromeHide 按 widget.hideNavigation 定端点同一口径）：
@@ -2290,12 +2327,8 @@ class _MainLayoutState extends State<_MainLayout>
     LyriconProviderService.instance.removeListener(_onLyriconStateChanged);
     kCoverFlowImmersive.removeListener(_onCoverFlowImmersiveChanged);
     kDesktopModeEnabled.removeListener(_onDesktopModeChanged);
-    kHideNavBarOnSecondaryPages.removeListener(
-      _onHideNavBarOnSecondaryChanged,
-    );
-    kNavBarScrollCollapseEnabled.removeListener(
-      _onNavBarScrollCollapseChanged,
-    );
+    kHideNavBarOnSecondaryPages.removeListener(_onHideNavBarOnSecondaryChanged);
+    kNavBarScrollCollapseEnabled.removeListener(_onNavBarScrollCollapseChanged);
     shortcutTabRequest.removeListener(_handleShortcutTabRequest);
     externalMediaRequest.removeListener(_handleExternalMediaRequest);
     WidgetsBinding.instance.removeObserver(this);
@@ -2339,8 +2372,9 @@ class _MainLayoutState extends State<_MainLayout>
     final repo = SettingsRepository();
     final enabled = await repo.getLiquidGlassEnabled();
     final tier = parseGlassTier(await repo.getLiquidGlassQuality());
-    final overrides =
-        GlassStyleOverrides.decode(await repo.getLiquidGlassStyleOverrides());
+    final overrides = GlassStyleOverrides.decode(
+      await repo.getLiquidGlassStyleOverrides(),
+    );
     if (!mounted) return;
     if (kGlassTier.value != tier) {
       kGlassTier.value = tier;
@@ -2515,8 +2549,7 @@ class _MainLayoutState extends State<_MainLayout>
   /// 启动时从持久化载入「滚动时底栏跟手收起」，写入全局
   /// [kNavBarScrollCollapseEnabled]（默认 false = 关闭）。
   Future<void> _loadNavBarScrollCollapseEnabled() async {
-    final enabled =
-        await SettingsRepository().getNavBarScrollCollapseEnabled();
+    final enabled = await SettingsRepository().getNavBarScrollCollapseEnabled();
     if (!mounted) return;
     if (kNavBarScrollCollapseEnabled.value != enabled) {
       kNavBarScrollCollapseEnabled.value = enabled;
@@ -2545,7 +2578,8 @@ class _MainLayoutState extends State<_MainLayout>
   Future<void> _loadSecondaryPlayerDock() async {
     final raw = await SettingsRepository().getSecondaryPlayerDockRaw();
     if (!mounted) return;
-    final side = SecondaryPlayerDockSide.tryParse(raw) ??
+    final side =
+        SecondaryPlayerDockSide.tryParse(raw) ??
         (isPadLayout(context)
             ? SecondaryPlayerDockSide.right
             : SecondaryPlayerDockSide.center);
@@ -2670,12 +2704,13 @@ class _MainLayoutState extends State<_MainLayout>
   /// 推到当前 tab 的中央栈（内层 Navigator），深度观察者上报二级态 → 底栏播放
   /// 收起动画；壳层不在（桌面布局 / 首帧前）时回退根 Navigator 直接覆盖。
   void _openTabAsPage(String tabId) {
-    final pushed = _responsiveShellKey.currentState
-        ?.pushCurrentTabRoute<void>((_) => _pageForTabAsRoute(tabId));
-    if (pushed != null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => _pageForTabAsRoute(tabId)),
+    final pushed = _responsiveShellKey.currentState?.pushCurrentTabRoute<void>(
+      (_) => _pageForTabAsRoute(tabId),
     );
+    if (pushed != null) return;
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => _pageForTabAsRoute(tabId)));
   }
 
   /// tabId → 可作为二级路由打开的页面（复用主 tab 页面，去掉主 tab 专属参数）。
@@ -2785,7 +2820,9 @@ class _MainLayoutState extends State<_MainLayout>
       barrierDismissible: false,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('词幕连接失败'),
-        content: const Text('多次尝试连接词幕服务失败，请确认已开启词幕（Lyricon），检查设备上的词幕服务是否正常运行后重试。'),
+        content: const Text(
+          '多次尝试连接词幕服务失败，请确认已开启词幕（Lyricon），检查设备上的词幕服务是否正常运行后重试。',
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -2932,8 +2969,10 @@ class _MainLayoutState extends State<_MainLayout>
   /// 中央按钮 / 广场横幅的 resumeRoomPlayback。
   void _forwardSeekToRoom(int positionMs) {
     final session = context.read<ListenTogetherProvider>().session;
-    debugPrint('[ListenTogether] 用户 seek 通告: ${positionMs}ms '
-        'session=${session == null ? "null" : (session.isOwner ? "房主" : (session.playbackDetached ? "已脱离" : "跟随中"))}');
+    debugPrint(
+      '[ListenTogether] 用户 seek 通告: ${positionMs}ms '
+      'session=${session == null ? "null" : (session.isOwner ? "房主" : (session.playbackDetached ? "已脱离" : "跟随中"))}',
+    );
     if (session == null) return;
     if (session.isOwner) {
       session.ownerSeek(positionMs);
@@ -3057,10 +3096,7 @@ class _MainLayoutState extends State<_MainLayout>
               child: Transform.scale(
                 scale: _exitScale.value,
                 alignment: Alignment.topLeft,
-                child: Opacity(
-                  opacity: _exitOpacity.value,
-                  child: child,
-                ),
+                child: Opacity(opacity: _exitOpacity.value, child: child),
               ),
             );
           },
@@ -3131,7 +3167,9 @@ class _MainLayoutState extends State<_MainLayout>
                   // 玻璃宽屏同排：Dock 要让出左侧一段给悬浮胶囊，先告诉壳层
                   // 「此刻到底有没有胶囊」（无歌 / 车机 / 悬浮开关关 → 没有，
                   // Dock 独占一行居中，不留半行空白）。见 glass_wide_row.dart。
-                  glassWideRowCapsulePresent: _glassRowCapsulePresent(immersive),
+                  glassWideRowCapsulePresent: _glassRowCapsulePresent(
+                    immersive,
+                  ),
                   body: _buildBody(context, visibleTabs, immersive),
                 ),
         ),
@@ -3198,8 +3236,9 @@ class _MainLayoutState extends State<_MainLayout>
     }
     // 后半段有 await，先把要读 context 的四项取成快照（避免跨异步间隙用 context）。
     final NavigatorState? rootNav = appNavigatorKey.currentState;
-    final List<TabItem> visibleTabs =
-        context.read<TabConfigProvider>().visibleTabs;
+    final List<TabItem> visibleTabs = context
+        .read<TabConfigProvider>()
+        .visibleTabs;
     final bool desktop = isDesktopLayout(context);
     final bool immersive = _immersiveActive(visibleTabs);
     // 根栈上还盖着别的页面（完整播放页、车机 dockMode 重定向到根的歌单页等）：
@@ -3227,7 +3266,9 @@ class _MainLayoutState extends State<_MainLayout>
     }
     if (_selectedIndex != 0) {
       // 主导航页面先返回首页，只有首页继续执行双击返回退出。
-      debugPrint('[MainNavigation] back tab=${_currentTabId(visibleTabs)} -> home');
+      debugPrint(
+        '[MainNavigation] back tab=${_currentTabId(visibleTabs)} -> home',
+      );
       setState(() => _selectedIndex = 0);
       _exitResetTimer?.cancel();
       _exitPressed = false;
@@ -3614,7 +3655,9 @@ class _MainLayoutState extends State<_MainLayout>
         if (!kBarFormFlightActive.value) return;
         if (_barFormController.isAnimating) return;
         if (_barFormLogEnabled) {
-          debugPrint('[BarForm] watchdog snap (window open, nothing animating)');
+          debugPrint(
+            '[BarForm] watchdog snap (window open, nothing animating)',
+          );
         }
         _snapBarFormToTarget();
       });
@@ -3796,13 +3839,10 @@ class _MainLayoutState extends State<_MainLayout>
     _exitPressed = true;
     _showDoubleBackToast();
     _exitResetTimer?.cancel();
-    _exitResetTimer = Timer(
-      const Duration(seconds: 3),
-      () {
-        _exitPressed = false;
-        _exitResetTimer = null;
-      },
-    );
+    _exitResetTimer = Timer(const Duration(seconds: 3), () {
+      _exitPressed = false;
+      _exitResetTimer = null;
+    });
   }
 
   /// 显示「再按一次返回桌面」提示（系统原生 Toast，非 SnackBar/弹窗）。
@@ -3889,7 +3929,6 @@ class _MainLayoutState extends State<_MainLayout>
     }
     _isExiting = false;
   }
-
 }
 
 /// 底部 NavigationBar 的 tab 图标（胶囊由别处画，见下）。
