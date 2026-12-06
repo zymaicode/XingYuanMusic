@@ -82,6 +82,8 @@ import 'playlist_prefetch_ticket.dart';
 import 'song_metadata_change.dart';
 import '../services/kugou_api/kugou_api_client.dart';
 import '../services/kugou_api/kugou_models.dart';
+import '../services/lin/lyric_offset_calibration.dart';
+import '../services/lin/lyric_offset_learner.dart';
 
 enum AppLoopMode { off, one, all }
 
@@ -418,6 +420,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   double _speed = 1.0;
   bool _isResolvingUrl = false;
   int? _manualRetryRequest;
+  // [XY] T-027 换源后的歌词位置校准窗口（复用 ll music 的 LyricOffsetCalibration）
+  //
+  // ## 解决的漂移来源
+  //
+  // 同一 Recording 的不同源，音频**起点**不同（片头静音/前奏被裁）。
+  // 换源时播放器把 position seek 到同一数值，但新源实际发声点已偏移，
+  // 歌词就慢慢错位。
+  //
+  // ## 做法
+  //
+  // 换源瞬间记下 expected（那一刻的播放位置），之后取新源最初的稳定样本，
+  // Δ = 首个稳定样本 - expected 即新源起点的实际偏移。
+  //
+  // ## 只在跨源切换时开（普通切歌没有起点差问题）
+  LyricOffsetCalibration? _lyricCalibration;
+
   String? _resolveError;
   // 网络恢复/前后台事件合并为同一当前歌曲恢复任务。
   final PlaybackRecoveryFlight _retryFailedFlight = PlaybackRecoveryFlight();
@@ -1111,6 +1129,42 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _clearNetworkRecoverySession() {
     _networkRecoverySongId = null;
     _networkFailureToasted = false;
+  }
+
+  // ===== [XY] T-027 换源歌词位置校准 =====
+  //
+  // 只在**跨源切换**时开（普通切歌没有起点差问题）。
+  // 用法：换源成功后调 _beginLyricCalibration()，播放位置更新时喂样本。
+
+  /// 换源成功后开一个校准窗口（expected = 换源那一刻的位置）。
+  void _beginLyricCalibration() {
+    final pos = position.inMilliseconds;
+    if (pos <= 0) return;
+    _lyricCalibration = LyricOffsetCalibration(expectedMs: pos);
+    debugPrint('[XyLyric] 开校准窗口 expected=' + pos.toString() + 'ms');
+  }
+
+  /// 喂位置样本。校准成功则写入学习器（用户手动值优先）。
+  ///
+  /// 由 positionStream 调用；无窗口时零开销。
+  void _feedLyricCalibration(int positionMs) {
+    final cal = _lyricCalibration;
+    if (cal == null || cal.done) return;
+    final delta = cal.feed(positionMs);
+    if (delta == null) return;
+    _lyricCalibration = null;
+    final song = _currentSong;
+    if (song == null) return;
+    debugPrint(
+      '[XyLyric] 校准完成 delta=' + delta.toString() + 'ms（下次同曲不漂）',
+    );
+    unawaited(LyricOffsetLearner.instance.mergeFromCalibration(song, delta));
+  }
+
+  /// 换歌/清队列时作废校准窗口，避免粘到下一首。
+  void _cancelLyricCalibration() {
+    _lyricCalibration?.cancel();
+    _lyricCalibration = null;
   }
 
   /// 登记当前歌曲的解析/装载失败。
