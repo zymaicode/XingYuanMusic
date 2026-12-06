@@ -97,6 +97,7 @@ import 'modules/xy_selfcheck/xy_governance_page.dart'; // [XY] 治理层
 import 'modules/xy_selfcheck/xy_governance_view.dart'; // [XY] 治理可视化
 // [XY] 音源管理页（ll music 原样复用）
 import 'modules/lin_source/luolin_source_pool_page.dart';
+import 'modules/lin_selfcheck/lin_selfcheck_page.dart'; // [XY] ll music 运行时自检
 import 'modules/lin_source/lin_source_health_page.dart';
 import 'modules/lin_source/lin_governance_page.dart';
 import 'modules/lin_source/local_playlist_page.dart';
@@ -1116,6 +1117,7 @@ class _AppViewState extends State<_AppView> {
         '/lin_source_health': (_) => const LinSourceHealthPage(),
         '/lin_governance': (_) => const LinGovernancePage(),
         '/lin_local_playlist': (_) => const LocalPlaylistPage(),
+        '/lin_selfcheck': (_) => const LinSelfCheckPage(),
         '/xy_gov_view': (_) => const XyGovernanceView(), // [XY] 治理可视化
       },
       onGenerateRoute: (settings) {

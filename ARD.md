@@ -168,4 +168,6 @@
 
 | T-079 | 直链缓存 + 页面复用 | M27 | ✅ **完成** | 25min TTL 提前续期；playlist/search 页全量复用 |
 
+| T-080 | **modules 逐目录对齐** | M28 | ✅ **完成** | 只缺 lin_selfcheck_page 已补；settings 我方更多；播放页保持 md3 原版 |
+
 ## 备忘
