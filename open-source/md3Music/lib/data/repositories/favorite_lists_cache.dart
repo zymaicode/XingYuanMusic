@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/kugou_api/kugou_models.dart';
@@ -106,6 +107,26 @@ class FavoriteListsCache {
   }
 
   // ==================== 上次同步时间 ====================
+
+  /// [XY] T-037：账号切换必须清理云缓存，避免 A 的云歌单显示给 B。
+  ///
+  /// ## 这是真实的串号风险
+  ///
+  /// 场景：用户 A 登录，同步了私人歌单；A 退出，B 登录；
+  /// 如果不清缓存，B 会看到 A 的歌单列表（虽然是本地快照，但显示在 B 的账号下）。
+  ///
+  /// ## 只清云端快照，不动本地歌单
+  ///
+  /// 本地混合歌单是**设备资产**，与账号无关，不能删。
+  static Future<void> clearAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kPlaylistsV1);
+    await prefs.remove(_kAlbumsV1);
+    await prefs.remove(_kArtistsV1);
+    await prefs.remove(_kPlaylistSongsV1);
+    await prefs.remove(_kLastSyncV1);
+    debugPrint('[FavoriteListsCache] 账号切换，已清云端快照（本地歌单保留）');
+  }
 
   static Future<DateTime?> readLastSyncTime() async {
     try {

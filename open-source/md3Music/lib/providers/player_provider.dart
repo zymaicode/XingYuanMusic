@@ -437,6 +437,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   LyricOffsetCalibration? _lyricCalibration;
 
   String? _resolveError;
+
+  /// [XY] 上一次取链实际命中的源（用于判断是否跨源切换）。
+  String? _lastResolvedSource;
   // 网络恢复/前后台事件合并为同一当前歌曲恢复任务。
   final PlaybackRecoveryFlight _retryFailedFlight = PlaybackRecoveryFlight();
   final PlaybackRecoveryBudget _failedRecoveryBudget;
@@ -1079,6 +1082,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// （见 [PositionRewindGate] 与 docs/2026-09-11-pause-lyric-scroll-from-top-analysis.md）。
   void _updatePosition(Duration value) {
     if (_isDisposed) return;
+    // [XY] T-027 换源校准：在 rewind gate **之前**喂样本
+    //
+    // gate 会拦截换源期间的位置跳动（防进度条闪回），但校准恰恰需要
+    // 这些新源的真实位置来测偏移量。所以必须在 gate 判断之前喂。
+    _feedLyricCalibration(value.inMilliseconds);
     if (_positionRewindGate.shouldSuppress(value)) return;
     if (_position == value) return;
     _position = value;
@@ -1155,9 +1163,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _lyricCalibration = null;
     final song = _currentSong;
     if (song == null) return;
-    debugPrint(
-      '[XyLyric] 校准完成 delta=' + delta.toString() + 'ms（下次同曲不漂）',
-    );
+    debugPrint('[XyLyric] 校准完成 delta=' + delta.toString() + 'ms（下次同曲不漂）');
     unawaited(LyricOffsetLearner.instance.mergeFromCalibration(song, delta));
   }
 
@@ -4354,6 +4360,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// （表现为「进房从 0 开始播，手动暂停再播放才跟上」）。只有
   /// `initialPosition` 是无竞态的。
   Future<void> playSong(Song song, {Duration? seekTo}) async {
+    // [XY] T-027 切歌作废校准窗口，避免粘到下一首
+    _cancelLyricCalibration();
     // 一起听听众：房间内点播其他歌曲时先弹确认窗。取消/点歌 → 直接返回，
     // 连播放请求代次都不占用；脱离/直接播放 → 置脱离标记后继续走原起播链路。
     final guestGate = _roomGuestPlayGate(song);
@@ -7912,6 +7920,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           },
     );
     if (xyResult == null || !xyResult.ok) return null;
+    // [XY] T-027 跨源切换检测：只有「新源 ≠ 当前源」才开校准窗口
+    final resolvedSource = xyResult.source;
+    if (_lastResolvedSource != null && _lastResolvedSource != resolvedSource) {
+      _beginLyricCalibration();
+    }
+    _lastResolvedSource = resolvedSource;
     return KugouPlayUrl(url: xyResult.url!, quality: xyResult.quality);
   }
 

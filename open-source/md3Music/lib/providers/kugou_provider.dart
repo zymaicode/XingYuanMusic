@@ -16,6 +16,7 @@ import '../services/xy_bridge/xy_search_cache.dart'; // [XY] 落雪搜索桥
 import '../services/kugou_api/lyric_lookup_result.dart';
 import '../services/kugou_api/kugou_models.dart';
 import 'lyric_request_lifecycle.dart';
+import '../data/repositories/favorite_lists_cache.dart';
 
 /// 待处理的二次安全验证请求（签到/登录遇 error_code=20028 时产生）。
 /// UI 层监听 [KugouProvider.pendingVerifyCaptcha]，弹出腾讯滑块验证码，
@@ -2156,6 +2157,11 @@ class KugouProvider extends ChangeNotifier {
 
     // 头像缓存按账号隔离：账号变化时清空
     _clearAvatarCacheIfUserChanged(userid);
+
+    // [XY] T-037：云缓存必须隔离——否则 A 的云歌单/收藏会显示给 B
+    //
+    // 只清「云端快照」，不动本地歌单（本地混合歌单是设备资产，不随账号走）。
+    await FavoriteListsCache.clearAll();
 
     // 刷歌断点同样按账号隔离（游标 = 这个账号今天刷到哪了）
     _resetHomeDiscoverProgress();
