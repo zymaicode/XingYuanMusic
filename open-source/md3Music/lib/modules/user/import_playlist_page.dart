@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart'; // [Luolin] context.read<PlaylistCollectionNotifier>()
 import 'package:image_picker/image_picker.dart';
 import 'package:m3e_core/m3e_core.dart' hide M3EPullToRefreshIndicator;
 
@@ -14,8 +15,11 @@ import '../../core/utils/app_toast.dart';
 import '../../core/utils/tab_snap_physics.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
 import '../../services/kugou_api/kugou_models.dart';
-import '../../widgets/scroll_aware_app_bar.dart';
-import '../../widgets/glass/glass_tab_bar.dart';
+// [Luolin] 智能导入（T-030/T-031）：第三方歌单链接 → WebView解析 → 本地混合歌单
+import '../../data/models/song.dart';
+import '../../data/repositories/local_playlist_repository.dart';
+import '../../services/lin/lin_playlist_import_service.dart';
+import '../../providers/playlist_collection_notifier.dart';
 
 /// 导入流程所处阶段。
 enum _ImportPhase {
@@ -64,6 +68,17 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
   List<KugouPlaylistBrief> _existingPlaylists = [];
   KugouPlaylistBrief? _selectedPlaylist;
 
+  // [Luolin] 智能导入第三Tab 状态
+  final TextEditingController _shareLinkController = TextEditingController();
+  final TextEditingController _linListNameController = TextEditingController();
+  ImportedPlaylist? _imported;
+  List<ImportCandidate> _importCandidates = const <ImportCandidate>[];
+  bool _linParsing = false;
+  bool _linImporting = false;
+  String? _linError;
+  // 源选择模式：'auto'(默认按酷狗有无) / 'all_kugou' / 'all_lin' / 'custom'
+  String _sourceMode = 'auto';
+
   /// 轮询上限：2 秒一次、最多 60 次（约 2 分钟）。
   static const int _maxPollCount = 60;
 
@@ -79,6 +94,8 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
   void dispose() {
     _urlController.dispose();
     _listNameController.dispose();
+    _shareLinkController.dispose();
+    _linListNameController.dispose();
     super.dispose();
   }
 
@@ -406,10 +423,7 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(
-          leading: glassBackLeading(context),
-          title: const Text('导入外部歌单'),
-        ),
+        appBar: AppBar(title: const Text('导入外部歌单')),
         body: SafeArea(
           // 大屏「重组而非拉伸」：表单内容约束到可读宽度并居中，
           // 窄屏（手机）不足此宽度时无副作用，宽屏多余宽度留白。
@@ -421,10 +435,10 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
               child: _phase == _ImportPhase.success
                   ? _buildSuccessPanel(cs)
                   : _phase == _ImportPhase.failure
-                  ? _buildFailurePanel(cs)
-                  : _busy
-                  ? _buildWorkingPanel(cs)
-                  : _buildForm(),
+                      ? _buildFailurePanel(cs)
+                      : _busy
+                          ? _buildWorkingPanel(cs)
+                          : _buildForm(),
             ),
           ),
         ),
@@ -434,22 +448,24 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
 
   Widget _buildForm() {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         children: [
-          GlassTabBar(
-            labels: const ['链接导入', '截图导入'],
-            materialBuilder: () => const TabBar(
-              tabs: [
-                Tab(text: '链接导入'),
-                Tab(text: '截图导入'),
-              ],
-            ),
+          const TabBar(
+            tabs: [
+              Tab(text: '链接导入'),
+              Tab(text: '截图导入'),
+              Tab(text: '洛林链接'), // [Luolin] 智能导入
+            ],
           ),
           Expanded(
             child: TabBarView(
               physics: const TabSnapPhysics(),
-              children: [_buildLinkTab(), _buildImageTab()],
+              children: [
+                _buildLinkTab(),
+                _buildImageTab(),
+                _buildLinTab(), // [Luolin]
+              ],
             ),
           ),
         ],
@@ -457,6 +473,119 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     );
   }
 
+  // ============ [Luolin] 智能导入第三Tab（T-030/T-031）============
+
+  /// 解析第三方分享链接（WebView 跑落雪 songList）+ 酷狗音源探测。
+  Future<void> _parseLin() async {
+    final text = _shareLinkController.text.trim();
+    if (text.isEmpty) { if (mounted) setState(() => _linError = '请粘贴歌单分享链接'); return; }
+    setState(() { _linParsing = true; _linError = null; _imported = null; _importCandidates = const []; });
+    final res = await LinPlaylistImportService.instance.parse(text);
+    if (!res.ok || res.playlist == null) {
+      if (mounted) setState(() { _linParsing = false; _linError = res.error ?? '解析失败'; });
+      return;
+    }
+    // 默认歌单名 = 三方分享的歌单名，用户可改
+    _linListNameController.text = res.playlist!.name;
+    // 逐首探测酷狗有无源，决定默认勾选
+    final candidates = await LinPlaylistImportService.instance.probeKugou(res.playlist!.songs);
+    if (!mounted) return;
+    setState(() { _imported = res.playlist; _importCandidates = candidates; _linParsing = false; _sourceMode = 'auto'; });
+  }
+
+  /// 应用源选择模式到所有候选（全酷狗/全落雪/auto恢复默认/custom不动）。
+  void _applySourceMode(String mode) {
+    setState(() {
+      _sourceMode = mode;
+      if (mode == 'all_kugou') { for (final c in _importCandidates) c.selectedSource = 'kugou'; }
+      else if (mode == 'all_lin') { for (final c in _importCandidates) c.selectedSource = 'lin'; }
+      else if (mode == 'auto') { for (final c in _importCandidates) c.selectedSource = c.hasKugou ? 'kugou' : 'lin'; }
+      // custom：保持用户逐项勾选
+    });
+  }
+
+  /// 导入到新的本地混合歌单。
+  Future<void> _importLin() async {
+    final imported = _imported;
+    if (imported == null || _importCandidates.isEmpty) return;
+    final name = _linListNameController.text.trim().isEmpty ? imported.name : _linListNameController.text.trim();
+    setState(() => _linImporting = true);
+    try {
+      final repo = LocalPlaylistRepository.instance;
+      final playlist = await repo.create(name, description: '从 ${imported.platform} 歌单「${imported.name}」导入');
+      for (final c in _importCandidates) {
+        // 选酷狗的候选：把 sourceTag 去掉变成酷狗成员；选落林的：保留 lin: 标记
+        final song = c.selectedSource == 'kugou' ? c.song.copyWith(sourceTag: null) : c.song;
+        await repo.addSong(playlist.id, song);
+      }
+      if (!mounted) return;
+      setState(() => _linImporting = false);
+      showToast('已导入 ${_importCandidates.length} 首到「$name」');
+      // [Luolin] 通知收藏页刷新本地歌单列表（避免返回后要重启才看到）
+      context.read<PlaylistCollectionNotifier>().notifyChanged();
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() { _linImporting = false; _linError = '导入失败: $e'; });
+    }
+  }
+
+  Widget _buildLinTab() {
+    final cs = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        Text('粘贴第三方音乐平台（QQ音乐/网易云/酷我/酷狗）的歌单分享链接，本地解析后导入为洛林混合歌单。不需登录、不写入酷狗云端。',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        const Gap(AppSpacing.lg),
+        TextField(controller: _shareLinkController, maxLines: 3, minLines: 1,
+          decoration: const InputDecoration(hintText: '粘贴歌单分享链接', border: OutlineInputBorder()),
+          contextMenuBuilder: buildAppTextContextMenu),
+        const Gap(AppSpacing.md),
+        FilledButton(onPressed: _linParsing ? null : _parseLin,
+          child: Text(_linParsing ? '解析中…' : '解析歌单')),
+        if (_linError != null) ...[const Gap(AppSpacing.md), Text(_linError!, style: TextStyle(color: cs.error))],
+        if (_imported != null) ...[
+          const Gap(AppSpacing.lg),
+          TextField(controller: _linListNameController,
+            decoration: const InputDecoration(labelText: '歌单名', border: OutlineInputBorder()),
+            contextMenuBuilder: buildAppTextContextMenu),
+          const Gap(AppSpacing.md),
+          Text('来源选择（${_importCandidates.length} 首）', style: Theme.of(context).textTheme.titleSmall),
+          Wrap(spacing: 8, children: [
+            _modeChip('智能推荐', 'auto'),
+            _modeChip('全酷狗', 'all_kugou'),
+            _modeChip('全洛林', 'all_lin'),
+            _modeChip('自定义', 'custom'),
+          ]),
+          const Gap(AppSpacing.md),
+          ..._importCandidates.asMap().entries.map((e) => _candidateTile(e.key, e.value)),
+          const Gap(AppSpacing.lg),
+          FilledButton(onPressed: _linImporting ? null : _importLin,
+            child: Text(_linImporting ? '导入中…' : '导入为新歌单')),
+        ],
+      ],
+    );
+  }
+
+  Widget _modeChip(String label, String mode) => ChoiceChip(
+    label: Text(label), selected: _sourceMode == mode,
+    onSelected: (_) => mode == 'custom' ? setState(() => _sourceMode = 'custom') : _applySourceMode(mode),
+  );
+
+  Widget _candidateTile(int index, ImportCandidate c) => ListTile(
+    dense: true,
+    leading: CircleAvatar(radius: 14, child: Text('${index + 1}', style: const TextStyle(fontSize: 11))),
+    title: Text(c.song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    subtitle: Text('${c.song.artist}${c.hasKugou ? ' · 酷狗有源' : ' · 仅洛林'}', maxLines: 1),
+    trailing: DropdownButton<String>(
+      value: c.selectedSource,
+      items: const [
+        DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
+        DropdownMenuItem(value: 'lin', child: Text('洛林')),
+      ],
+      onChanged: (v) { if (v != null) setState(() { c.selectedSource = v; _sourceMode = 'custom'; }); },
+    ),
+  );
   Widget _buildLinkTab() {
     final cs = Theme.of(context).colorScheme;
     return ListView(
@@ -465,9 +594,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
         Text(
           '支持从其他音乐平台复制的歌单分享链接，'
           '云端识别后将创建为酷狗歌单。',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
         ),
         const Gap(AppSpacing.lg),
         TextField(
@@ -498,9 +627,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
         Text(
           '对另一个平台的歌单逐屏截图后上传，云端通过图片识别歌曲。'
           '建议截图完整包含歌名与歌手名。',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
         ),
         const Gap(AppSpacing.lg),
         // 已选截图网格
@@ -536,9 +665,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
           const Gap(AppSpacing.sm),
           Text(
             '已选 ${_images.length} 张（最多 $_maxImages 张）',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
           ),
         ],
         const Gap(AppSpacing.xl),
@@ -649,9 +778,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
             Text(
               '云端识别可能需要一些时间，请勿关闭页面',
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
             ),
           ],
         ),
@@ -666,17 +795,24 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_circle, size: 72, color: cs.primary),
+            Icon(
+              Icons.check_circle,
+              size: 72,
+              color: cs.primary,
+            ),
             const Gap(AppSpacing.lg),
-            Text('导入成功', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              '导入成功',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const Gap(AppSpacing.sm),
             Text(
               _resultSongNames.isNotEmpty
                   ? '已导入 ${_resultSongNames.length} 首歌曲'
                   : '歌单已创建，可在收藏页查看',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
             ),
             if (_resultSongNames.isNotEmpty) ...[
               const Gap(AppSpacing.lg),
@@ -692,9 +828,7 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
                   children: [
                     for (final n in _resultSongNames.take(8))
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xxs,
-                        ),
+                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
                         child: Text(
                           n,
                           maxLines: 1,
@@ -707,7 +841,9 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
                         padding: const EdgeInsets.only(top: AppSpacing.xxs),
                         child: Text(
                           '等共 ${_resultSongNames.length} 首',
-                          style: Theme.of(context).textTheme.bodySmall
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
                               ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ),
@@ -735,14 +871,17 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
           children: [
             Icon(Icons.error_outline, size: 72, color: cs.error),
             const Gap(AppSpacing.lg),
-            Text('导入失败', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              '导入失败',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const Gap(AppSpacing.sm),
             Text(
               _errorMsg ?? '未知错误',
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
             ),
             const Gap(AppSpacing.xl),
             Row(
@@ -808,7 +947,11 @@ class _ImageThumb extends StatelessWidget {
               onTap: onRemove,
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.xs),
-                child: Icon(Icons.close, size: 14, color: cs.onErrorContainer),
+                child: Icon(
+                  Icons.close,
+                  size: 14,
+                  color: cs.onErrorContainer,
+                ),
               ),
             ),
           ),
@@ -817,3 +960,4 @@ class _ImageThumb extends StatelessWidget {
     );
   }
 }
+
