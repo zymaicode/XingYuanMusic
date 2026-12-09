@@ -1173,6 +1173,29 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _lyricCalibration = null;
   }
 
+  // ===== [XY] F-009 落雪取链失败标记（灰化 + 原因标签）=====
+  //
+  // ## 为什么不弹窗不跳下一首
+  //
+  // 列表里一首歌无版权时，弹窗打断 + 自动跳歌会让用户失去对队列的控制。
+  // 正确做法：条目保留并灰化，标上原因，用户自己决定怎么办。
+
+  /// 失败原因表（key = song.id），供列表/播放页展示灰化 chip。
+  final Map<String, String> _linFailedLabels = <String, String>{};
+
+  /// 查询某首歌的失败原因（null = 未失败）。
+  String? linFailureOf(String songId) => _linFailedLabels[songId];
+
+  /// 标记取链失败：灰化（条目保留）+ 原因标签，不弹窗、不跳下一首。
+  void _markLinFailed(Song song, String label) {
+    _linFailedLabels[song.id] = label;
+    _resolveError = '落雪源：' + label;
+    debugPrint('[XyPlay] 灰化 ' + song.id + ': ' + label);
+  }
+
+  /// 换歌/清队列时清除旧标签，避免灰化状态粘到下一首。
+  void _clearLinFailure(String songId) => _linFailedLabels.remove(songId);
+
   /// 登记当前歌曲的解析/装载失败。
   ///
   /// 网络/API 类失败（在在线/云盘歌曲上的瞬时解析失败、或完全断网）不再投放

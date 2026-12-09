@@ -86,7 +86,7 @@ class SongListItem extends StatelessWidget {
   /// 可选扩展：歌曲更多菜单的额外条目（默认关闭，由宿主注入）。
   /// 返回的 Widget 追加在菜单底部（收纳宫格之后）。
   static List<Widget> Function(BuildContext context, Song song)?
-      extraMenuTilesBuilder;
+  extraMenuTilesBuilder;
 
   final Song song;
   final VoidCallback? onTap;
@@ -96,6 +96,7 @@ class SongListItem extends StatelessWidget {
 
   /// 右侧操作区呈现策略，默认完整操作（见 [SongTrailingActions]）。
   final SongTrailingActions trailingActions;
+
   /// 排序模式等场景替换整个右侧操作区。
   final Widget? trailingOverride;
 
@@ -146,7 +147,8 @@ class SongListItem extends StatelessWidget {
   SongMenuInfoFetcher? _menuInfoFetcher(BuildContext context) {
     try {
       final apiClient = context.read<KugouProvider>().apiClient;
-      return (hash, albumId) => apiClient.getPrivilegeLite(hash, albumId: albumId);
+      return (hash, albumId) =>
+          apiClient.getPrivilegeLite(hash, albumId: albumId);
     } on ProviderNotFoundException {
       return null;
     }
@@ -296,9 +298,10 @@ class SongListItem extends StatelessWidget {
       artworkUri: resolved.artworkUri ?? song.artworkUri,
       songCount: 0,
     );
-    Navigator.of(itemContext, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => AlbumDetailPage(album: album)),
-    );
+    Navigator.of(
+      itemContext,
+      rootNavigator: true,
+    ).push(MaterialPageRoute(builder: (_) => AlbumDetailPage(album: album)));
   }
 
   void _showMoreMenu(BuildContext context) {
@@ -336,12 +339,10 @@ class SongListItem extends StatelessWidget {
                 final favorited = forceFavorited
                     ? true
                     : (song.isOnline
-                        ? favorites.isFavorite(song.id)
-                        : localFavorites.isFavorite(song.id));
+                          ? favorites.isFavorite(song.id)
+                          : localFavorites.isFavorite(song.id));
                 return MenuActionCell(
-                  icon: favorited
-                      ? Icons.favorite
-                      : Icons.favorite_border,
+                  icon: favorited ? Icons.favorite : Icons.favorite_border,
                   label: favorited ? '取消收藏' : '收藏',
                   active: favorited,
                   onTap: () => song.isOnline
@@ -380,7 +381,7 @@ class SongListItem extends StatelessWidget {
                 builder: (ctx2, blacklist, _) {
                   final present =
                       blacklist.statusFor('song', song.id.toLowerCase()) ==
-                          BlacklistStatus.present;
+                      BlacklistStatus.present;
                   return MenuActionCell(
                     icon: present
                         ? Icons.thumb_up_off_alt
@@ -407,9 +408,7 @@ class SongListItem extends StatelessWidget {
                 active: false,
                 onTap: () {
                   Navigator.pop(ctx);
-                  Navigator.of(
-                    context,
-                    rootNavigator: true).push(
+                  Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute(builder: (_) => MvPlayerPage(song: song)),
                   );
                 },
@@ -492,7 +491,9 @@ class SongListItem extends StatelessWidget {
                 active: false,
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final r = await LyricoEditor.launchLyricoEdit(song.localPath!);
+                  final r = await LyricoEditor.launchLyricoEdit(
+                    song.localPath!,
+                  );
                   if (!r.installed) {
                     showToast('未安装 Lyrico，请先安装后再编辑', long: true);
                   } else if (!r.launched) {
@@ -627,8 +628,10 @@ class SongListItem extends StatelessWidget {
   Future<void> _unmarkSongBlacklist(BuildContext context) async {
     final blacklist = context.read<BlacklistProvider>();
     final hash = song.id.toLowerCase();
-    final matches =
-        blacklist.entries('song').where((e) => e.key == hash).toList();
+    final matches = blacklist
+        .entries('song')
+        .where((e) => e.key == hash)
+        .toList();
     if (matches.isEmpty) {
       showToast('未找到黑名单记录，请在黑名单管理中操作');
       return;
@@ -650,7 +653,8 @@ class SongListItem extends StatelessWidget {
   ) async {
     itemCtx.read<PlayerProvider>().insertAfterCurrent([song]);
     final miniRect = PlayerCoverMorphBus.instance.miniRect;
-    final canFly = !MediaQuery.disableAnimationsOf(itemCtx) &&
+    final canFly =
+        !MediaQuery.disableAnimationsOf(itemCtx) &&
         activePlayerRoute == null &&
         itemCtx.read<PlayerProvider>().currentSong != null &&
         miniRect != null &&
@@ -695,6 +699,12 @@ class SongListItem extends StatelessWidget {
       return (isCurrent, isCurrent && provider.isPlaying);
     });
     final isCurrentSong = playbackRowState.$1;
+
+    // [XY] F-009：该曲当前是否被标记为不可用（灰化 + 原因标签）
+    final linFailText = context.select<PlayerProvider, String?>(
+      (p) => p.linFailureOf(song.id),
+    );
+    final isUnplayable = linFailText != null;
     final isPlaying = playbackRowState.$2;
     final isFavorited = forceFavorited
         ? true
@@ -762,14 +772,33 @@ class SongListItem extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    song.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: isCurrentSong ? colorScheme.primary : null,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          song.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: isCurrentSong
+                                ? colorScheme.primary
+                                : (isUnplayable
+                                      ? colorScheme.onSurfaceVariant
+                                      : null),
+                          ),
+                        ),
+                      ),
+                      // [XY] 来源徽章（落雪源显示「落雪·KG」）
+                      if (_sourceLabel(song) != null) ...[
+                        const SizedBox(width: 4),
+                        _SourceBadge(
+                          label: _sourceLabel(song)!,
+                          cs: colorScheme,
+                          tt: textTheme,
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 2),
                   subtitleOverride ??
@@ -949,9 +978,7 @@ class SongListItem extends StatelessWidget {
             _iconAction(
               colorScheme,
               Icons.music_video_outlined,
-              () => Navigator.of(
-                context,
-                rootNavigator: true).push(
+              () => Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(builder: (_) => MvPlayerPage(song: song)),
               ),
               label: '查看 MV',
@@ -1164,6 +1191,45 @@ class _TappableSongMetaState extends State<_TappableSongMeta> {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: widget.style,
+    );
+  }
+}
+
+/// [XY] 来源标签：null 表示酷狗官方源（不显示徽章，保持原样）。
+///
+/// 落雪源显示「落雪·平台」，如「落雪·KG」。
+///
+/// 为什么显示：多源合并后用户需要知道这条来自哪个源，
+/// 出现问题时才能判断「是不是这个源不行」。
+String? _sourceLabel(Song song) {
+  final tag = song.sourceTag;
+  if (tag == null || tag.isEmpty) return null;
+  final parts = tag.split(':');
+  if (parts.length < 3 || parts.first != 'lin') return tag;
+  return '落雪·' + parts.last.toUpperCase();
+}
+
+/// [XY] 来源徽章：复用 titleSmall/labelSmall 字体与 colorScheme，
+/// 不引入任何自定义视觉（与 md3 现有一致）。
+class _SourceBadge extends StatelessWidget {
+  const _SourceBadge({required this.label, required this.cs, required this.tt});
+
+  final String label;
+  final ColorScheme cs;
+  final TextTheme tt;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+      ),
     );
   }
 }
