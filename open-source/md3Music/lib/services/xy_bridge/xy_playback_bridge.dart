@@ -35,6 +35,18 @@ class XyPlaybackBridge {
   bool _ready = false;
   final Set<String> _loadedSources = <String>{};
 
+  /// [XY] 取链元数据缓存（key = 归一化 name|artist）。
+  /// resolveFor 搜索时已拿到完整 musicInfo，缓存给 fetchLrc 直连复用。
+  final Map<String, _MusicInfoEntry> _musicInfoCache =
+      <String, _MusicInfoEntry>{};
+
+  /// 查询某首歌的取链元数据（供歌词桥接复用）。
+  _MusicInfoEntry? musicInfoOf(String name, String artist) =>
+      _musicInfoCache[_cacheKey(name, artist)];
+
+  String _cacheKey(String name, String artist) =>
+      (name + '|' + artist).toLowerCase().replaceAll(RegExp(r'\s+'), '');
+
   /// 每个源 init 后声明的支持平台（source -> platforms）
   final Map<String, List<String>> _sourcePlatforms = <String, List<String>>{};
 
@@ -81,12 +93,20 @@ class XyPlaybackBridge {
       await LinRuntime.instance.ensureReady();
       await LuolinSourceBootstrap.instance.loadAllEnabled();
 
-      // 记录已装载源（供 platformsOf / loadedSources 查询）
+      // [XY] 从 LuolinSourceService 取**真实**已装载的源 ID
+      //
+      // ## 这里曾经有个 bug（2026-12-09 修）
+      //
+      // 原来用 `XySourceUpdater.sources.keys`（asset 文件名，如 `fish`），
+      // 但 `LuolinSourceBootstrap` 装载进 runtime 的 ID 带前缀（`builtin:fish`）。
+      //
+      // 后果：歌词桥接拿到的 ID 在 runtime 里找不到 → 全部 `handler not loaded`
+      // → 所有源都取不到歌词 → 歌词页无限转圈。
+      //
+      // 正确来源是 `LuolinSourceService.enabledScripts`，它保存的是 loadScript
+      // 实际成功后的 ID。
       _loadedSources.clear();
-      for (final entry in XySourceUpdater.sources.keys) {
-        _loadedSources.add(entry);
-      }
-
+      _loadedSources.addAll(LuolinSourceService.instance.enabledScripts);
       _ready = _loadedSources.isNotEmpty;
       debugPrint('[XyBridge] 共装载 ' + _loadedSources.length.toString() + ' 个源');
       return _ready;
@@ -220,6 +240,14 @@ class XyPlaybackBridge {
         chargeFailure: chargeFailure,
         chargeNegativeFeedback: chargeFailure,
       );
+      // [XY] 缓存取链元数据，供歌词请求直连复用（不再重新搜索）
+      if (_musicInfoCache.length >= 100) _musicInfoCache.clear();
+      _musicInfoCache[_cacheKey(name, artist)] = _MusicInfoEntry(
+        musicInfo: Map<String, dynamic>.from(info),
+        platform: platform,
+        scriptId: parts.length >= 2 ? 'builtin:' + parts[1] : '',
+      );
+
       final gotUrl = r.url;
       if (gotUrl != null && gotUrl.isNotEmpty) {
         if (q != requestedQ) {
@@ -338,4 +366,17 @@ class XyResolveResult {
   });
 
   bool get ok => url != null && url!.isNotEmpty;
+}
+
+/// [XY] 一次取链的元数据快照（供歌词桥接复用）。
+class _MusicInfoEntry {
+  final Map<String, dynamic> musicInfo;
+  final String platform;
+  final String scriptId;
+
+  const _MusicInfoEntry({
+    required this.musicInfo,
+    required this.platform,
+    required this.scriptId,
+  });
 }

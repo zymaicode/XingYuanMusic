@@ -8307,15 +8307,44 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
               final searchName = !isUnknownArtist(song.artist)
                   ? '${song.title} ${song.artist}'
                   : song.title;
-              // [XY] 歌词只走落雪音源（酷狗 API 保留用于其他功能）
-              final xyLrc = await XyLyricBridge.instance.fetchLrc(
-                name: song.title,
-                artist: isUnknownArtist(song.artist) ? '' : song.artist,
-                durationSec: song.duration.inSeconds,
-                onLog: (s) {
-                  if (kDebugMode) debugPrint(s);
-                },
-              );
+              // [XY] 歌词链路：**落雪优先，酷狗兜底**
+              //
+              // ## 为什么落雪优先
+              //
+              // 保证歌词与歌曲的**来源统一性**：如果这首歌是落雪源取到的，
+              // 歌词也应来自同一源，否则时间轴/分段口径可能不一致。
+              //
+              // ## 落雪源取歌词的前提（关键）
+              //
+              // 落雪脚本的 `lyric` action 是**被动**的：只读 `extraCache`，
+              // 自己不请求。而 `extraCache` 由同脚本的 `musicUrl` 写入。
+              // 所以 `fetchLrc` 内部会先「预热」一次取链，再请求 lyric。
+              String? lyricText;
+              try {
+                lyricText = await XyLyricBridge.instance.fetchLrc(
+                  name: song.title,
+                  artist: isUnknownArtist(song.artist) ? '' : song.artist,
+                  durationSec: song.duration.inSeconds,
+                  onLog: (s) {
+                    if (kDebugMode) debugPrint(s);
+                  },
+                );
+              } catch (_) {}
+              // 酷狗兜底：落雪源无词时（很多取链源不提供歌词）
+              if (lyricText == null || lyricText.isEmpty) {
+                try {
+                  final result = await kugou.getLyricResult(
+                    lyricHash,
+                    songName: searchName,
+                    fmt: 'lrc',
+                    localIdentity: song.isOnline ? null : song.localPath,
+                  );
+                  final txt =
+                      result.lyric?.decodedContent ?? result.lyric?.content;
+                  if (txt != null && txt.isNotEmpty) lyricText = txt;
+                } catch (_) {}
+              }
+              final xyLrc = lyricText;
               if (token != _lyriconFetchToken) return;
               if (xyLrc != null && xyLrc.isNotEmpty) {
                 lines = LyricParserChain.parse(xyLrc);
