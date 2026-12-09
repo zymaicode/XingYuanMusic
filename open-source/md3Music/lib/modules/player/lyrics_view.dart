@@ -36,6 +36,16 @@ class LyricsView extends StatefulWidget {
   /// 是否启用双击跳转（开启后单击不跳转，双击才跳转）
   final bool doubleTapToJump;
 
+  /// [XY] F-025 两级确认：单击选中（不跳），行尾播放按钮点它才 seek。
+  ///
+  /// ## 为什么需要
+  ///
+  /// 原来单击歌词行直接 seek，用户想「看一下某句歌词」时会被跳走。
+  /// 两级确认：第一次点选中（高亮 + 出现播放按钮），再点按钮才跳。
+  ///
+  /// 与 [doubleTapToJump] 互斥：双击跳转开启时本功能自动关闭。
+  final bool twoStepSeek;
+
   const LyricsView({
     super.key,
     required this.lyrics,
@@ -45,6 +55,7 @@ class LyricsView extends StatefulWidget {
     this.positionListenable,
     this.adaptPosition,
     this.doubleTapToJump = false,
+    this.twoStepSeek = true,
   });
 
   @override
@@ -84,6 +95,13 @@ class LyricsViewState extends State<LyricsView> {
   double _lastLayoutWidth = -1;
   List<double> _lineHeights = [];
   List<double> _lineTopOffsets = [];
+
+  // [XY] F-025 选中的歌词行（-1=无）
+  // 用 ValueNotifier 而非 setState：单击选中只重建播放按钮，不重建整个 ListView。
+  final ValueNotifier<int> _selectedLine = ValueNotifier<int>(-1);
+
+  /// 是否启用两级确认（双击跳转开启时自动关闭，避免手势冲突）。
+  bool get _useTwoStep => widget.twoStepSeek && !widget.doubleTapToJump;
 
   /// 逐行纯主行块高 / 纯副行块高（含副行顶部 0.25em 间隙），索引与
   /// [_parsedLyrics] 对齐。行高按「副行显示范围」由两者合成，见 [_recomposeHeights]。
@@ -231,6 +249,8 @@ class LyricsViewState extends State<LyricsView> {
     // （AGENTS §10.4 第 7 条）；逐行 FocusNode 由各行 State 自行释放。
     _tvFocus?.dispose();
     _scrollController.dispose();
+    // [XY] F-025 ValueNotifier 必须释放，否则监听者泄漏
+    _selectedLine.dispose();
     super.dispose();
   }
 
@@ -730,11 +750,93 @@ class LyricsViewState extends State<LyricsView> {
   }
 
   void _onLineTap(int index) {
-    if (index < _parsedLyrics.length) {
-      widget.onSeek(_parsedLyrics[index].timestamp);
-      _cancelResumeTimer();
-      _userTouching = false;
+    if (index >= _parsedLyrics.length) return;
+    if (_useTwoStep) {
+      // [XY] F-025 两级确认：第一次点选中（不重建列表），第二次点同一行才 seek
+      if (_selectedLine.value == index) {
+        _selectedLine.value = -1;
+        _commitSeek(index);
+      } else {
+        _selectedLine.value = index; // 只通知叠加层按钮，行 widget 不重建
+        _userTouching = true; // 暂停自动跟随
+        _cancelResumeTimer(); // 豁免自动回弹
+      }
+      return;
     }
+    _commitSeek(index);
+  }
+
+  /// 真正执行 seek（两级确认的第二步 / 双击跳转 / TV 遥控共用此出口）。
+  void _commitSeek(int index) {
+    if (index < 0 || index >= _parsedLyrics.length) return;
+    widget.onSeek(_parsedLyrics[index].timestamp);
+    _cancelResumeTimer();
+    _userTouching = false;
+  }
+
+  /// [XY] F-025 选中行播放按钮：叠加层实现，选中态变化不重建歌词 ListView。
+  ///
+  /// 关键：用 ValueListenableBuilder 监听 _selectedLine，只有按钮层重建。
+  /// 若用 setState，每次单击都会重建整个列表（几十行 widget）。
+  Widget _buildSeekOverlay(ColorScheme colorScheme) {
+    return ValueListenableBuilder<int>(
+      valueListenable: _selectedLine,
+      builder: (context, selected, _) {
+        if (selected < 0 ||
+            selected >= _parsedLyrics.length ||
+            selected >= _lineTopOffsets.length) {
+          return const SizedBox.shrink();
+        }
+        return AnimatedBuilder(
+          animation: _scrollController,
+          builder: (context, _) {
+            final y =
+                _lineTopOffsets[selected] +
+                _topPadding -
+                (_scrollController.hasClients ? _scrollController.offset : 0);
+            final h = selected < _lineHeights.length
+                ? _lineHeights[selected]
+                : 40.0;
+            final vh = _scrollController.hasClients
+                ? _scrollController.position.viewportDimension
+                : 2000.0;
+            if (y + h < 0 || y > vh) return const SizedBox.shrink();
+            final sec =
+                _parsedLyrics[selected].timestamp.inMilliseconds ~/ 1000;
+            return Positioned(
+              right: 12,
+              top: y,
+              height: h,
+              child: Semantics(
+                label:
+                    '第' +
+                    (selected + 1).toString() +
+                    '行，时间' +
+                    (sec ~/ 60).toString() +
+                    ':' +
+                    (sec % 60).toString().padLeft(2, '0') +
+                    '，从此处播放',
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    _selectedLine.value = -1;
+                    _commitSeek(selected);
+                  },
+                  child: Center(
+                    child: Icon(
+                      Icons.play_circle_filled,
+                      size: 26,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   /// tv: 惰性创建遥控焦点状态机。
@@ -808,6 +910,13 @@ class LyricsViewState extends State<LyricsView> {
 
   @override
   Widget build(BuildContext context) {
+    // [XY] F-025 诊断：确认两级确认是否生效
+    debugPrint('[XyLyricTap] twoStepSeek=' +
+        widget.twoStepSeek.toString() +
+        ' doubleTap=' +
+        widget.doubleTapToJump.toString() +
+        ' useTwoStep=' +
+        _useTwoStep.toString());
     final colorScheme = Theme.of(context).colorScheme;
     final prefs = _prefs;
     final lyricTextColor = prefs.customTextColor;
@@ -883,6 +992,9 @@ class LyricsViewState extends State<LyricsView> {
                 final auxiliaryFontSize = _auxiliaryFontSize(fontSize);
 
                 final Widget row = GestureDetector(
+                  // [XY] F-025 触控修复：opaque 保证整行（含文字间空白）可命中，
+                  // 避免「多次点击没识别」——默认 translucent 时文字间隙不接收点击。
+                  behavior: HitTestBehavior.opaque,
                   onTap: widget.doubleTapToJump
                       ? null
                       : () => _onLineTap(index),
@@ -981,9 +1093,17 @@ class LyricsViewState extends State<LyricsView> {
       );
     }
 
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
-      child: content,
+    return Stack(
+      children: [
+        MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.noScaling),
+          child: content,
+        ),
+        // [XY] F-025 选中播放按钮叠加层：监听选中态，只重建按钮不重建歌词列表
+        if (_useTwoStep) _buildSeekOverlay(colorScheme),
+      ],
     );
   }
 }
