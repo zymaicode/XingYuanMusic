@@ -1,36 +1,50 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.2.0 ｜ 更新 2026-12-04
+> 版本 v0.3.0 ｜ 更新 2026-12-10 ｜ 对应已发布产品 **v0.1.0**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
-> **本版按实机验证结果修订**，与 v0.0.1 的差异见 §10。
+> 本版按 v0.1.0 的实际实现修订，与 v0.2.0 的差异见 §12。
+> 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
 
 ---
 
 ## 1. 总体架构
 
 ```
-┌──────────────────────────────────────────────────────┐
-│ 外壳层（UI 零改动）                                    │
-│  md3Music (Flutter)                                   │
-├──────────────────────────────────────────────────────┤
-│ 桥接层（我们写的，Dart）                                │
-│  XySearchBridge    搜索                                │
-│  XyPlaybackBridge  取址                                │
-│  XyLyricBridge     歌词                                │
-│  XyPlaylistBridge  歌单（未接入，能力不兼容）            │
-├──────────────────────────────────────────────────────┤
-│ 治理层（我们写的，Dart + Rust 双跑）                    │
-│  健康度矩阵 / 候选池 / 调度器 / 平台工具                │
-│  ↓ dart:ffi                                          │
-│  libxy_governance.so（Rust，7 单元，47 测试）          │
-├──────────────────────────────────────────────────────┤
-│ 内核层（零改动）                                       │
-│  落雪 musicSdk bundle + user_api 脚本沙箱（WebView）    │
-├──────────────────────────────────────────────────────┤
-│ 业务数据层（保留酷狗）                                  │
-│  KugouProvider + kugou_api/ + kugou_api_server(Rust)  │
-└──────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ 外壳层（UI 零改动）                                            │
+│  md3Music Flutter（672 个 lib 文件，事实上的 fork）             │
+├──────────────────────────────────────────────────────────────┤
+│ 桥接层（我们写的，Dart）                                        │
+│  XySearchBridge / XyPlaybackBridge / XyLyricBridge             │
+│  XySearchCache（磁盘缓存）   XyDiag（统一日志出口）              │
+├──────────────────────────────────────────────────────────────┤
+│ 治理层（我们写的，Dart 主 + Rust 加速）                          │
+│  lib/services/lin/（22 文件，复用 ll music）                    │
+│  lib/services/xy_governance/（9 文件，薄委托 + Rust 绑定）       │
+│  candidate_pool.dart ／ lin_governance_db.dart（SQLite）        │
+│  ↓ dart:ffi                                                    │
+│  libxy_governance.so（7 单元 / 47 测试 / 4 ABI）                │
+├──────────────────────────────────────────────────────────────┤
+│ 内核层（零改动）                                                │
+│  落雪 musicSdk bundle 300.8KB + user_api 脚本沙箱（WebView）    │
+│  构建可复现：tools/lin-bundle（vendor + esbuild + 校验）         │
+├──────────────────────────────────────────────────────────────┤
+│ 业务数据层（保留酷狗）                                          │
+│  KugouProvider + kugou_api/ + kugou_api_server（Rust）          │
+├──────────────────────────────────────────────────────────────┤
+│ 发布层                                                          │
+│  .github/workflows/release.yml → GitHub Release（正式签名 APK） │
+└──────────────────────────────────────────────────────────────┘
 ```
+
+| 层 | 落点 | 规模（实测） |
+| --- | --- | --- |
+| 桥接 | `lib/services/xy_bridge/` | 5 文件，约 48 KB |
+| 治理（Dart） | `lib/services/lin/` + `lib/services/xy_governance/` | 22 + 9 文件 |
+| 治理（数据） | `lib/data/db/lin_governance_db.dart`、`lib/data/repositories/candidate_pool.dart` | schema v3 |
+| 治理（Rust） | `testing/rust-migration/rust/` | 7 单元，47 测试 |
+| 内核资产 | `open-source/md3Music/assets/lin/` | bundle 300.8 KB + 10 个源脚本 |
+| 管理界面 | `lib/modules/lin_source/`（6 页）+ `lib/modules/xy_selfcheck/`（5 页） | 主导航第 5 位 |
 
 ---
 
@@ -48,74 +62,111 @@ case 'pic':        // 取封面
 
 证据：`lx-music-mobile/src/core/init/userApi/index.ts:87,115,143`
 
-**这决定了能力边界**：
-
 | 能力 | 落雪 | 说明 |
 | --- | --- | --- |
 | 搜索 | ✅ | 脚本自身的 `search` |
 | 取播放地址 | ✅ | `action: 'musicUrl'` |
-| 歌词 | ✅ | `action: 'lyric'` |
-| 封面 | ✅ | `action: 'pic'` |
-| 解析歌单 | ⚠️ | bundle `getPlaylist`，但 ID 体系不通用 |
+| 歌词 | ✅ | `action: 'lyric'` + bundle `getLyric` |
+| 封面 | ✅ | `action: 'pic'`（**我们尚未接入**） |
+| 解析歌单 | ⚠️ | bundle `getPlaylist`，但 ID 体系不通用（仅支持导入，不支持替换收藏体系） |
 | **榜单** | ❌ | **bundle 未暴露 `getLeaderboard`** |
 | **推荐/发现页** | ❌ | 无接口 |
 | **热搜/搜索建议** | ❌ | 无接口 |
 | **歌手/专辑详情** | ❌ | 无接口 |
 
-**含义**：榜单、推荐、歌单等属于**平台业务数据**，必须保留酷狗。
+### 2.2 导出面（v0.1.0 修复的真实缺口）
 
-### 2.2 六源的平台支持差异（实测）
+`musicsdk.bundle.js` 的 `entry_exports` 必须与我们调用的一一对应。v0.1.0 之前缺两个：
 
-每个源 `init` 返回的 `sources` 字段声明它支持的平台：
-
-| 源 | 实测支持的平台 | 备注 |
+| 缺口 | 后果 | 修法 |
 | --- | --- | --- |
-| huibq | kw, kg, tx, wy, mg | 5 平台 |
+| 未导出 `getLyric` | 各平台歌词实现都在 bundle 里，但取不出来 → 整条歌词链路死 | entry.js 补导出 |
+| `lyric-utils-kg.js` 的 `decodeKrc` 是占位 `throw` | 内置 kg 歌词无法解码 | 移植真实实现（zlib inflate + XOR） |
+
+**约束**：改 bundle 必须走 `tools/lin-bundle` 重新构建，禁止手工补丁（不可复现，且下次重建就回退）。
+
+### 2.3 源 × 平台差异（实测）
+
+每个源 `init` 返回的 `sources` 声明它支持的平台，**必须按组合调用**：
+
+| 源脚本 | 实测支持 | 备注 |
+| --- | --- | --- |
+| xinghai / xinghai2 | kw, kg, tx, wy, mg | 5 平台 |
 | fish | kw, kg, tx, wy, mg | 5 平台 |
 | changqing | kw, kg, tx, wy, mg | 5 平台 |
+| huibq | kw, kg, tx, wy, mg | 5 平台 |
 | huanyin | kw, tx, wy, mg | **不支持 kg** |
-| xinghai | kw, kg, tx, wy, mg | 5 平台 |
-| sixyin | — | **主动拒绝 WebView 环境**（源作者保护） |
-| flower | — | init 永久挂起（已加 10s 超时） |
+| xinglan / flower | 视脚本而定 | 需逐个探测 |
+| sixyin | — | 主动拒绝 WebView 环境（作者保护） |
+| helloworld | — | **上游已失效**，启动探测约 8s 超时后排除 |
 
-**关键**：必须按 `(源 × 它支持的平台)` 组合调用，不能假设所有源都支持所有平台。
-
-### 2.3 Android 承载（已验证）
+### 2.4 Android 承载（已验证）
 
 | 问题 | 解法 | 验证 |
 | --- | --- | --- |
 | WebView 无 Buffer | Uint8Array + 自实现 base64 | ✅ |
-| WebView 无 zlib | 纯 JS inflate | ✅ |
+| WebView 无 zlib | 纯 JS inflate（`zlib.js` 垫片） | ✅ |
 | WebView 无 crypto | Dart 桥（md5/aes/rsa） | ✅ |
 | 老 WebView 缺 API | AbortSignal 垫片 | ✅ |
-| CORS 限制 | 经 Dart 桥出网（`window.fetch` 被覆写） | ✅ |
+| CORS 限制 | 经 Dart 桥出网（`_bridgeHttp` 覆写 `window.fetch`） | ✅ |
 
-运行时：`assets/lin/runtime.html` + `lin-runtime.js`(402) + `musicsdk.bundle.js`(8362)
+运行时资产（`open-source/md3Music/assets/lin/`）：
+
+| 文件 | 体积 | 作用 |
+| --- | --- | --- |
+| `runtime.html` | 22.4 KB | WebView 宿主页 |
+| `lin-runtime.js` | 18.5 KB | 运行时（`rt.search` / `rt.dispatch` 等） |
+| `musicsdk.bundle.js` | 300.8 KB | 落雪 musicSdk 六平台实现 |
+| `musicsdk-shim/`（5 个） | aes / crypto / dns / zlib / lyric-utils-kg | 环境垫片 |
+| `sources/`（10 个） | 源脚本（fish 639 KB 最大） | 社区音源 |
 
 ---
 
 ## 3. 桥接层设计（TRD-02）
 
-### 3.1 XySearchBridge（FR-01）
+### 3.1 文件清单
+
+| 文件 | 职责 |
+| --- | --- |
+| `xy_search_bridge.dart` | 调 `LuolinSearchService`，字段映射 + 流式回调 |
+| `xy_search_cache.dart` | 搜索磁盘缓存（7 天 / 200 词 LRU） |
+| `xy_playback_bridge.dart` | 取链主路径：候选池 → 调度 → 缓存 → 失败分类 |
+| `xy_lyric_bridge.dart` | 歌词取词（路径 A/B），LRC 透传 |
+| `xy_diag.dart` | 统一日志出口（debug/release 双通道） |
+
+### 3.2 搜索（FR-01）—— **纯单源**
 
 ```
-关键词 → 遍历每个源的每个支持平台 → rt.search(platform, keyword)
-      → 字段映射到 KugouSongDetail
-      → 去重（歌名归一化 + 歌手交集 + 时长±2s）
-      → 返回干净列表
+关键词 → 内存缓存（5min，md3 原有）
+      → 磁盘缓存（7 天 / 200 条 LRU，XySearchCache）
+      → LuolinSearchService：每源 × 每支持平台并发搜索
+      → 归一化去重 → 字段映射为 KugouSongDetail
+      → 流式回调首批 → 后台补齐
 ```
 
-**实测**：19 组结果 → 去重后 32 条。
+**硬约束（v0.1.0 修正）**：搜索**只走落雪**，不得再提供「酷狗源 / 落雪源」分段。
 
-### 3.2 XyPlaybackBridge（FR-02）
+| 改动点 | 原因 |
+| --- | --- |
+| `search_page.dart` 顶部分段高度 56 → 0，内容返回 `SizedBox.shrink()` | 复用 ll music 时带入了它的「双源同级并列」设计，与单源去重定位冲突 |
+| 停用 `kugouProvider.search`（搜索分支） | 避免同一关键词出现两套结果 |
+| 移除 `_showLin` 筛选按钮 | 只剩唯一内容，筛选无意义 |
+| `_sourceTabIndex` 固定落落雪面板 | 防止默认停在酷狗面板 |
+
+失败可见：全源无结果时，列表项标注「全源失联」（`XyUnplayableReason.allSourcesGone`），不返回静默空列表。
+
+### 3.3 取链（FR-02）
 
 ```
-歌名+歌手 → 多源多平台搜索 → 候选池分组
-         → 选目标组 → 逐级降级(flac24bit→flac→320k→128k)
-         → XyScheduler.resolve() 并发抢答
+目标歌曲 → 直链缓存（25min TTL，提前 60s 续期）
+         → 搜索结果缓存（10min，key=归一化名|歌手，上限 200）
+         → 候选池分组（去重 + 同曲判定）
+         → 选目标组 → 音质降级链
+         → 调度器并发抢答（动态批 3/5/8）
+         → 失败分类 → 决定是否降批 / 换源 / 跳过
 ```
 
-**音质降级链**（R-3 不虚标）：
+**音质降级链**（PRD R-1 不虚标）：
 
 ```dart
 static List<String> qualityFallback(String requested) {
@@ -126,24 +177,72 @@ static List<String> qualityFallback(String requested) {
 }
 ```
 
-### 3.3 XyLyricBridge（FR-03）
+**缓存四层**（每层都有独立 TTL 与上限，互不替代）：
+
+| 层 | TTL | 位置 | 作用 |
+| --- | --- | --- | --- |
+| 搜索结果内存缓存 | 5 min | md3 原有 `_searchCache` | 同一次会话内 |
+| 搜索磁盘缓存 | 7 天 / 200 条 | `<AppSupport>/xy_search_cache/*.json` | 跨会话 |
+| 取链结果缓存 | 10 min / 200 条 | `xy_playback_bridge.dart` `_searchHitCache` | 同一首歌不重复全平台搜索 |
+| 直链缓存 | 25 min（提前 60s 续期） | `lin_governance.db` 表 `lin_url_cache` | 直接播放 |
+| musicInfo 缓存 | 30 min | `xy_playback_bridge.dart` `_kMusicInfoTtl` | 元数据跨脚本升级失效 |
+
+**失败分类**（7 类，`xy_unplayable_reason.dart`）：
+
+| 类型 | 文案 | 可重试 |
+| --- | --- | --- |
+| `needVip` | 需要会员 | ❌ |
+| `needAccount` | 需登录账号 | ❌ |
+| `kugouRemoved` | 已下架 | ❌ |
+| `deviceUnsupported` | 设备不支持 | ❌ |
+| `allSourcesGone` | 全源失联 | ✅ |
+| `networkError` | 网络异常 | ✅ |
+| `unknown` | 暂不可用 | ✅ |
+
+**禁止**：用酷狗登录态推断落雪失败原因（取链已 100% 走落雪，未登录酷狗时会把任何失败误判成鉴权失败 → 不重试、直接跳歌）。v0.1.0 已改为 `authenticationRequired: false`。
+
+### 3.4 歌词（FR-03）
+
+```
+player_provider / full_player / full_player_am / car_mode_lyric_bar
+  → XyLyricBridge.fetchLrc(name, artist, kgHash, musicInfo?, platform?, scriptId?)
+  → 路径 A：有 musicInfo 直连 dispatch（零搜索）
+  → 路径 B：无 musicInfo 才搜索（每源只试它声明的第一个平台）
+  → 三级链路：内置 kg（getLyric + kgHash） → 音源脚本（action: lyric） → 酷狗兜底
+```
+
+**四条硬约束**：
+
+| # | 约束 | 违反后果 |
+| --- | --- | --- |
+| 1 | `source` 必须与 `musicInfo` 同平台 | 全部源返回 `action not support` |
+| 2 | 必须先拿到 musicInfo 再取词 | 只有歌名时源内部报 `Cannot read properties of null` |
+| 3 | 在线歌曲必须传 `kgHash` | 内置 kg 按歌名匹配会命中翻唱版本 |
+| 4 | KRC 必须真实解码 | 占位 `throw` 会让内置链路整体失效（v0.1.0 之前的 P0） |
+
+**旧实现为什么慢**：对「每源 × 每平台」都 `rt.search()` 一次，8 源 × 5 平台 = 最坏 40 次搜索、3~5 秒。现改为路径 A 优先。
+
+**偏移校准**：换源成功后开校准窗口，采样播放位置与歌词时间差；同一源内换音质不校准（无起点差）。
+
+### 3.5 诊断出口（FR-08）
 
 ```dart
-// [关键] 必须按 (源 × 平台) 逐个试
-for (final src in sources) {
-  for (final pf in bridge.platformsOf(src)) {
-    final sr = await rt.search(pf, keyword, ...);   // 用对应平台搜索
-    final r = await rt.dispatch(src, {
-      'source': pf,                    // 必须与 musicInfo 同一平台
-      'action': 'lyric',
-      'info': {'type': '128k', 'musicInfo': hit},
-    });
+class XyDiag {
+  static void log(String m) {
+    if (kDebugMode) { debugPrint(m); return; }   // debug：logcat + 文件
+    DiagnosticLogger.instance.d(m);              // release：轮转日志文件
   }
+  static void warn(String m) { ... }             // 失败/异常，release 也留痕
+  static void onLog(String m) => log(m);         // 直接传给 onLog 回调
 }
 ```
 
-**踩坑记录**：硬编码 `'kg'` 会导致全部源返回 `action not support`。
-（M12 验证发现，已修复；修复前 0 行歌词，修复后 69 行 10343 字符）
+| 项 | 规则 |
+| --- | --- |
+| 落点 | `<AppSupport>/diagnostic_logs/`（有大小与数量上限） |
+| release 行为 | 不污染 logcat，但文件可查、可导出 |
+| 接入点 | 取链 `onLog` 3 处 + 歌词 `onLog` 1 处 + `[XyLyric]` 失败 4 处 |
+| 不做的 | 不无差别包裹全部 `catch`（87 处同类静默不是同一类问题，盲目加会变噪声） |
 
 ---
 
@@ -159,49 +258,50 @@ for (final src in sources) {
     近期失败 5 分钟内 × 0.8（新鲜度衰减）
 ```
 
-**为什么必须二维**：实测 `changqing/kw` 只要 78ms，但 `changqing/kg` 会卡死 98 秒。
-按源整体判定会把可用的组合也废掉。
+**为什么必须二维**：实测 `changqing/kw` 只要 78ms，但 `changqing/kg` 会卡死 98 秒。按源整体判定会把可用组合一起废掉。
 
-### 4.2 熔断（参考 ll music）
+### 4.2 熔断与自愈
 
 ```
 连续 3 次超时 → 冷却 10 分钟（openUntil = now + 10min）
 任意一次成功 → 立即解除冷却
+启动校验：有成功记录却仍被标记毒源的 → 自动解除（自愈）
 ```
 
-**为什么用冷却而非永久毒化**：源可能恢复。永久标记让用户永远少一个源。
+**为什么用冷却而非永久毒化**：源会恢复。永久标记让用户永远少一个源。（M8 实测 huibq 48 次成功却被误拉黑，由此加入自愈）
 
-**自愈机制**：启动时校验 —— 有成功记录却仍被标记毒源的，自动解除。
-（M8 发现 huibq 48 次成功却被误拉黑，由此加入）
-
-### 4.3 持久化
+### 4.3 持久化（SQLite，v0.1.0 换掉 JSON）
 
 ```
-位置：<AppSupport>/xy_governance/health.json
-写入：内存立即生效，磁盘防抖 3 秒
-恢复：XyPlaybackBridge.ensureReady() 首次调用时 load()
+库：<AppSupport>/lin_governance.db（sqflite，schema v3，单向升级）
+表：alive_level(song_id, level, updated_at)        歌曲×源存活等级（负反馈）
+    lin_url_cache(song_id, url, quality, created_at) 直链缓存（25min）
+    health_history(hkey, rates, updated_at)        健康度趋势历史
+不入库：候选池 / 健康度快照 —— 可重建，不入库（避免脏状态）
+写入：内存立即生效，磁盘异步
+加载：XyPlaybackBridge.ensureReady() 首次取链前预热
 ```
 
-**实测**：重启后 `ok: 8 → 20` 累积，历史不丢。
+| 版本 | 变更 |
+| --- | --- |
+| v0.2.0 及以前 | 自写 `health.json` 持久化健康度矩阵 |
+| **v0.1.0（现行）** | 改用 `LinGovernanceDb`（SQLite），额外获得直链缓存与趋势历史 |
 
-### 4.4 并发抢答（参考 ll music T-022）
+### 4.4 并发抢答（调度器）
 
 ```
 按健康度排序 → 过滤毒源/冷却 → 动态分批
-→ 批内并发（Completer + 首个成功者胜出）
+→ 批内并发（首个成功者胜出，其余丢弃）
 → 批间串行（健康度高的先有机会）
 → 失败则下一批
 ```
 
-**动态批大小**：
-
 | 候选数 | 批大小 | 理由 |
 | --- | --- | --- |
-| ≤ 2 | 全部 | 无意义分批 |
 | ≤ 8 | 全部 | 不值得分批 |
-| > 8，强源(≥0.8) | 3 | 快速试强源 |
-| > 8，中等(0.5~0.8) | 5 | 平衡 |
-| > 8，全弱(<0.5) | 8 | 多试几个 |
+| > 8，强源（≥0.8） | 3 | 快速试强源 |
+| > 8，中等（0.5~0.8） | 5 | 平衡 |
+| > 8，全弱（<0.5） | 8 | 多试几个 |
 
 **实测**：59~95ms 命中（串行最坏 375s）。
 
@@ -219,6 +319,20 @@ bool accepts(a, b) {
 }
 ```
 
+### 4.6 附加守卫（全部 fail-open，不误伤正常播放）
+
+| 机制 | 行为 | 失败时 |
+| --- | --- | --- |
+| URL 内容级探测 | 取链后异步探真实字节，死链不虚高健康度 | 判为失败但不阻断 |
+| 格式守卫 `LinFormatGuard` | 设备解码能力快照，超能力格式降级 | 无快照 → 全部放行 |
+| 源脚本校验 | 拦内网地址、非法协议 | 校验异常 → 放行 |
+| 网络护栏 | 接在 `_bridgeHttp`，拦内网目标 | 规则不命中 → 放行 |
+| 负反馈 `LinSourceBlocklist` | 同曲同源 3 次失败 / 7 天绕开，成功即清 | 加载失败 → 不拦截 |
+
+### 4.7 可逆性
+
+治理层每一件都能整体摘除：删 `xy_*` 文件 + 移除调用点 → 回到纯酷狗行为（铁律 10）。
+
 ---
 
 ## 5. Rust 治理层（TRD-04）
@@ -229,10 +343,11 @@ bool accepts(a, b) {
 | --- | --- |
 | 治理层纯计算（7 单元） | md3Music UI（零改动） |
 | | 落雪 JS 内核（需跟上游更新） |
+| | 网络与 IO（留在 Dart） |
 
 ### 5.2 桥接方案：**C FFI（不是 flutter_rust_bridge）**
 
-参照 md3Music 已有的 `kugou_server`（libkugou_server.so + dart:ffi）。
+参照 md3Music 已有的 `kugou_server`（`libkugou_server.so` + dart:ffi）。
 
 | 方案 | 采用 | 理由 |
 | --- | --- | --- |
@@ -263,57 +378,160 @@ double      qf_health_score(int64_t ok, int64_t fail, int64_t avg,
 | `llvm-strip --strip-unneeded` | 339 KB | ❌ | 剥离导出符号 |
 | **`llvm-strip --strip-debug`** | **493 KB** | ✅ | **正确** |
 
-**结论**：Cargo.toml 必须 `strip = false`，编译后手动 `llvm-strip --strip-debug`。
+**结论**：`Cargo.toml` 保持 `strip = false`，编译后手动 `llvm-strip --strip-debug`。
+产物：4 个 ABI（arm64-v8a / armeabi-v7a / x86_64 / x86），真机确认加载 v0.1.0。
 
 ### 5.5 等价标准
 
 **逐字节一致**（ADR-003），不放宽浮点容差。
 
-**关键设计**：时间戳由 Dart 侧传入，Rust 不调系统时钟。
-否则两个进程时间点不同，永远无法一致。
+**关键设计**：时间戳由 Dart 侧传入，Rust 不调系统时钟；否则两进程时间点不同，永远无法一致。
 
-**实测**：32 项逐字节对照全一致（含浮点 `0.6400000000`）。
+**实测**：7 单元 47 测试通过；逐字节对照项逐条比对一致（含浮点 `0.6400000000`），明细见 `testing/rust-migration/MAP.md`。
 
-### 5.6 kill switch
+### 5.6 装载与 kill switch
 
-```powershell
-flutter build apk --dart-define=XY_RUST_GOV=false   # 强制 Dart
-flutter build apk                                    # 默认 Rust
+```dart
+// 按平台打开动态库
+if (Platform.isAndroid) return DynamicLibrary.open('libxy_governance.so');
+if (Platform.isWindows) return DynamicLibrary.open('xy_governance.dll');
 ```
 
-库加载失败时 `load()` 返回 null，自动回退 Dart 实现。
+```powershell
+flutter build apk --dart-define=XY_RUST_GOV=true    # 启用 Rust
+flutter build apk                                   # 默认 Dart
+```
 
-**注意**：Rust 必须在启动时 `warmUp()` 探活，不能只在 `score()` 里惰性加载。
-（M12 发现：无数据时 `score()` 提前返回，Rust 永远不加载）
+库加载失败时 `load()` 返回 null，自动回退 Dart 实现（运行时 kill switch）。
+**注意**：必须在启动时 `warmUp()` 主动探活，不能只在 `score()` 里惰性加载（无数据时 `score()` 提前返回，Rust 永远不加载 —— M12 的真实 bug）。
 
 ---
 
-## 6. 外壳适配（TRD-05）
+## 6. 可复现构建（TRD-05）
 
-### 6.1 保留 vs 新增
+### 6.1 bundle 构建（v0.1.0 补回，此前是手工补丁）
+
+```
+open-source/md3Music/tools/lin-bundle/
+├── vendor/lx-kernel-desktop/   落雪内核源码（93 文件，0.43 MB，含 LICENSE/NOTICE）
+├── shims/                      process-shim / renderer-store / renderer-utils
+├── entry.js                    还原导出面：search/getLyric/getPic/getPlaylist/searchPlaylists/sources
+├── build.mjs                   esbuild 配置（node:zlib / crypto / dns / @common / @renderer 别名）
+└── package.json
+```
+
+| 约束 | 说明 |
+| --- | --- |
+| 内核源码一字不改 | 差异全部在 entry/shims 层 |
+| 产物固定 | `assets/lin/musicsdk.bundle.js`（300.8 KB） |
+| 校验脚本 | `testing/rust-migration/verify-lin-bundle.mjs`，10 项检查 |
+
+### 6.2 防复发脚本（提交前必跑）
+
+```powershell
+node testing/rust-migration/verify-lin-bundle.mjs
+```
+
+检查 5 类：6 个导出齐全 / KRC 解码非占位 / 解码为真实实现 / zlib inflate 存在 / 平台 `getLyric` ≥ 5。
+
+### 6.3 Rust 交叉编译
+
+```powershell
+cd testing/rust-migration/rust
+$env:ANDROID_NDK_HOME = "<NDK>"
+cargo ndk -t arm64-v8a build --release
+llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.so
+```
+
+---
+
+## 7. 发布工程（TRD-06）
+
+### 7.1 版本单一来源
+
+| 来源 | 值 | 规则 |
+| --- | --- | --- |
+| `open-source/md3Music/pubspec.yaml` | `0.1.0+1` | **唯一事实源**；`+N` 是 Android versionCode，必须递增 |
+| 根 `VERSION` | `0.1.0` | 与之同步 |
+| git tag | `v0.1.0` | 必须等于 `v` + pubspec 主版本，CI 强校验 |
+
+### 7.2 签名
+
+| 项 | 位置 | 说明 |
+| --- | --- | --- |
+| 私钥 | `backup/private-sensitive/release.jks`（+ `android/` 副本） | **不入库**，`.gitignore` 覆盖，历史无记录 |
+| 密码 | `backup/private-sensitive/keystore.properties` | 同上；CI 用 Secrets `KEYSTORE_PROPERTIES` / `KEYSTORE_BASE64` |
+| 解析 | `app/build.gradle.kts` 用 `rootProject.file()` | 相对 `android/` 解析；用 `file()` 会解析到 `android/app/` 而报错 |
+| 证书 | `CN=XingYuan Music, OU=Release, O=XingYuan` | SHA-256 `7A:7B:33:50:...:E2:47` |
+
+**红线**：私钥丢失 = 已安装用户永久无法升级（Android 只允许同签名覆盖）。必须离线备份。
+
+### 7.3 CI（`.github/workflows/release.yml`）
+
+```
+触发：push tag 'v*'  或  workflow_dispatch（手填 tag）
+步骤：checkout → 版本一致性校验 → JDK 17 → Flutter 3.50.0
+      → pub get → 恢复签名（缺失则回退 debug 并 warning）
+      → build apk --release --flavor lite
+      → 改名 + sha256 → 创建 Release（正文含版本/渠道/大小/签名状态）
+```
+
+| 指标 | 值 |
+| --- | --- |
+| 首次构建 | 20m53s |
+| 有 Gradle 缓存 | **10m0s** |
+| 本机 release 构建 | 约 90~180s |
+
+### 7.4 发布前检查（发布版专用）
+
+| 检查 | 方法 |
+| --- | --- |
+| 版本一致 | tag 与 pubspec 主版本相等（CI 自动） |
+| 静态分析 | `flutter analyze lib` → 0 error |
+| bundle 完好 | `verify-lin-bundle.mjs` 10/10 |
+| release 真机回归 | 冷启动 / 搜索 / 播放 / 歌词 / FFI 加载 / 崩溃 |
+| R8 与资源压缩 | 实测未破坏核心功能（`isMinifyEnabled` + `isShrinkResources` 已开启） |
+| 脱敏 | 文档与本机路径不得含开发者绝对路径 |
+
+### 7.5 回退与诊断
+
+| 场景 | 做法 |
+| --- | --- |
+| 新版本有问题 | 不发新 tag；用户在应用内不升级。**不做服务端回滚**（无后端） |
+| 用户报障 | 设置 → 关于 → 导出诊断包（脱敏，不含账号数据） |
+| Rust 异常 | `--dart-define=XY_RUST_GOV=false` 重建，或删 `.so` 回落 Dart（`load()` 返回 null） |
+
+---
+
+## 8. 外壳适配（TRD-07）
+
+### 8.1 保留 vs 新增
 
 | 项 | 动作 |
 | --- | --- |
-| md3Music UI（197 文件） | **零改动** |
+| md3Music UI（672 个 lib 文件） | **零改动**（品牌文案除外，见 8.2） |
 | KugouProvider | **保留**（业务数据仍用） |
-| kugou_api/（14 文件） | **保留** |
-| kugou_api_server（Rust 116 文件） | **保留** |
-| 新增 Xy*Bridge（4 个） | 搜索/取址/歌词/歌单 |
-| 新增 Xy*Governance（5 个） | 健康度/候选池/调度/持久化/平台 |
+| kugou_api/ | **保留** |
+| kugou_api_server（Rust） | **保留** |
+| 新增 `xy_bridge/`（5 文件） | 搜索/取链/歌词/缓存/诊断 |
+| 新增 `xy_governance/`（9 文件） | 健康度存储/平台/格式守卫/负反馈/Rust 绑定等 |
+| 新增 `xy_source/`（3 文件） | 源导入/管理/更新 |
 
-### 6.2 改动点清单
+### 8.2 改动点清单（全部带 `[XY]` 标记，可检索）
 
 | 文件 | 改动 |
 | --- | --- |
-| `kugou_provider.dart` | `search()` 歌曲分支改用 `XySearchBridge` |
-| `player_provider.dart` | 11 处取址改用 `_resolveUrlByXy()`；歌词改用 `XyLyricBridge` |
-| `full_player.dart` | 歌词改用 `XyLyricBridge` |
-| `full_player_am.dart` | 同上 |
-| `car_mode_lyric_bar.dart` | 同上 |
-| `app.dart` | 注册 4 个自检路由 |
-| `settings_page.dart` | 加「音源治理」入口 |
+| `search_page.dart` | 移除双源分段与酷狗搜索分支，只走落雪 |
+| `kugou_provider.dart` | 搜索歌曲分支改走 `XySearchBridge` |
+| `player_provider.dart` | 12 处取址收敛到 `_resolveUrlByXy()`；歌词走三级链路；失败分类脱离登录态；歌词偏移校准 |
+| `full_player.dart` / `full_player_am.dart` / `car_mode_lyric_bar.dart` | 歌词走 `XyLyricBridge`，补 `kgHash` |
+| `song_list_item.dart` | 来源徽章 + 不可播放分级提示 |
+| `lyrics_view.dart` | 两级确认（单击选中不跳转） |
+| `app.dart` | 注册 `/xy_selfcheck`、`/xy_governance` 等自检路由 |
+| `settings_page.dart` | 加「音源管理 / 音源治理」入口 |
+| `build.gradle.kts` | `applicationId` / `resValue(app_name)` 可覆盖；`signingConfigs` 修 `rootProject.file` |
 
-### 6.3 数据模型对齐
+### 8.3 数据模型对齐
 
 | md3Music | 落雪 | 状态 |
 | --- | --- | --- |
@@ -322,13 +540,13 @@ flutter build apk                                    # 默认 Rust
 | artistName | `singer` / `Singers` | ✅ |
 | albumName | `albumName` / `AlbumName` | ✅ |
 | albumId | `albumId` / `AlbumID` | ✅ |
-| duration（毫秒） | `_interval`（秒）×1000 | ⚠️ 需换算 |
+| duration（毫秒） | `_interval`（秒）× 1000 | ⚠️ 需换算 |
 | hash320 | `types[].hash`（320k） | ✅ |
 | sqHash | `types[].hash`（flac） | ✅ |
 
 ---
 
-## 7. 置空机制（TRD-06，对应 FR-07）
+## 9. 置空机制（TRD-08，对应 FR-07）
 
 ```dart
 // 登录相关
@@ -342,48 +560,72 @@ void _showLoginRequiredDialog() {
 ```
 
 **关键**：所有 `isLoggedIn` 分支在未登录时必须功能完整。
+**补充**：账号切换时必须清云端缓存（`clearAll`），否则会出现串号。
 
 ---
 
-## 8. 技术风险
+## 10. 技术风险与已发生事故
+
+### 10.1 常态化风险
 
 | # | 风险 | 对策 | 现状 |
 | --- | --- | --- | --- |
-| R-1 | 社区脚本质量参差 | 健康度 + 冷却熔断 | ✅ 已实现 |
-| R-2 | 脚本上游失效 | 自更新 + asset 兜底 | ✅ 已实现 |
-| R-3 | 音质虚标 | 降级链如实返回 | ✅ 已实现 |
+| R-1 | 社区脚本质量参差 | 健康度 + 冷却熔断 + 自愈 | ✅ |
+| R-2 | 脚本上游失效 | 自更新 + asset 兜底 | ✅ |
+| R-3 | 音质虚标 | 降级链如实返回 | ✅ |
 | R-4 | 六源字段差异 | 落雪 core 已统一，桥接层只做实体转换 | ✅ |
-| R-5 | UI 改动风险 | 铁律：UI 零改动 | ✅ 遵守 |
-| R-6 | Rust 符号被 strip 剥离 | `--strip-debug` 而非 `--strip-unneeded` | ✅ 已解决 |
-| R-7 | Rust 加载依赖数据 | `warmUp()` 主动探活 | ✅ 已解决 |
-| R-8 | 歌词平台错配 | 按 (源×平台) 逐个试 | ✅ 已解决 |
+| R-5 | UI 改动风险 | 铁律：UI 零改动 | ✅ |
+| R-6 | Rust 符号被 strip 剥离 | `--strip-debug` | ✅ |
+| R-7 | Rust 加载依赖数据 | `warmUp()` 主动探活 | ✅ |
+| R-8 | 歌词平台错配 | 按 (源×平台) 逐个试 | ✅ |
+
+### 10.2 已经发生过的三起事故（防复发要点）
+
+| 事故 | 成因 | 防复发 |
+| --- | --- | --- |
+| **歌词整条链路静默死亡**（潜伏数个版本） | bundle 未导出 `getLyric` + shim 解码是占位 `throw` + 全程 `catch (_) {}` | `verify-lin-bundle.mjs` 10 项 + `XyDiag` release 留痕 |
+| **release 版本无任何日志** | `if (kDebugMode) debugPrint(...)` 在 release 恒假 | `XyDiag` 双通道 + 诊断包导出 |
+| **复用 ll music 带进双源并列** | 整体搬 `search_page.dart` 时带入其 R35 设计 | 定位红线写进 PRD §8 + 该文件改动留 `[XY]` 标记 |
+
+### 10.3 已知技术债（不阻塞发布）
+
+| 项 | 量 | 说明 |
+| --- | --- | --- |
+| 静默 `catch (_) {}` | 92 处 | 只修了歌词链路 4 处；其余非同一类问题 |
+| 首页酷狗依赖 | 41 处调用 | 产品决策「保留」，但耦合面大 |
+| `helloworld` 源失效 | 启动 8s 探测 | 可选默认禁用 |
 
 ---
 
-## 9. 技术需求追溯
+## 11. 技术需求追溯
 
 | TRD | 对应 PRD | 状态 |
 | --- | --- | --- |
 | TRD-01 内核接入 | FR-01/02/03 | ✅ |
-| TRD-02 桥接层 | FR-01/02/03 | ✅ |
+| TRD-02 桥接层 | FR-01/02/03/08 | ✅ |
 | TRD-03 治理层 | FR-01/02, NFR-01/06/07 | ✅ |
-| TRD-04 Rust 治理 | （技术债） | ✅ |
-| TRD-05 外壳适配 | 全部 FR | ✅ |
-| TRD-06 置空机制 | FR-07 | ✅ |
+| TRD-04 Rust 治理 | NFR-01/03 | ✅ |
+| TRD-05 可复现构建 | NFR-09 | ✅ |
+| TRD-06 发布工程 | FR-08 | ✅ |
+| TRD-07 外壳适配 | 全部 FR | ✅ |
+| TRD-08 置空机制 | FR-07 | ✅ |
 
 ---
 
-## 10. 与 v0.0.1 的差异
+## 12. 与 v0.2.0 的差异
 
-| 项 | v0.0.1 | v0.2.0（实测） |
+| 项 | v0.2.0 | **v0.3.0（现行）** |
 | --- | --- | --- |
-| 源能力矩阵 | 「kg/tx/kw/wy/mg/bd 六源都支持榜单/歌单」 | **落雪脚本只有 3 个 action，榜单无接口** |
-| 调度 | 「依次尝试」 | **并发抢答 + 动态批** |
-| 熔断 | 「连续 N 次失败 → 冷却 M 分钟」 | **3 次 / 10 分钟 + 自愈** |
-| Rust 桥接 | flutter_rust_bridge v2 | **C FFI（dart:ffi）** |
-| Rust 单元 | 「参照 ll music 的 6 个」 | **已实现 7 个，47 测试，32 项逐字节一致** |
-| 歌词 | 「落雪 getLyric」 | **必须按 (源×平台) 逐个试，否则全失败** |
-| 数据模型 | 「落雪 kg 字段天然对齐」 | **duration 需秒→毫秒换算** |
+| 健康度持久化 | 自写 `health.json` | **SQLite `lin_governance.db`（schema v3）** |
+| 直链缓存 | 无 | **25 min TTL + 提前 60s 续期** |
+| 搜索结果缓存 | 无 | 磁盘 7 天 / 200 条 + 结果缓存 10 min |
+| 搜索定位 | 单一列表但仍有双源分段 | **纯单源，分段控件移除** |
+| 歌词 | LRC 透传；逐字取决于源 | **三级链路 + 真实 decodeKrc + `kgHash`** |
+| bundle 构建 | 无（手工补丁） | **`tools/lin-bundle` 可复现 + 校验脚本** |
+| release 诊断 | 无日志 | **`XyDiag` + 诊断包** |
+| 失败分类 | 依赖酷狗登录态（误判） | 脱离登录态；7 类 + 可重试标记 |
+| 分发 | 未定义 | **GitHub Release + 正式签名 + CI** |
+| 治理层规模 | Dart 5 文件 / Rust 7 单元 | Dart 31 文件（复用 ll music）+ Rust 7 单元不变 |
 
 ---
 
@@ -392,4 +634,5 @@ void _showLoginRequiredDialog() {
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
 | v0.0.1 | 2026-12-02 | 建立 |
-| v0.2.0 | 2026-12-04 | **按实机验证修订**：能力边界、并发抢答、C FFI、7 单元、歌词平台约束、strip 陷阱 |
+| v0.2.0 | 2026-12-04 | 按实机验证修订：能力边界、并发抢答、C FFI、7 单元、歌词平台约束、strip 陷阱 |
+| v0.3.0 | 2026-12-10 | **对齐 v0.1.0 实现**：SQLite 持久化、四层缓存、纯单源、歌词三级链路与解码、bundle 可复现构建、`XyDiag`、CI 发布工程、三起事故的防复发 |

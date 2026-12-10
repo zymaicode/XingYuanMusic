@@ -1,30 +1,45 @@
 # AGENT.md — XY Music 协作规范
 
-> 下辖于 CLAUDE.md。冲突以 CLAUDE.md 为准。
+> 版本 v1.1.0 ｜ 更新 2026-12-10 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
+> 本版对齐已发布 v0.1.0：新增发布角色与发布规范，补「先查 ll music 再自研」的教训。
 
 ## 1. 角色分工
 
-| 角色 | 职责 | 产出位置 |
-| --- | --- | --- |
-| 文档 Agent | 写 PRD / TRD / ARD | 项目根 + docs |
-| 内核 Agent | 落雪 musicSdk 接入与验证 | `testing/` |
-| 治理 Agent | 健康度 / 候选池 / 调度 | `testing/` → `main-code/` |
-| 外壳 Agent | md3Music / EchoMusic 适配 | `testing/` |
-| Rust Agent | Rust 迁移（独立子区） | `testing/rust-migration/` |
+| 角色 | 职责 | 产出位置 | 当前状态 |
+| --- | --- | --- | --- |
+| 文档 Agent | 写 CLAUDE / AGENT / PRD / TRD / ARD | 项目根 + `docs/` | 现行 v0.3.0 / v1.1.0 |
+| 内核 Agent | 落雪 musicSdk 接入、bundle 构建、源校验 | `assets/lin/` + `tools/lin-bundle/` | ✅ 已完成 |
+| 治理 Agent | 健康度 / 候选池 / 调度 / 熔断 / 负反馈 | `lib/services/lin/` + `xy_governance/` | ✅ 已完成 |
+| 外壳 Agent | md3Music 适配（**唯一允许改 `open-source/` 的角色**） | `open-source/md3Music/` | ✅ 已发布 |
+| Rust Agent | Rust 治理层（独立子区） | `testing/rust-migration/` | ✅ 7 单元 47 测试 |
+| 发布 Agent | 版本 / 签名 / CI / Release / 脱敏 | `.github/workflows/` + `dist/` | ✅ v0.1.0 已上线 |
+
+> **现实校正**：本项目代码**没有进 `main-code/`**（该区为空）。除文档与 Rust 外，所有产出都落在
+> `open-source/md3Music/` 这个 fork 里。规则见 CLAUDE §6.1 与铁律 2。
 
 ## 2. 工作流
 
 ```
-① 读 CLAUDE.md → ② 查 ARD 任务板 → ③ 在 TRD 找依据
-→ ④ 在 testing/ 写验证 → ⑤ 通过后并入 main-code/
-→ ⑥ ARD 更新 → ⑦ memory/ 沉淀
+① 读 CLAUDE.md + AGENT.md → ② 查 ARD 任务板 → ③ 在 TRD 找依据
+→ ④ 写代码（md3Music fork 内，带 [XY] 标记）
+→ ⑤ flutter analyze + 真机回归 + verify-lin-bundle
+→ ⑥ 报告落 testing/rust-migration/<主题>-REPORT.md
+→ ⑦ ARD 回写（任务板 + 变更日志）→ ⑧ memory/ 沉淀
 ```
+
+**报告不可省**：ARD 只记结论与证据指针，过程数据（实测数字、失败尝试、根因分析）写在报告里。
+v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留在报告与 commit 里。
 
 ## 3. 交付自检（三项）
 
 1. **证据**：每条结论有路径/行号/实测数字？
 2. **未确认**：拿不到的标注了吗？
-3. **位置**：改动放在正确的分区了吗？（testing 还是 main-code）
+3. **位置**：改动放在正确的分区了吗？（md3Music fork 还是 testing）
+4. **可逆**：删掉新增文件 + 移除调用点，能否回到原状？
+5. **分析**：`flutter analyze lib` 是否 0 error？
+6. **真机**：release 包是否跑过搜索 / 播放 / 歌词 / 冷启动？
+7. **bundle**：动过 shim 或内核，是否跑了 `verify-lin-bundle.mjs`（应 10/10）？
+8. **脱敏**：文档里有没有本机绝对路径、密钥、账号信息？
 
 ## 4. 常见越界
 
@@ -35,6 +50,9 @@
 | 改 UI 让功能跑通 | UI 零改动是铁律；改适配层 |
 | 用推测填补空白 | 写「未确认」并给验证方法 |
 | 改落雪源码 | 写适配层/垫片 |
+| 上来就自研 | **先查 ll music 有没有**：M25/M29 的教训是「缺的往往不是实现，是调用」 |
+| 手工补丁 bundle | 必须走 `tools/lin-bundle`（esbuild）重建；手工补丁下次重建就回退 |
+| 给关键链路加 `catch (_) {}` | 至少 `XyDiag.warn` 一行；歌词 P0 就是这样潜伏了数个版本 |
 
 ## 5. 派任务模板
 
@@ -56,11 +74,12 @@
 
 | 项 | 约定 |
 | --- | --- |
-| 位置 | `testing/rust-migration/` |
-| 桥接 | flutter_rust_bridge v2 |
-| 等价标准 | **逐字节一致**（不放宽容差） |
+| 位置 | `testing/rust-migration/`（`rust/` + `dart/` + `cases/`） |
+| 桥接 | **纯 C FFI（dart:ffi）**，不用 flutter_rust_bridge（ADR-004） |
+| 等价标准 | **逐字节一致**（不放宽容差，浮点也不） |
 | 迁移顺序 | 纯函数优先 → 有状态 → IO |
-| **禁止** | 迁 UI（UI 留 Flutter） |
+| **禁止** | 迁 UI（UI 留 Flutter）；迁网络/IO |
+| 现状 | 7 单元 47 测试，4 ABI，真机确认加载 v0.1.0；`XY_RUST_GOV` 为 kill switch |
 
 ## 7. 与其他项目的边界
 
@@ -70,8 +89,33 @@
 | `LX Music` | 上一代项目（已转型），仅作历史参考 |
 | `Ghidra` | 逆向取证在那，本仓库不做逆向 |
 
+## 8. 发布规范（v1.1.0 新增）
+
+| 项 | 规则 |
+| --- | --- |
+| 版本 | 只改 `open-source/md3Music/pubspec.yaml` 的 `version:`（`X.Y.Z+N`，N 必须递增），同步根 `VERSION` |
+| tag | 必须等于 `v` + pubspec 主版本；CI 强校验，不一致直接失败 |
+| 签名 | 私钥只在 `backup/private-sensitive/` 与 `android/` 副本，**永不入库**；CI 从 Secrets 取 |
+| 发布 | `git tag vX.Y.Z && git push origin vX.Y.Z` → CI 约 10 分钟出 Release |
+| 产物 | 本地归档 `dist/vX.Y.Z/`（已 gitignore）；GitHub Release 是唯一分发入口 |
+| 发布前 | `flutter analyze` + `verify-lin-bundle.mjs` + release 真机回归 + 脱敏检查 |
+| 回退 | 无自建后端，只能不发新 tag；已发布版本不回滚，靠发新版覆盖 |
+
+## 9. 文档同步纪律（v1.1.0 新增）
+
+改了什么就同步对应文档，**不要留到「下次一起补」**：
+
+| 改动 | 必须同步 |
+| --- | --- |
+| 能力边界变化（能接 / 不能接） | PRD §4 + TRD §2 + CLAUDE §4 |
+| 新增或删除机制、缓存、持久化 | TRD 对应章节 + ARD 任务板 |
+| 里程碑推进 | ARD（里程碑 + 任务板 + 变更日志） |
+| 踩坑与决策 | `memory/errors` / `lessons` / `decisions` |
+| 架构或铁律变化 | CLAUDE + AGENT 同版本号 |
+
 ## 变更记录
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
 | v1.0.0 | 2026-12-02 | 建立 |
+| v1.1.0 | 2026-12-10 | 对齐已发布 v0.1.0：角色表补状态与发布 Agent、校正「代码不在 main-code」的现实；工作流改为「报告 + ARD 双落点」；自检从 3 项扩到 8 项；越界表补 3 条（先查 ll music / 禁手工补丁 bundle / 禁静默 catch）；Rust 子区改为 C FFI 与真实现状；新增 §8 发布规范、§9 文档同步纪律 |

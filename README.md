@@ -3,6 +3,8 @@
 > 以**落雪音源**为内核、**md3Music** 为外壳的 Android 音乐播放器。
 > 自研**音源治理层**（Dart + Rust 双跑），让多源聚合对用户无感 ——
 > 用起来跟原来的播放器一样，但**曲库更广、播放更快、成功率更高**。
+>
+> **当前版本 v0.1.0**（2026-12-10 发布）｜ [下载](https://github.com/zymaicode/XingYuanMusic/releases/latest)
 
 ---
 
@@ -64,9 +66,9 @@
 | --- | --- |
 | [CLAUDE.md](CLAUDE.md) | 项目总纲：定位、分区、铁律 |
 | [AGENT.md](AGENT.md) | 协作规范 |
-| [PRD.md](PRD.md) | 产品需求 v0.2.0（按实测修订） |
-| [TRD.md](TRD.md) | 技术需求 v0.2.0（按实测修订） |
-| [ARD.md](ARD.md) | 进度：里程碑、任务板 |
+| [PRD.md](PRD.md) | 产品需求 v0.3.0（对齐已发布 v0.1.0） |
+| [TRD.md](TRD.md) | 技术需求 v0.3.0（对齐已发布 v0.1.0） |
+| [ARD.md](ARD.md) | 进度：里程碑 M0~M39、任务板 T-001~T-101 |
 | [ENV.md](ENV.md) | 环境与构建 |
 
 ### 验证报告
