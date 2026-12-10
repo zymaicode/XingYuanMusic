@@ -2217,7 +2217,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       await SettingsRepository().setShowQualityDowngradeToast(value);
-    } catch (_) {}
+    } catch (e) {
+      // [XY] v0.1.1：设置存不下 = 用户下次启动发现「我明明关过」
+      XyDiag.warn('[Player] 保存「音质降级提示」失败: ' + e.toString());
+    }
   }
 
   /// 「音频播放失败时尝试 MV 音频」开关当前值。
@@ -2232,7 +2235,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       await SettingsRepository().setMvAudioFallbackEnabled(value);
-    } catch (_) {}
+    } catch (e) {
+      XyDiag.warn('[Player] 保存「MV 音频兜底」失败: ' + e.toString());
+    }
   }
 
   /// 「记忆播放状态」开关：关闭即清除已保存的播放状态并停止写入；
@@ -2247,12 +2252,16 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (!value) {
         try {
           await _stateRepo.clearState();
-        } catch (_) {}
+        } catch (e) {
+          XyDiag.warn('[Player] 清除播放状态失败: ' + e.toString());
+        }
       }
       if (generation != _restoreMemorySettingsGeneration) return;
       try {
         await SettingsRepository().setRestoreMemoryEnabled(value);
-      } catch (_) {}
+      } catch (e) {
+        XyDiag.warn('[Player] 保存「记忆播放状态」失败: ' + e.toString());
+      }
     });
     _restoreMemorySettingsTail = operation.catchError((Object _) {});
     return operation;
@@ -2275,7 +2284,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       await SettingsRepository().setCloseLocalMusicComments(value);
-    } catch (_) {}
+    } catch (e) {
+      XyDiag.warn('[Player] 保存「关闭本地评论区」失败: ' + e.toString());
+    }
   }
 
   Future<dynamic> _loadAudioService() async {
@@ -3793,7 +3804,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _loadLiveFilterSettings() async {
     try {
       _skipLiveEnabled = await SettingsRepository().getSkipLiveEnabled();
-    } catch (_) {}
+    } catch (e) {
+      // [XY] v0.1.1：读失败会静默回落默认值，留痕区分「用户没开」与「读不到」
+      XyDiag.warn('[Player] 读取「过滤 Live」设置失败: ' + e.toString());
+    }
   }
 
   /// 设置页修改「过滤 Live/现场版本」后调用，刷新字段缓存。
@@ -5164,7 +5178,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      // [XY] v0.1.1：首选云端路径失败会静默回退，留痕以便诊断「云端歌播不了」
+      XyDiag.warn('[Player] 云端取链首选路径失败(回退通用): ' + e.toString());
+    }
 
     // 回退到通用 /song/url
     try {
@@ -5176,7 +5193,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (updateActualQuality) _actualPlayingQuality = result.quality;
         return result.url;
       }
-    } catch (_) {}
+    } catch (e) {
+      // [XY] v0.1.1：这条是取链的最后一跳，吞掉就等于「点了没反应」
+      XyDiag.warn('[Player] 取链回退路径异常: ' + e.toString());
+    }
     return null;
   }
 
@@ -5480,7 +5500,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         _lastSeekTargetSongId = song?.id;
         try {
           await _audioService!.seek(pendingSeek);
-        } catch (_) {}
+        } catch (e) {
+          // [XY] v0.1.1：seek 失败会让「拉进度条没反应」，必须留痕
+          XyDiag.warn('[Player] seek 失败: ' + e.toString());
+        }
         if (!_isPlaybackRequestCurrent(request)) return false;
         _updatePosition(pendingSeek);
       } else if (gateRewind) {
@@ -5575,7 +5598,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     try {
       await _audioService?.pause();
-    } catch (_) {}
+    } catch (e) {
+      // [XY] v0.1.1：暂停失败属用户可直接感知的状态异常
+      XyDiag.warn('[Player] pause 失败: ' + e.toString());
+    }
     if (!_isDisposed &&
         _lastRequestCancellationSource ==
             _PlaybackRequestCancellationSource.userPause &&
@@ -6340,7 +6366,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     try {
       await KugouApiServer.start();
-    } catch (_) {}
+    } catch (e) {
+      // [XY] v0.1.1：原生服务起不来会让首页/业务接口整片失效，且此前无任何痕迹
+      XyDiag.warn('[Player] KugouApiServer 启动失败: ' + e.toString());
+    }
   }
 
   /// 异步获取当前歌曲的高潮时间数据。
@@ -6887,7 +6916,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             _currentSong = resolvedSong;
             _playlist[_currentIndex] = resolvedSong;
           }
-        } catch (_) {}
+        } catch (e) {
+          // [XY] v0.1.1：批量重建时的取链失败（不影响主流程，但要知道是哪首）
+          XyDiag.warn('[Player] 批量重建取链失败: ' + e.toString());
+        }
       }
       // 重建前先批量解析本地 content://，避免 just_audio 加载失败
       final resolvedPlaylist = await _resolveLocalPathsForBatch(_playlist);

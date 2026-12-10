@@ -11,6 +11,7 @@ import '../data/repositories/home_discover_progress_store.dart';
 import '../data/repositories/settings_repository.dart';
 import '../core/services/listening_grade_service.dart';
 import '../services/kugou_api/kugou_api_client.dart';
+import '../services/xy_bridge/xy_diag.dart'; // [XY] v0.1.1 关键静默失败留痕
 import '../services/xy_bridge/xy_search_bridge.dart';
 import '../services/xy_bridge/xy_search_cache.dart'; // [XY] 落雪搜索桥
 import '../services/kugou_api/lyric_lookup_result.dart';
@@ -115,7 +116,10 @@ class KugouProvider extends ChangeNotifier {
       notifyListeners();
       try {
         await SettingsRepository().setSignedDays(_localSignedDays);
-      } catch (_) {}
+      } catch (e) {
+        // [XY] v0.1.1：签到打勾了但没存下，重启后会「凭空少一天」
+        XyDiag.warn('[Kugou] 保存签到记录失败: ' + e.toString());
+      }
     }
   }
 

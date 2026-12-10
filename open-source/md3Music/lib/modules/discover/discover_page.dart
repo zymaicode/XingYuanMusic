@@ -6,6 +6,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+
+import '../../services/xy_bridge/xy_diag.dart'; // [XY] v0.1.1 首页失败留痕
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -430,6 +432,9 @@ class _DiscoverPageState extends State<DiscoverPage>
     } catch (e) {
       if (!mounted) return;
       _error = e.toString();
+      // [XY] v0.1.1：首页数据全部来自酷狗公开接口（见 DEC-0003），失败时
+      // release 版本此前完全无痕迹。补一条，便于从诊断包区分「接口挂了」与「断网」。
+      XyDiag.warn('[Discover] 首页加载失败: ' + e.toString());
     }
     if (mounted) {
       setState(() {
@@ -647,8 +652,10 @@ class _DiscoverPageState extends State<DiscoverPage>
               ).textTheme.titleMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             const Gap(AppSpacing.sm),
+            // [XY] v0.1.1：不再把原始异常串（SocketException: ...）直接甩给用户；
+            // 具体原因写进诊断日志，界面只给可行动的提示。
             Text(
-              _error!,
+              '首页内容暂时取不到，请检查网络后下拉刷新或点击重试',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
