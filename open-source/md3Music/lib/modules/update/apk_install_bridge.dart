@@ -31,7 +31,7 @@ class ApkInstallBridge {
   /// [XY] v0.1.2：安装前自检 —— 读 APK 自身声明的包名/版本/签名，与本机对比。
   static Future<ApkInspectResult> inspect(String path) async {
     try {
-      final raw = await _channel.invokeMethod<Object?>('inspect', <String, Object?>{
+      final raw = await _channel.invokeMethod<Object?>('probeApk', <String, Object?>{
         'path': path,
       });
       return ApkInspectResult.fromMap(raw);

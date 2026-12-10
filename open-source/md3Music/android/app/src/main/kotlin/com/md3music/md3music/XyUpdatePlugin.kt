@@ -79,16 +79,16 @@ class XyUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 }
             }
             // [XY] v0.1.2：安装前自检（包名/版本/签名）
-            "inspect" -> {
+            "probeApk" -> {
                 val path = call.argument<String>("path")
                 if (path.isNullOrBlank()) {
                     result.error("bad_args", "path 为空", null)
                     return
                 }
                 try {
-                    result.success(inspect(ctx, path))
+                    result.success(probeApk(ctx, path))
                 } catch (t: Throwable) {
-                    result.error("inspect_failed", t.message, null)
+                    result.error("probe_failed", t.message, null)
                 }
             }
             "install" -> {
@@ -113,7 +113,7 @@ class XyUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
      * 返回 `valid=false` 表示读不出来（截断/非 APK）；`signatureMatches=null` 表示
      * 某侧读不到签名（老系统/异常包），此时上层按「无法判定」处理而不是直接放行安装。
      */
-    private fun inspect(ctx: Context, path: String): Map<String, Any?> {
+    private fun probeApk(ctx: Context, path: String): Map<String, Any?> {
         val file = File(path)
         if (!file.exists() || file.length() <= 0L) {
             return mapOf("valid" to false, "reason" to "安装包不存在或为空")
@@ -129,7 +129,7 @@ class XyUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "versionCode" to versionCodeOf(archive),
             "samePackage" to (archive.packageName == ctx.packageName),
             "signatureMatches" to
-                (if (installed == null) null else signersMatch(archive, installed)),
+                (if (installed == null) null else signaturesAgree(archive, installed)),
         )
     }
 
@@ -159,31 +159,30 @@ class XyUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    /** (当前签名者, 含轮换历史的签名者)，均为 SHA-256 hex。 */
-    private fun signers(info: PackageInfo): Pair<Set<String>, Set<String>>? {
+    /**
+     * 当前签名者集合（SHA-256 hex）。
+     *
+     * 本项目是自签名分发、不做密钥轮换，所以只比「当前签名者」即可：
+     * 换签名必然导致覆盖安装失败，那本来就该拦。
+     */
+    private fun currentSigners(info: PackageInfo): Set<String>? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            info.signingInfo?.let { signing ->
-                val current = signing.apkContentsSigners.map(::fingerprint).toSet()
-                val history = if (signing.hasMultipleSigners()) {
-                    current
-                } else {
-                    signing.signingCertificateHistory.map(::fingerprint).toSet() + current
-                }
-                return current to history
-            }
+            val signing = info.signingInfo ?: return null
+            val signers = signing.apkContentsSigners ?: return null
+            if (signers.isEmpty()) return null
+            return signers.map(::fingerprint).toSet()
         }
         @Suppress("DEPRECATION")
-        val legacy = info.signatures?.map(::fingerprint)?.toSet() ?: return null
-        return legacy to legacy
+        val legacy = info.signatures ?: return null
+        if (legacy.isEmpty()) return null
+        return legacy.map(::fingerprint).toSet()
     }
 
-    /** 系统是否会接受 [archive] 作为 [installed] 的升级：签名者相同，或轮换链包含旧签名者。 */
-    private fun signersMatch(archive: PackageInfo, installed: PackageInfo): Boolean? {
-        val (newCurrent, newHistory) = signers(archive) ?: return null
-        val (oldCurrent, _) = signers(installed) ?: return null
-        if (newCurrent.isEmpty() || oldCurrent.isEmpty()) return null
-        return newCurrent == oldCurrent ||
-            (newCurrent.size == 1 && oldCurrent.size == 1 && newHistory.containsAll(oldCurrent))
+    /** 系统是否会把 [archive] 当作 [installed] 的升级：签名者集合必须完全相同。 */
+    private fun signaturesAgree(archive: PackageInfo, installed: PackageInfo): Boolean? {
+        val a = currentSigners(archive) ?: return null
+        val b = currentSigners(installed) ?: return null
+        return a == b
     }
 
     private fun fingerprint(signature: android.content.pm.Signature): String =
