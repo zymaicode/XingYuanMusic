@@ -1,6 +1,6 @@
 
-// [Luolin] 洛林音源页可视化组件（2026-11-29，融合版设计落地）。
-// 三大可视化：① 洛林源健康仪表 ② 音源健康度(矩阵+趋势曲线) ③ 逐歌候选池。
+// [Luolin] 落雪音源页可视化组件（2026-11-29，融合版设计落地）。
+// 三大可视化：① 落雪源健康仪表 ② 音源健康度(矩阵+趋势曲线) ③ 逐歌候选池。
 // 纯 Flutter 原生实现（CustomPainter + Material），无外部图表依赖（铁律10可逆）。
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -8,7 +8,7 @@ import '../data/models/song.dart';
 import '../data/repositories/candidate_pool.dart';
 import '../services/lin/luolin_source_service.dart';
 
-/// ① 洛林源健康总分环形仪表（渐变环+圆头+柔和空态）。
+/// ① 落雪源健康总分环形仪表（渐变环+圆头+柔和空态）。
 class LinHealthGauge extends StatelessWidget {
   final double score; // 0~100
   final String label;
@@ -43,7 +43,7 @@ class LinHealthGauge extends StatelessWidget {
             decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(9)),
             child: Text(grade, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color))),
           const SizedBox(height: 8),
-          const Text('洛林源状态', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text('落雪源状态', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
           Text(hasData ? '2 源在线 · 10 个源×平台' : '等待首次探测数据',
             style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
@@ -189,7 +189,7 @@ class _LinSongCandidatePoolState extends State<LinSongCandidatePool> {
   @override Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     if (widget.recordings.isEmpty) return Padding(padding: const EdgeInsets.all(20),
-      child: Center(child: Text('候选池为空，搜索洛林歌曲后自动归池', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))));
+      child: Center(child: Text('候选池为空，搜索落雪歌曲后自动归池', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))));
     return Column(children: widget.recordings.take(20).map((r) {
       final expanded = _open.contains(r.recordingId);
       final List<CandidateEntry> cands = expanded ? widget.candidatesFor(r.recordingId) : const <CandidateEntry>[];

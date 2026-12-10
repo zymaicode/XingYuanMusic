@@ -26,14 +26,14 @@ import '../../services/lin/lin_source_update_service.dart'; // [Luolin] T-055 �
 import '../../data/repositories/candidate_pool.dart'; // [Luolin] 逐歌候选池
 import '../settings/settings_group_heading.dart';
 
-/// 洛林音源池（F-026 / 决策 R35）。
+/// 落雪音源池（F-026 / 决策 R35）。
 ///
 /// 定位：**独立一等公民页面**（PRD:281 明写"非设置二级页"）。
-/// 与"酷狗源"**同级**——本页管理的是洛林源，不是酷狗的补充。
+/// 与"酷狗源"**同级**——本页管理的是落雪源，不是酷狗的补充。
 ///
 /// 功能对齐 R16② 全量：源列表 / 启停 / 排序 / 健康度 / 导入（URL + 文件）/ 更新 / 信任分级 / 删除。
 ///
-/// UI 以可视化面板为主（2026-11-29）：洛林源健康仪表 + 音源健康度矩阵/趋势 + 逐歌候选池，
+/// UI 以可视化面板为主（2026-11-29）：落雪源健康仪表 + 音源健康度矩阵/趋势 + 逐歌候选池，
 /// 下方保留原有设置项（启停/排序/导入/删除）。可视化组件见 lin_source_visualization.dart。
 class LuolinSourcePoolPage extends StatefulWidget {
   const LuolinSourcePoolPage({super.key});
@@ -700,7 +700,7 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
       // 且不出现返回键（与发现/收藏/LaunchPad/本地音乐/我的 完全同级）。
       appBar: ScrollAwareAppBar(
         tabId: 'lin_sources',
-        title: '洛林音源',
+        title: '落雪音源',
         actions: [
           PopupMenuButton<String>(
             tooltip: '导入音源',
@@ -732,12 +732,12 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
                   // [Luolin] 三大可视化（融合版设计 2026-11-29）
                   ..._buildVisualization(context, svc),
                   const SizedBox(height: 8),
-                  SettingsGroupHeading('洛林源', first: true),
+                  SettingsGroupHeading('落雪源', first: true),
                   SwitchListTile(
-                    title: const Text('启用洛林源'),
+                    title: const Text('启用落雪源'),
                     subtitle: const Text(
-                      '洛林源与酷狗源同级并列：搜索结果里两边都会出现，'
-                      '同曲两源都有时显示两条，由你选择。',
+                      '落雪源是唯一的取链来源：搜索与播放都走这里。'
+                      '同曲多源都有时只显示一条，按匹配度取最优。',
                     ),
                     value: svc.enabled,
                     onChanged: (v) => setState(() => svc.enabled = v),
@@ -795,7 +795,7 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
                     child: ListTile(
                       leading: const Icon(Icons.health_and_safety_outlined),
                       title: const Text('全源可用性'),
-                      subtitle: const Text('查看各洛林源的可用性与健康度（只读）'),
+                      subtitle: const Text('查看各落雪源的可用性与健康度（只读）'),
                       onTap: () => Navigator.of(
                         context,
                         rootNavigator: true,
@@ -813,8 +813,8 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
                       AppSpacing.lg,
                     ),
                     child: SelectableText(
-                      '· 洛林源来自社区第三方脚本（音源内核来自落雪 LX Music）。\n'
-                      '· 洛林源与酷狗源同级，不是备用或兜底；两边结果并列展示。\n'
+                      '· 落雪源来自社区第三方脚本（音源内核来自落雪 LX Music）。\n'
+                      '· 落雪源是唯一的取链来源，结果单一去重，不并列多源。\n'
                       '· 脚本只在本机隔离运行时内执行，只用于取播放链接，不读取账号与歌单。\n'
                       '· 源失效是常态（服务下线、版权变动），失效时可关闭或替换。\n'
                       '· 停用或删除音源不会删除任何歌单与播放数据。',
@@ -918,8 +918,8 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
     );
   }
 
-  /// [Luolin] 三大可视化：洛林源健康仪表 + 音源健康度(矩阵+趋势) + 逐歌候选池。
-  /// [Luolin] 三大可视化：洛林源健康仪表 + 音源健康度(矩阵+趋势) + 逐歌候选池。
+  /// [Luolin] 三大可视化：落雪源健康仪表 + 音源健康度(矩阵+趋势) + 逐歌候选池。
+  /// [Luolin] 三大可视化：落雪源健康仪表 + 音源健康度(矩阵+趋势) + 逐歌候选池。
   /// 数据源：loadedScripts=声明能力(全部源×平台)，healthSnapshot=已探测结果。
   /// [Luolin] 一键探测：所有源×平台 + 本地缓存URL，带进度反馈。
   Future<void> _runProbeAll() async {
@@ -1002,7 +1002,7 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
         child: Row(
           children: [
             const Text(
-              '洛林源健康度',
+              '落雪源健康度',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),
             const Spacer(),

@@ -1221,7 +1221,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       userCanceled:
           _lastRequestCancellationSource ==
           _PlaybackRequestCancellationSource.userPause,
-      authenticationRequired: !KugouApiClient().isLoggedIn,
+      // [XY] 取链已全部走落雪源，**不依赖酷狗登录**。
+      //
+      // 原实现是 `!KugouApiClient().isLoggedIn`，在落雪架构下会把
+      // 「未登录酷狗 + 落雪取链失败」误判成鉴权失败 → 确定性失败 →
+      // 不重试、直接弹错误条、跳过这首歌。两类无关的失败不能混为一谈。
+      authenticationRequired: false,
       paidContent: song.isLongAudio,
       networkAvailable: _lastHasNetwork,
     );
@@ -2004,13 +2009,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _stopRetryFailedTimer();
       return;
     }
-    final apiClient = KugouApiClient();
     final failureKind = classifyPlaybackRecoveryFailure(
       hasFailure: _resolveError != null,
       userCanceled:
           _lastRequestCancellationSource ==
           _PlaybackRequestCancellationSource.userPause,
-      authenticationRequired: !apiClient.isLoggedIn,
+      // [XY] 落雪取链不看酷狗登录态（见 _failResolution 说明）
+      authenticationRequired: false,
       paidContent: song?.isLongAudio ?? false,
       networkAvailable: _lastHasNetwork,
     );

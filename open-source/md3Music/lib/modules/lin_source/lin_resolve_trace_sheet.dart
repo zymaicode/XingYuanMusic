@@ -99,7 +99,7 @@ class LinResolveTraceSheet extends StatelessWidget {
                   ? '无（本条各源均未取到可播直链）'
                   : '${trace!.finalScriptId}${trace!.switchedSource ? '（首个成功的源，非替换）' : ''}',
             ),
-            _kv(cs, tt, '并列说明', '酷狗与洛林同时存在；本次只用到上表这一条，另一条未被替换或降级'),
+            _kv(cs, tt, '并列说明', '酷狗与落雪同时存在；本次只用到上表这一条，另一条未被替换或降级'),
             _kv(cs, tt, '时间', trace!.at.toLocal().toString().split('.').first),
             const SizedBox(height: 12),
             Text('尝试过程', style: tt.titleSmall),

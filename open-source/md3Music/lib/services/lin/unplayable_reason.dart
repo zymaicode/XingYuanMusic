@@ -35,7 +35,7 @@ enum UnplayableReason {
     UnplayableReason.unknown => '暂不可用',
   };
 
-  /// 洛林失败码 → 原因。
+  /// 落雪失败码 → 原因。
   static UnplayableReason fromFailKind(LinFailKind? kind) => switch (kind) {
     LinFailKind.net => UnplayableReason.networkError,
     LinFailKind.rate => UnplayableReason.networkError,

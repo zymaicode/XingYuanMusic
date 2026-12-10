@@ -1,13 +1,13 @@
-// [Luolin] T-025 / F-016 一键全源体检（歌单内洛林成员批量存活探测）。
+// [Luolin] T-025 / F-016 一键全源体检（歌单内落雪成员批量存活探测）。
 //
-// 要解决的问题：一个 300 首的混合歌单，用户不知道哪几首洛林成员已经取不到链了。
+// 要解决的问题：一个 300 首的混合歌单，用户不知道哪几首落雪成员已经取不到链了。
 // 逐个点开试太慢；全量并发探测又会打爆 WebView 与配额。
 //
 // 设计约束（PRD F-016 验收）：
 //   · **分批 + 节流**：每首之间留间隔，单次最多扫 maxPerRun 首；
 //   · **不阻塞 UI**：调用方拿到的是逐条回调，扫描在后台推进；
 //   · **可中断**：shouldStop 回调让调用方随时喊停（离开页面/用户取消）；
-//   · 只扫**洛林成员**（sourceTag != null），酷狗条目不在本体检范围。
+//   · 只扫**落雪成员**（sourceTag != null），酷狗条目不在本体检范围。
 // 铁律 10（可逆）：删本文件 + 移除入口即回到「没有批量体检」。
 import 'package:flutter/foundation.dart';
 
@@ -41,10 +41,10 @@ class LinPlaylistHealthScanner {
 
   /// 单次最多扫多少首（防止一次点下去扫 1000 首把配额与电量打光）。
   static const int maxPerRun = 100;
-  /// 每首之间的间隔（洛林源是共享 WebView，并发无意义）。
+  /// 每首之间的间隔（落雪源是共享 WebView，并发无意义）。
   static const Duration gap = Duration(milliseconds: 250);
 
-  /// 挑出可体检的歌曲（洛林成员且有定位信息）。
+  /// 挑出可体检的歌曲（落雪成员且有定位信息）。
   static List<Song> eligible(List<Song> songs) => songs
       .where((s) => s.sourceTag != null && s.sourceTag!.isNotEmpty && s.linMusicInfo != null)
       .toList();

@@ -1,4 +1,4 @@
-// [Luolin] 洛林运行时自检页（testing 阶段用，验证 WebView 承载 lx.* 是否可行）
+// [Luolin] 落雪运行时自检页（testing 阶段用，验证 WebView 承载 lx.* 是否可行）
 //
 // 用途：进入页面后自动
 //   1) 初始化 LinRuntime（隐藏 WebView + Dart 桥）
@@ -55,7 +55,7 @@ class _LinSelfCheckPageState extends State<LinSelfCheckPage> {
       final loaded = await LinRuntime.instance.loadScript(
         'fixture',
         _fixtureScript,
-        info: const {'name': '洛林夹具源', 'version': '0.0.1'},
+        info: const {'name': '落雪夹具源', 'version': '0.0.1'},
       );
       _log('loadScript => $loaded');
 
@@ -192,7 +192,7 @@ lx.on('request', async function (req) {
       svc.unregister('huibq-svc');
       _log('A4/R35 验证完成');
 
-      // ---- 步骤 9：musicSdk bundle（洛林搜索源） ----
+      // ---- 步骤 9：musicSdk bundle（落雪搜索源） ----
       _log('步骤 9：musicSdk bundle 搜索验证…');
       final depRes = await LinRuntime.instance.checkDeps();
       _log('依赖检查 => ' + depRes.toString());
@@ -222,7 +222,7 @@ lx.on('request', async function (req) {
         _log('  ' + p + ' => ' + sw.elapsedMilliseconds.toString() + 'ms ' + sr.toString());
       }
       // ---- 步骤 11：并列搜索服务（A-3 核心，与搜索页同一条代码路径） ----
-      _log('步骤 11：并列搜索（洛林源）…');
+      _log('步骤 11：并列搜索（落雪源）…');
       try {
         final songs = await LuolinSearchService.instance.searchAll('晴天');
         _log('  并列结果 => ${songs.length} 条');
@@ -267,7 +267,7 @@ lx.on('request', async function (req) {
 
   static const String _fixtureScript = r"""
 /** 
- * @name 洛林夹具源
+ * @name 落雪夹具源
  * @description 仅用于验证运行时管道，不提供真实音频
  * @author luolin
  * @version 0.0.1
@@ -301,7 +301,7 @@ lx.on('request', async function (req) {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('洛林运行时自检')),
+      appBar: AppBar(title: const Text('落雪运行时自检')),
       body: Column(
         children: [
           Padding(

@@ -76,16 +76,16 @@ class _SearchPageState extends State<SearchPage>
   bool _hadInput = false;
   String _lastInput = '';
   // [Luolin] 搜索提交防重：快速连点历史/热搜/键盘时忽略同词重复请求，
-  // 避免多次并发洛林 WebView dispatch + 酷狗 API 造成卡顿。
+  // 避免多次并发落雪 WebView dispatch + 酷狗 API 造成卡顿。
   String? _searchInFlight;
-  String? _currentLinQuery; // [Luolin] 洛林结果归属词，防快速切词时旧结果串入新词
-  // [Luolin] 洛林歌单搜索结果（落雪 songList.search 归一）
+  String? _currentLinQuery; // [Luolin] 落雪结果归属词，防快速切词时旧结果串入新词
+  // [Luolin] 落雪歌单搜索结果（落雪 songList.search 归一）
   List<Map<String, dynamic>> _linPlaylists = const [];
   late TabController _tabController;
   List<String> _searchHistory = [];
   String _query = '';
   String _currentSearchType = 'song';
-  // [Luolin] 每页内双源分段：0=酷狗源，1=洛林源（两源同级，各自独立列表）。
+  // [Luolin] 每页内双源分段：0=酷狗源，1=落雪源（两源同级，各自独立列表）。
   int _sourceTabIndex = 1;
 
   /// 搜索建议防抖:onChanged 里 250ms 内的连续输入只发最后一次建议请求。
@@ -285,8 +285,8 @@ class _SearchPageState extends State<SearchPage>
     _tabController.animateTo(0);
     _saveSearchHistory(_query);
 
-    // [Luolin] R35：洛林源与酷狗**并发**发起，晚到就追加，绝不阻塞酷狗首屏。
-    // 两源同级，不 await 洛林的完成 —— 某源慢/失败只影响它自己那几条。
+    // [Luolin] R35：落雪源与酷狗**并发**发起，晚到就追加，绝不阻塞酷狗首屏。
+    // 两源同级，不 await 落雪的完成 —— 某源慢/失败只影响它自己那几条。
     unawaited(_searchLuolin(_query));
     // [Luolin] 歌单搜索（与歌曲搜索并发，落雪 songList.search 全平台支持）。
     unawaited(_searchLinPlaylists(_query));
@@ -392,7 +392,7 @@ class _SearchPageState extends State<SearchPage>
 
                     // 两源同级并列，用户需要能在搜索上下文里直接管理音源
                     IconButton(
-                      tooltip: '洛林音源',
+                      tooltip: '落雪音源',
                       icon: Icon(
                         Icons.extension_outlined,
                         size: 18,
@@ -434,7 +434,7 @@ class _SearchPageState extends State<SearchPage>
                     useBackgroundImage: useBackgroundImage,
                   ),
                 ),
-              // [Luolin] 双源分段 pinned：滑动时始终置顶，随时切换酷狗/洛林。
+              // [Luolin] 双源分段 pinned：滑动时始终置顶，随时切换酷狗/落雪。
               if (inResultState)
                 SliverPersistentHeader(
                   pinned: true,
@@ -652,10 +652,10 @@ class _SearchPageState extends State<SearchPage>
     );
   }
 
-  /// [Luolin] 洛林源的并列搜索结果（R35：与酷狗同级，追加展示，不替换）。
+  /// [Luolin] 落雪源的并列搜索结果（R35：与酷狗同级，追加展示，不替换）。
   List<Song> _linResults = const <Song>[];
   bool _linSearching = false;
-  // [Luolin] F-008 是否并列展示洛林结果
+  // [Luolin] F-008 是否并列展示落雪结果
   bool _showLin = true;
   // [Luolin] T-056 全源搜索配额（每会话 1 次）
   final FullSearchQuota _fullSearchQuota = FullSearchQuota();
@@ -664,7 +664,7 @@ class _SearchPageState extends State<SearchPage>
   // [Luolin] T-056 上次搜索失败的平台（决定「重试失败的源」是否可点）
   List<String> _linFailedPlatforms = const <String>[];
 
-  /// [Luolin] 发起洛林并列搜索。与酷狗**并发**，晚到就追加，不阻塞首屏。
+  /// [Luolin] 发起落雪并列搜索。与酷狗**并发**，晚到就追加，不阻塞首屏。
   Future<void> _searchLuolin(String keywords) async {
     if (!mounted) return;
     _currentLinQuery = keywords; // [Luolin] 标记本次归属词
@@ -774,7 +774,7 @@ class _SearchPageState extends State<SearchPage>
     }
   }
 
-  /// [Luolin] 洛林歌单搜索（并发，带归属词校验防串词）。
+  /// [Luolin] 落雪歌单搜索（并发，带归属词校验防串词）。
   Future<void> _searchLinPlaylists(String keywords) async {
     if (!mounted) return;
     final mark = keywords;
@@ -785,7 +785,7 @@ class _SearchPageState extends State<SearchPage>
     } catch (_) {}
   }
 
-  /// [Luolin] 给无封面的洛林结果并发补取封面（限前12条，避免打爆 WebView）。
+  /// [Luolin] 给无封面的落雪结果并发补取封面（限前12条，避免打爆 WebView）。
   Future<List<Song>> _fillLinArtwork(List<Song> list, String keywords) async {
     final need = <int>[];
     for (var i = 0; i < list.length && need.length < 12; i++) {
@@ -812,7 +812,7 @@ class _SearchPageState extends State<SearchPage>
     return out;
   }
 
-  /// [Luolin] 双源分段控件：酷狗源 / 洛林源，放在每个类型子页顶部。
+  /// [Luolin] 双源分段控件：酷狗源 / 落雪源，放在每个类型子页顶部。
   /// [Luolin] 每类型页的包装：顶部双源分段 + 对应源内容。
   Widget _sourceWrapped(_PageKey key, int typeIndex, Widget kugouChild) {
     final isLin = _sourceTabIndex == 1;
@@ -831,7 +831,7 @@ class _SearchPageState extends State<SearchPage>
     );
   }
 
-  /// [Luolin] 二次加工：从洛林歌曲结果聚合专辑（按 albumId 分组去重）。
+  /// [Luolin] 二次加工：从落雪歌曲结果聚合专辑（按 albumId 分组去重）。
   /// 注意：这是'与搜索词相关的专辑'，不是落雪原生专辑搜索（vendor 无该能力）。
   List<Map<String, dynamic>> _aggregateLinAlbums() {
     final groups = <String, Map<String, dynamic>>{};
@@ -859,7 +859,7 @@ class _SearchPageState extends State<SearchPage>
     return groups.values.toList();
   }
 
-  /// [Luolin] 二次加工：从洛林歌曲结果聚合歌手（按 singer 分组去重）。
+  /// [Luolin] 二次加工：从落雪歌曲结果聚合歌手（按 singer 分组去重）。
   List<Map<String, dynamic>> _aggregateLinArtists() {
     final groups = <String, Map<String, dynamic>>{};
     for (final s in _linResults) {
@@ -874,11 +874,11 @@ class _SearchPageState extends State<SearchPage>
     return groups.values.toList();
   }
 
-  /// [Luolin] 二次加工：歌词页复用洛林歌曲结果（歌词需进播放页查看，
+  /// [Luolin] 二次加工：歌词页复用落雪歌曲结果（歌词需进播放页查看，
   /// vendor 的 getLyric 需先有歌曲，无'按歌词文本搜歌'能力）。
   List<Song> _aggregateLinLyrics() => List<Song>.from(_linResults);
 
-  /// [Luolin] 洛林源面板：歌曲/歌单用原生搜索；专辑/歌手/歌词为歌曲结果二次加工聚合。
+  /// [Luolin] 落雪源面板：歌曲/歌单用原生搜索；专辑/歌手/歌词为歌曲结果二次加工聚合。
   Widget _buildLinSourcePanel(int typeIndex) {
     final cs = Theme.of(context).colorScheme;
     if (typeIndex == 0) return _buildSongResults();
@@ -901,7 +901,7 @@ class _SearchPageState extends State<SearchPage>
               '',
             ),
             artist:
-                '${pl['total'] ?? pl['trackCount'] ?? 0} 首 · 洛林·${pl['source'] ?? ''}',
+                '${pl['total'] ?? pl['trackCount'] ?? 0} 首 · 落雪·${pl['source'] ?? ''}',
             artworkUri: pl['img']?.toString() ?? pl['cover']?.toString(),
             icon: Icons.queue_music,
           );
@@ -924,7 +924,7 @@ class _SearchPageState extends State<SearchPage>
           final a = albums[index];
           return _SearchAlbumCard(
             name: a['name'].toString().replaceAll(RegExp(r'<[^>]*>'), ''),
-            artist: '${a['count']} 首 · 洛林聚合',
+            artist: '${a['count']} 首 · 落雪聚合',
             artworkUri: a['cover']?.toString(),
             icon: Icons.album,
           );
@@ -954,14 +954,14 @@ class _SearchPageState extends State<SearchPage>
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
-              '${a['count']} 首 · 洛林聚合',
+              '${a['count']} 首 · 落雪聚合',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           );
         },
       );
     }
-    // [Luolin] 歌词页：复用洛林歌曲结果，歌词需进播放页查看。
+    // [Luolin] 歌词页：复用落雪歌曲结果，歌词需进播放页查看。
     if (typeIndex == 4) {
       final songs = _aggregateLinLyrics();
       if (songs.isEmpty) return _buildNoResult();
@@ -976,7 +976,7 @@ class _SearchPageState extends State<SearchPage>
           showDuration: false,
           trailingActions: SongTrailingActions.detailAndMv,
           subtitleOverride: Text(
-            '歌词请在播放页查看 · 洛林聚合',
+            '歌词请在播放页查看 · 落雪聚合',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
@@ -995,7 +995,7 @@ class _SearchPageState extends State<SearchPage>
             Icon(Icons.travel_explore, size: 40, color: cs.onSurfaceVariant),
             const SizedBox(height: 12),
             Text(
-              '洛林源暂无相关内容',
+              '落雪源暂无相关内容',
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
             ),
             const SizedBox(height: 6),
@@ -1010,7 +1010,7 @@ class _SearchPageState extends State<SearchPage>
   }
 
   Widget _buildSourceSwitcher(ColorScheme cs) {
-    // [XY] 只做落雪源：不再显示「酷狗源 / 洛林源」双源分段。
+    // [XY] 只做落雪源：不再显示「酷狗源 / 落雪源」双源分段。
     //
     // ll music 的 R35 是「两源同级并列」；我们的定位是单一去重结果，
     // 所以这里不渲染任何内容（父级 header 高度同时置 0，不留空隙）。
@@ -1035,7 +1035,7 @@ class _SearchPageState extends State<SearchPage>
       });
     }
 
-    // [Luolin] 双源分段：0=酷狗源（原逻辑），1=洛林源（独立列表）。
+    // [Luolin] 双源分段：0=酷狗源（原逻辑），1=落雪源（独立列表）。
     final isLin = _sourceTabIndex == 1;
     List<Song> results;
     if (isLin) {

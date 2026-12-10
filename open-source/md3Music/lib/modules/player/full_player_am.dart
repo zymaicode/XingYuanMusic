@@ -1922,6 +1922,8 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
         final xyLrc = await XyLyricBridge.instance.fetchLrc(
           name: song.title,
           artist: (song is Song && song.artist != '未知艺术家') ? song.artist : '',
+          // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
+          kgHash: (song is Song && song.isOnline) ? song.id : null,
         );
         if (xyLrc != null && xyLrc.isNotEmpty) {
           lyricText2 = xyLrc;

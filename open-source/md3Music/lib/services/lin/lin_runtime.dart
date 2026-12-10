@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-/// Android 端洛林运行时：用隐藏 WebView 承载第三方落雪音源脚本。
+/// Android 端落雪运行时：用隐藏 WebView 承载第三方落雪音源脚本。
 ///
 /// 关键约束（实测得出）：
 ///  1. webview_flutterAndroid 的 runJavaScriptReturningResult **无法解析 Promise**，
@@ -398,9 +398,9 @@ class LinRuntime {
   Future<Map<String, dynamic>> checkDeps() =>
       _call('__linCheckDeps(__CALLID__)');
 
-  /// 调用洛林搜索源（musicSdk bundle）。
+  /// 调用落雪搜索源（musicSdk bundle）。
   ///
-  /// 这是「双源同级并列」中洛林那一半：与酷狗搜索**并发**调用，
+  /// 这是「双源同级并列」中落雪那一半：与酷狗搜索**并发**调用，
   /// 结果由调用方并列合并，不做替换、不做去重（决策 R35 / PRD §4.1）。
   Future<Map<String, dynamic>> search(
     String platform,

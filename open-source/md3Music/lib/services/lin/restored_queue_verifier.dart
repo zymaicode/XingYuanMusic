@@ -11,7 +11,7 @@ import '../../data/models/song.dart';
 
 enum QueueEntryKind {
   localFile,   // 本地文件（优先，最可靠）
-  linOnline,   // 洛林条目：按 sourceTag 里的平台取链
+  linOnline,   // 落雪条目：按 sourceTag 里的平台取链
   kugouOnline, // 酷狗在线条目
   other,
 }

@@ -9,7 +9,7 @@ import '../../data/repositories/candidate_pool.dart';
 
 /// [Luolin] 双源并列搜索（决策 R35 / PRD §4.1 / TRD §23）。
 ///
-/// 职责：把「洛林音源池」的搜索结果转成 [Song]，供搜索页**并列**追加到酷狗结果之后。
+/// 职责：把「落雪音源池」的搜索结果转成 [Song]，供搜索页**并列**追加到酷狗结果之后。
 ///
 /// 三条红线：
 ///  - **不去重、不合并**：同一首歌两源都有 → 两条都保留（方案 A，这是 Feature 不是 Bug）
@@ -21,7 +21,7 @@ class LuolinSearchService {
   LuolinSearchService._();
   static final LuolinSearchService instance = LuolinSearchService._();
 
-  /// 洛林源可参与搜索的平台（与 musicSdk 的 search 能力对齐）。
+  /// 落雪源可参与搜索的平台（与 musicSdk 的 search 能力对齐）。
   /// 注意：用户导入的落雪脚本**只提供取链**，不提供搜索 —— 因此这里只用内置搜索能力。
   static const List<String> _platforms = ['kg', 'kw', 'tx', 'mg'];
 
@@ -39,15 +39,15 @@ class LuolinSearchService {
   final Map<String, String> lastErrors = <String, String>{};
   final Map<String, int> lastLatencyMs = <String, int>{};
 
-  /// 并发搜索多个洛林平台，合并成一条 Song 列表（保持平台顺序，稳定可预测）。
+  /// 并发搜索多个落雪平台，合并成一条 Song 列表（保持平台顺序，稳定可预测）。
   ///
-  /// 返回空列表表示：洛林源关闭 / 无可用平台 / 全部失败 —— **不影响酷狗结果**。
+  /// 返回空列表表示：落雪源关闭 / 无可用平台 / 全部失败 —— **不影响酷狗结果**。
   Future<List<Song>> searchAll(String keyword) async {
     lastErrors.clear();
     lastLatencyMs.clear();
 
     if (!LuolinSourceService.instance.enabled) {
-      debugPrint('[LinSearch] 洛林源已关闭，跳过并列搜索');
+      debugPrint('[LinSearch] 落雪源已关闭，跳过并列搜索');
       return const <Song>[];
     }
     if (keyword.trim().isEmpty) return const <Song>[];

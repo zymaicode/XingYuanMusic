@@ -455,7 +455,7 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
             tabs: [
               Tab(text: '链接导入'),
               Tab(text: '截图导入'),
-              Tab(text: '洛林链接'), // [Luolin] 智能导入
+              Tab(text: '落雪链接'), // [Luolin] 智能导入
             ],
           ),
           Expanded(
@@ -534,7 +534,7 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
-        Text('粘贴第三方音乐平台（QQ音乐/网易云/酷我/酷狗）的歌单分享链接，本地解析后导入为洛林混合歌单。不需登录、不写入酷狗云端。',
+        Text('粘贴第三方音乐平台（QQ音乐/网易云/酷我/酷狗）的歌单分享链接，本地解析后导入为落雪混合歌单。不需登录、不写入酷狗云端。',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const Gap(AppSpacing.lg),
         TextField(controller: _shareLinkController, maxLines: 3, minLines: 1,
@@ -554,7 +554,7 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
           Wrap(spacing: 8, children: [
             _modeChip('智能推荐', 'auto'),
             _modeChip('全酷狗', 'all_kugou'),
-            _modeChip('全洛林', 'all_lin'),
+            _modeChip('全落雪', 'all_lin'),
             _modeChip('自定义', 'custom'),
           ]),
           const Gap(AppSpacing.md),
@@ -576,12 +576,12 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     dense: true,
     leading: CircleAvatar(radius: 14, child: Text('${index + 1}', style: const TextStyle(fontSize: 11))),
     title: Text(c.song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-    subtitle: Text('${c.song.artist}${c.hasKugou ? ' · 酷狗有源' : ' · 仅洛林'}', maxLines: 1),
+    subtitle: Text('${c.song.artist}${c.hasKugou ? ' · 酷狗有源' : ' · 仅落雪'}', maxLines: 1),
     trailing: DropdownButton<String>(
       value: c.selectedSource,
       items: const [
         DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
-        DropdownMenuItem(value: 'lin', child: Text('洛林')),
+        DropdownMenuItem(value: 'lin', child: Text('落雪')),
       ],
       onChanged: (v) { if (v != null) setState(() { c.selectedSource = v; _sourceMode = 'custom'; }); },
     ),

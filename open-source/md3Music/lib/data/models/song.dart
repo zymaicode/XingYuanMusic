@@ -136,21 +136,21 @@ class Song {
   /// [Luolin] 该条目来自哪个源（决策 R35：双源同级并列）。
   ///
   /// - null / 'kugou'：酷狗概念版官方接口（主 UI 的默认来源，老数据无需迁移）
-  /// - 'lin:<scriptId>:<platform>'：洛林音源池某个脚本为某平台取链的条目
+  /// - 'lin:<scriptId>:<platform>'：落雪音源池某个脚本为某平台取链的条目
   ///
   /// 用途仅两处：① 列表徽章如实标注来源（红线 R-3/R-5，不得把某源伪装成另一源）；
   /// ② 播放时按**该条所属源**取链（不跨源借用）。
   /// 老 JSON 缺省为 null，向后兼容。
   final String? sourceTag;
 
-  /// [Luolin] 洛林条目的完整取链元数据（musicSdk 搜索返回的原始归一结构）。
+  /// [Luolin] 落雪条目的完整取链元数据（musicSdk 搜索返回的原始归一结构）。
   ///
   /// 取链脚本需要的字段远多于 Song 的展示字段：kg 要 `hash` / `_types`（逐音质 hash），
   /// tx 要 `strMediaMid` / `songmid` / `songId`，mg 要 `copyrightId`。
   /// 这些字段在 `LuolinSearchService._toSong` 时从 raw map 原样存入本字段，
   /// 播放时交给 `LuolinSourceService.resolve()`。**禁止**从 Song 展示字段反推，
   /// 否则会取错音质版本（违反 R-2/R-3）。
-  /// 老 JSON 缺省为 null，向后兼容；非洛林条目恒为 null。
+  /// 老 JSON 缺省为 null，向后兼容；非落雪条目恒为 null。
   final Map<String, dynamic>? linMusicInfo;
 
   const Song({
@@ -186,7 +186,7 @@ class Song {
   });
 
   /// [Luolin] UI 层"同一条"判定：id + sourceTag 都相同才算同一条目。
-  /// 双源同级并列（R35）时，酷狗与洛林的同曲可能有相同 hash(id)，
+  /// 双源同级并列（R35）时，酷狗与落雪的同曲可能有相同 hash(id)，
   /// 只用 id 判断会把两条都标成"正在播放"（bug）。必须带上来源区分。
   /// 注意：这与 CandidatePool.sameRecording（同曲不同源归同一实体）语义不同。
   bool isSameIdentity(Song other) => id == other.id && sourceTag == other.sourceTag;

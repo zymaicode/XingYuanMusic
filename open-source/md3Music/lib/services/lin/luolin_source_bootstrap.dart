@@ -1,9 +1,9 @@
-// [Luolin] 冷启动洛林源 bootstrap（T-085 后续，2026-11-16）
+// [Luolin] 冷启动落雪源 bootstrap（T-085 后续，2026-11-16）
 //
-// 目的：洛林取链 100% 依赖 user_api 脚本（TRD §22.6），而脚本此前只在用户
-// 打开音源管理页时才 loadScript —— 导致冷启动后直接点洛林条目必然失败
+// 目的：落雪取链 100% 依赖 user_api 脚本（TRD §22.6），而脚本此前只在用户
+// 打开音源管理页时才 loadScript —— 导致冷启动后直接点落雪条目必然失败
 // 「无启用的源支持 X/128k」。本服务在 App 启动时后台加载所有已启用源，
-// 使洛林条目从首屏起就具备取链能力。
+// 使落雪条目从首屏起就具备取链能力。
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 //
@@ -38,7 +38,7 @@ class LuolinSourceBootstrap {
   final List<String> _errors = <String>[];
 
   // [Luolin] 冷启动取链时序修复：播放器队列恢复可能早于源加载完成，
-  // 取链前 await 此 future，确保候选源已就绪（否则误判"未配置洛林取链源"）。
+  // 取链前 await 此 future，确保候选源已就绪（否则误判"未配置落雪取链源"）。
   final Completer<void> _ready = Completer<void>();
   Future<void> get ready => _ready.future;
 
@@ -46,7 +46,7 @@ class LuolinSourceBootstrap {
   List<String> get errors => List.unmodifiable(_errors);
   bool get started => _started;
 
-  /// 后台加载所有已启用的洛林源。不抛异常、不阻塞调用方。
+  /// 后台加载所有已启用的落雪源。不抛异常、不阻塞调用方。
   /// 供 runBootstrap 以 unawaited 方式挂载。
   Future<void> loadAllEnabled() async {
     if (_started) return;

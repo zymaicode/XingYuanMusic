@@ -1,10 +1,10 @@
 // [Luolin] 本地混合歌单仓储（T-013 / PRD §4.3 成员级真值分流）
 //
-// 单一容器：歌单内可同时有酷狗成员(sourceTag=null/kugou)与洛林成员(sourceTag=lin:*)。
+// 单一容器：歌单内可同时有酷狗成员(sourceTag=null/kugou)与落雪成员(sourceTag=lin:*)。
 // 成员级真值分流：酷狗成员的增删排序真值在酷狗云（本仓储只缓存快照，不写云）；
-// 洛林成员永不写云、本地为真值。写云端由后续 outbox(T-015)负责，本仓储只管本地。
+// 落雪成员永不写云、本地为真值。写云端由后续 outbox(T-015)负责，本仓储只管本地。
 //
-// 存储：SharedPreferences 存完整 Playlist JSON（含 songs 快照）——洛林成员必须存完整
+// 存储：SharedPreferences 存完整 Playlist JSON（含 songs 快照）——落雪成员必须存完整
 // Song（含 linMusicInfo），源失效时仍能展示并按原属源取链。
 // 铁律 10（可逆）：独立仓储，删除即回到原状，不改宿主歌单逻辑。
 
@@ -112,7 +112,7 @@ class LocalPlaylistRepository {
     // 注意：只删歌单与成员，不删本地歌曲文件（PRD F-003 默认不勾同时删文件）。
   }
 
-  /// 加成员。酷狗成员(sourceTag=null)与洛林成员(sourceTag=lin:*)都存在本地快照；
+  /// 加成员。酷狗成员(sourceTag=null)与落雪成员(sourceTag=lin:*)都存在本地快照；
   /// 写酷狗云端的操作由 outbox 后续负责，本方法绝不调任何云写接口（R-1）。
   Future<void> addSong(String playlistId, Song song) async {
     final list = await _fullList();
@@ -173,17 +173,17 @@ class LocalPlaylistRepository {
   }
 
   // ===== [Luolin] T-052 "我喜欢"系统歌单（sys:favorite，混合成员） =====
-  // 洛林成员只存本地（R-1：绝不写酷狗云端），酷狗成员仍走云端收藏原生能力。
+  // 落雪成员只存本地（R-1：绝不写酷狗云端），酷狗成员仍走云端收藏原生能力。
   static const sysFavoriteId = 'sys:favorite';
 
-  /// 取"我喜欢"里的洛林成员（完整快照）。
+  /// 取"我喜欢"里的落雪成员（完整快照）。
   Future<List<Song>> sysFavoriteLinSongs() async {
     final all = await _fullList();
     final fav = all.where((p) => p.id == sysFavoriteId).cast<Playlist?>().firstOrNull;
     return fav?.songs.where((s) => s.sourceTag != null).toList() ?? const <Song>[];
   }
 
-  /// 洛林成员加入"我喜欢"（仅本地）。不存在则自动创建 sys:favorite 歌单。
+  /// 落雪成员加入"我喜欢"（仅本地）。不存在则自动创建 sys:favorite 歌单。
   Future<void> addSysFavorite(Song song) async {
     if (song.sourceTag == null) return; // 酷狗成员走云端，不进这里
     final all = await _fullList();
@@ -202,7 +202,7 @@ class LocalPlaylistRepository {
     await _persist();
   }
 
-  /// 洛林成员移出"我喜欢"（仅本地，不删歌曲文件 R-5）。
+  /// 落雪成员移出"我喜欢"（仅本地，不删歌曲文件 R-5）。
   Future<void> removeSysFavorite(Song song) async {
     final all = await _fullList();
     _cache = all.map((p) {

@@ -254,7 +254,7 @@ class SettingsRepository {
       'settings_liquid_glass_enabled';
 
   /// 是否启用液态玻璃外观。未设置时默认关闭。
-  // [XY] 搜索页是否并列展示洛林源结果（ll music F-008）
+  // [XY] 搜索页是否并列展示落雪源结果（ll music F-008）
   //
   // 我们只采用「单一去重结果」设计，这个开关恒为 true，
   // 仅为了让 ll music 的 search_page 能编译运行。

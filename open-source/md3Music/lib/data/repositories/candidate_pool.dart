@@ -196,6 +196,6 @@ class CandidatePool {
   static String _platformLabel(String? tag) {
     if (tag == null) return '酷狗';
     final seg = tag.split(':');
-    return seg.length > 1 ? seg[1] : '洛林';
+    return seg.length > 1 ? seg[1] : '落雪';
   }
 }

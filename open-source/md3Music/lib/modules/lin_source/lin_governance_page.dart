@@ -72,7 +72,7 @@ class _LinGovernancePageState extends State<LinGovernancePage> {
           ),
           // [Luolin] F-011 健康度统计
           _buildHealthStats(cs, Theme.of(context).textTheme, health),
-          if (health.isEmpty) _empty(cs, '暂无取链记录，播放洛林歌曲后生成'),
+          if (health.isEmpty) _empty(cs, '暂无取链记录，播放落雪歌曲后生成'),
           ...health.take(20).map((h) => _healthTile(cs, h)),
           const SizedBox(height: 8),
           _sectionHeader(
@@ -95,7 +95,7 @@ class _LinGovernancePageState extends State<LinGovernancePage> {
               );
             },
           ),
-          if (pool.recordings.isEmpty) _empty(cs, '候选池为空，搜索洛林歌曲后自动归池'),
+          if (pool.recordings.isEmpty) _empty(cs, '候选池为空，搜索落雪歌曲后自动归池'),
           ...pool.recordings.take(20).map((r) => _candidateTile(cs, r)),
           const SizedBox(height: 8),
           // [Luolin] 智能调度可视化：最近取链的选源决策（谁被选、分数、原因）。
@@ -114,7 +114,7 @@ class _LinGovernancePageState extends State<LinGovernancePage> {
   /// [Luolin] 调度决策历史：最近取链按智能评分选中的源。
   List<Widget> _buildDispatchHistory(ColorScheme cs) {
     final h = LinDispatchScheduler.instance.history;
-    if (h.isEmpty) return [_empty(cs, '暂无调度记录，播放洛林歌曲后生成')];
+    if (h.isEmpty) return [_empty(cs, '暂无调度记录，播放落雪歌曲后生成')];
     return h.take(10).map((d) {
       final chosenScore =
           d.ranked.where((e) => e.$1 == d.chosenId).firstOrNull?.$2 ?? 0;

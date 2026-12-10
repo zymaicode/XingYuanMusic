@@ -85,7 +85,7 @@ class _LinSourceHealthPageState extends State<LinSourceHealthPage> {
           borderRadius: BorderRadius.circular(12),
         ),
         child: total == 0
-            ? Text('保活状态：暂无已评估成员（点播洛林歌曲后显示）', style: theme.textTheme.bodySmall)
+            ? Text('保活状态：暂无已评估成员（点播落雪歌曲后显示）', style: theme.textTheme.bodySmall)
             : Text(
                 '保活状态 · 共 $total 首：'
                 'A稳定 ${counts[LinAliveLevel.a] ?? 0} · '
@@ -158,7 +158,7 @@ class _LinSourceHealthPageState extends State<LinSourceHealthPage> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              '只读视图：展示各洛林源的声明能力与健康度。点右上刷新用样本歌曲逐源实测。',
+              '只读视图：展示各落雪源的声明能力与健康度。点右上刷新用样本歌曲逐源实测。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -171,7 +171,7 @@ class _LinSourceHealthPageState extends State<LinSourceHealthPage> {
           if (_checking) const LinearProgressIndicator(),
           Expanded(
             child: scripts.isEmpty
-                ? const Center(child: Text('暂无已加载的洛林源'))
+                ? const Center(child: Text('暂无已加载的落雪源'))
                 : ListView.builder(
                     itemCount: scripts.length,
                     itemBuilder: (context, i) {

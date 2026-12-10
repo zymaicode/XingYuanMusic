@@ -1,6 +1,6 @@
 // [Luolin] T-059 开发者调试面板（TRD §33）。
 //
-// 隐藏入口：洛林音源页标题长按进入（不放进设置，避免普通用户误触）。
+// 隐藏入口：落雪音源页标题长按进入（不放进设置，避免普通用户误触）。
 // 内容：治理层现状 + 可逆的重置操作 + 故障注入。
 // 破坏性操作一律二次确认，且只清「可重建的治理数据」，不碰用户歌单（R-5）。
 import 'package:flutter/material.dart';
@@ -151,7 +151,7 @@ class _LinDevConsolePageState extends State<LinDevConsolePage> {
           _section(cs, '重置（只清可重建数据，不动歌单）', [
             _action(
               cs,
-              '重置洛林健康度',
+              '重置落雪健康度',
               '各源成功率/连败/熔断全部归零',
               () => _run(
                 () async => LuolinSourceService.instance.resetHealth(),

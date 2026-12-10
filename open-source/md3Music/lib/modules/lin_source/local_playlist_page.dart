@@ -1,5 +1,5 @@
 // [Luolin] 本地混合歌单 UI（T-093 / PRD F-002）—— 让"我的歌单"真正能用
-// 独立页，从洛林音源页入口进入；复用 LocalPlaylistRepository + SongListItem + playOnlinePlaylist。
+// 独立页，从落雪音源页入口进入；复用 LocalPlaylistRepository + SongListItem + playOnlinePlaylist。
 // 不侵入 favorites_page（800+行 God object），铁律 10 可逆。
 
 import 'package:flutter/material.dart';
@@ -51,7 +51,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
           contextMenuBuilder: buildAppTextContextMenu,
           decoration: const InputDecoration(
             hintText: '歌单名',
-            labelText: '可混合酷狗与洛林歌曲',
+            labelText: '可混合酷狗与落雪歌曲',
           ),
         ),
         actions: [
@@ -87,7 +87,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _lists.isEmpty
-          ? const Center(child: Text('还没有混合歌单。点右上 + 新建，可同时装酷狗与洛林歌曲。'))
+          ? const Center(child: Text('还没有混合歌单。点右上 + 新建，可同时装酷狗与落雪歌曲。'))
           : ListView.builder(
               itemCount: _lists.length,
               itemBuilder: (context, i) {
@@ -98,7 +98,7 @@ class _LocalPlaylistPageState extends State<LocalPlaylistPage> {
                 return ListTile(
                   leading: const Icon(Icons.library_music_outlined),
                   title: Text(p.name),
-                  subtitle: Text('${p.songs.length} 首 · 洛林 $linCount 首'),
+                  subtitle: Text('${p.songs.length} 首 · 落雪 $linCount 首'),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => _LocalPlaylistDetail(
@@ -176,7 +176,7 @@ class _LocalPlaylistDetailState extends State<_LocalPlaylistDetail> {
       });
   }
 
-  /// 加当前播放队列里的歌（酷狗+洛林条目都带上），方便快速验证混合成员。
+  /// 加当前播放队列里的歌（酷狗+落雪条目都带上），方便快速验证混合成员。
   Future<void> _addFromQueue() async {
     final p = _playlist;
     if (p == null) return;

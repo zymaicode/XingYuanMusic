@@ -96,7 +96,7 @@ class PlaylistPage extends StatefulWidget {
 class _PlaylistPageState extends State<PlaylistPage> {
   bool _isLoading = true;
   List<Song> _songs = [];
-  // [Luolin] T-052：「我喜欢」的洛林成员（仅本地，云端不存）。与云端酷狗成员合并显示。
+  // [Luolin] T-052：「我喜欢」的落雪成员（仅本地，云端不存）。与云端酷狗成员合并显示。
   List<Song> _linFavSongs = const <Song>[];
   String? _error;
 
@@ -264,7 +264,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
       'name=${widget.playlist.name} hash=$hashCode',
     );
     // 筛选缓存的失效挂在监听上：放在 build 里会让每次页面重建都重排整个歌单
-    // [Luolin] T-052：监听收藏变化，页内取消洛林红心后「我喜欢」列表即时更新。
+    // [Luolin] T-052：监听收藏变化，页内取消落雪红心后「我喜欢」列表即时更新。
     if (widget.isDefaultFavorite) {
       _favoritesRef = context.read<FavoritesProvider>()
         ..addListener(_onFavoritesChanged);
@@ -413,7 +413,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   void _rebuildDisplaySongs() {
-    // [Luolin] T-052：「我喜欢」是混合容器——洛林成员（仅本地）前置，云端酷狗成员在后。
+    // [Luolin] T-052：「我喜欢」是混合容器——落雪成员（仅本地）前置，云端酷狗成员在后。
     // 两源同级并存（R35）：不合并同曲、不去重，各自作为独立成员展示并标源。
     final base = _linFavSongs.isEmpty
         ? _songs
@@ -449,7 +449,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     _cachedFilteredSongs = null;
   }
 
-  // [Luolin] T-052：「我喜欢」混合成员——收藏变化时重读本地洛林成员。
+  // [Luolin] T-052：「我喜欢」混合成员——收藏变化时重读本地落雪成员。
   FavoritesProvider? _favoritesRef;
 
   void _onFavoritesChanged() {
@@ -1078,7 +1078,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
     return null;
   }
 
-  /// [Luolin] F-003 云歌单只读 + 另存为洛林歌单（成员级真值分流，R-1不写云）
+  /// [Luolin] F-003 云歌单只读 + 另存为落雪歌单（成员级真值分流，R-1不写云）
 
   Future<void> _saveAsLinPlaylist() async {
     if (_songs.isEmpty) {
@@ -1090,7 +1090,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
       final repo = LocalPlaylistRepository.instance;
 
       final name = widget.playlist.name.isNotEmpty
-          ? widget.playlist.name + '（洛林）'
+          ? widget.playlist.name + '（落雪）'
           : '导入歌单';
 
       final pl = await repo.create(
@@ -1269,8 +1269,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
       _isLoading = true;
       _error = null;
     });
-    // [Luolin] T-052：「我喜欢」的洛林成员先读本地——不依赖云端接口，
-    // 未登录/断网导致云加载失败时，本地洛林成员仍要能显示（R-5 不因源失效丢数据）。
+    // [Luolin] T-052：「我喜欢」的落雪成员先读本地——不依赖云端接口，
+    // 未登录/断网导致云加载失败时，本地落雪成员仍要能显示（R-5 不因源失效丢数据）。
     if (widget.isDefaultFavorite) {
       final lin = await LocalPlaylistRepository.instance.sysFavoriteLinSongs();
       if (!mounted) return;
@@ -1399,7 +1399,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     children: [
                       // 加载失败时显示顶部 banner（不再完全覆盖 UI，
                       // 歌单的元数据/封面/描述仍可见）
-                      // [Luolin] T-052：本地洛林成员可显示时不弹「加载失败」，避免与内容矛盾。
+                      // [Luolin] T-052：本地落雪成员可显示时不弹「加载失败」，避免与内容矛盾。
                       if (_error != null && _displaySongs.isEmpty)
                         _buildErrorBanner(context, colorScheme, textTheme),
                       // 分页中途失败、列表不完整：次级提示条（区别于整页加载失败）
@@ -1661,9 +1661,9 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                                 : null,
                                           ),
                                         ),
-                                        // [Luolin] F-003 云歌单另存为本地洛林歌单
+                                        // [Luolin] F-003 云歌单另存为本地落雪歌单
                                         IconButton.filledTonal(
-                                          tooltip: '另存为洛林歌单',
+                                          tooltip: '另存为落雪歌单',
                                           onPressed: _saveAsLinPlaylist,
                                           icon: const Icon(
                                             Icons.bookmark_add_outlined,
@@ -1859,12 +1859,12 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 ? _editTrackOrder
                 : _finishTrackOrder,
           ),
-        // [Luolin] T-025 / F-016：歌单内洛林成员体检
+        // [Luolin] T-025 / F-016：歌单内落雪成员体检
         if (_songs.any((s) => s.sourceTag != null && s.sourceTag!.isNotEmpty) &&
             _trackOrder == null)
           IconButton(
             icon: const Icon(Icons.health_and_safety_outlined),
-            tooltip: '洛林成员体检',
+            tooltip: '落雪成员体检',
             onPressed: _isLoading ? null : _runLinHealthScan,
           ),
         if (_songs.isNotEmpty && _trackOrder == null)
@@ -2217,12 +2217,12 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   /// 加载失败顶部 banner：歌单元数据仍可看，不完全覆盖 UI。
-  /// [Luolin] T-025 / F-016 一键全源体检：分批探测本歌单洛林成员存活度。
+  /// [Luolin] T-025 / F-016 一键全源体检：分批探测本歌单落雪成员存活度。
   /// 语义是**体检**不是**修复**：只报告哪几首取不到链，绝不自动替换/删除（R-4/R-5）。
   Future<void> _runLinHealthScan() async {
     final eligible = LinPlaylistHealthScanner.eligible(_songs);
     if (eligible.isEmpty) {
-      showToast('本歌单没有洛林成员，无需体检');
+      showToast('本歌单没有落雪成员，无需体检');
       return;
     }
     final cap = LinPlaylistHealthScanner.maxPerRun;
@@ -2234,7 +2234,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          title: const Text('洛林成员体检'),
+          title: const Text('落雪成员体检'),
           content: ValueListenableBuilder<List<int>>(
             valueListenable: progress,
             builder: (_, v, __) {
@@ -2318,7 +2318,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 const ListTile(
                   leading: Icon(Icons.check_circle_outline),
                   title: Text('全部可用'),
-                  subtitle: Text('本批洛林成员都能取到可播直链'),
+                  subtitle: Text('本批落雪成员都能取到可播直链'),
                 ),
               for (final h in report.failures)
                 ListTile(

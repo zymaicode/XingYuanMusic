@@ -1,8 +1,8 @@
-// [Luolin] 洛林音源服务（Android）—— 与酷狗源**同级并列**的取链提供者
+// [Luolin] 落雪音源服务（Android）—— 与酷狗源**同级并列**的取链提供者
 //
 // 语义（决策 R35，2026-11-16 定调）：
-//   · 酷狗源与洛林源**同级**，谁也不是谁的补充。本服务不判断"酷狗是否失败"，
-//     只负责回答一个问题：**给定 (平台, 歌曲, 音质)，洛林源能不能给出一个 URL**。
+//   · 酷狗源与落雪源**同级**，谁也不是谁的补充。本服务不判断"酷狗是否失败"，
+//     只负责回答一个问题：**给定 (平台, 歌曲, 音质)，落雪源能不能给出一个 URL**。
 //   · 结果由调用方（搜索层/播放层）作为**并列候选**呈现，不做自动顶替。
 //   · 每源独立健康度与熔断：一源失败/熔断不影响另一源（故障隔离，红线级）。
 //   · 失败要**如实返回原因**，不是静默返回 null —— UI 需要展示"该源不可用"。
@@ -161,7 +161,7 @@ class LuolinSourceService {
   /// 健康度：键 'scriptId|platform'
   final Map<String, LinSourceHealth> _health = {};
 
-  /// 洛林源总开关。默认 **开启**（R35：同级并列是默认形态，不是可选加强）。
+  /// 落雪源总开关。默认 **开启**（R35：同级并列是默认形态，不是可选加强）。
   /// 关闭后搜索结果只显示酷狗条目，但已导入数据全部保留。
   bool enabled = true;
 
@@ -258,7 +258,7 @@ class LuolinSourceService {
     }
   }
 
-  /// 该平台是否有可用（已启用且未熔断）的洛林源。
+  /// 该平台是否有可用（已启用且未熔断）的落雪源。
   bool hasSourceFor(String platform) {
     for (final id in _caps.keys) {
       if (!enabledScripts.contains(id)) continue;
@@ -424,7 +424,7 @@ class LuolinSourceService {
     if (!enabled) {
       return LinResolveResult(
         platform: platform, quality: quality, scriptId: '', elapsedMs: 0,
-        failure: LinFailKind.none, failureDetail: '洛林源已关闭',
+        failure: LinFailKind.none, failureDetail: '落雪源已关闭',
       );
     }
 
