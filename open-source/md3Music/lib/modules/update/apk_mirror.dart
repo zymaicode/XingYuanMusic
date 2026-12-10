@@ -80,11 +80,17 @@ class MirrorSpeed {
 class ApkMirrorSelector {
   ApkMirrorSelector._();
 
-  /// 探测块大小。太小会被 TTFB 主导，太大浪费流量。
-  static const int probeBytes = 128 * 1024;
+  /// 探测块大小。太小会被 TTFB 主导，太大在弱网下浪费流量。
+  ///
+  /// v0.1.2 真机（4G，GitHub 直连 67 KB/s）：128KB 要接近 2s，正好卡在超时边缘，
+  /// 降到 64KB 让「能通但慢」的源也能测出来。
+  static const int probeBytes = 64 * 1024;
 
-  /// 单源探测超时。慢到这个程度已经不值得用。
-  static const Duration probeTimeout = Duration(seconds: 6);
+  /// 单源探测超时。
+  ///
+  /// 从 6s 提到 12s：镜像首包在移动网络下经常 8~10s 才回来，
+  /// 6s 会把「还能用」的源直接判死（真机实测 gh-proxy 首包超 6s，但长连接可下）。
+  static const Duration probeTimeout = Duration(seconds: 12);
 
   static Future<List<MirrorSpeed>> rank(
     String githubUrl, {
@@ -108,10 +114,25 @@ class ApkMirrorSelector {
     for (final r in ok) {
       onLog?.call('[XyUpdate] 源测速 ${r.mirror.label}: ${r.speedLabel}');
     }
-    if (ok.isEmpty) {
-      onLog?.call('[XyUpdate] 所有源探测均失败，回退直连');
+
+    // [XY] v0.1.2 真机修正：**测速失败的源不是不可用源**。
+    //
+    // 移动网络下镜像首包经常超过探测超时，但长连接其实是能下的（真机实测：
+    // gh-proxy 探测超时，下载却能推进）。若把失败源直接剔除，就只剩直连，
+    // 而直连在弱网下 67 KB/s + 频繁 connect timeout —— 等于没有回退。
+    //
+    // 所以失败源按 0 速度附在尾部：只在测速成功源也全部失败时才轮到它们。
+    final failed = <MirrorSpeed>[];
+    for (final mirror in mirrors) {
+      final url = mirror.build(githubUrl);
+      if (ok.any((r) => r.url == url)) continue;
+      failed.add(MirrorSpeed(mirror: mirror, url: url, bytes: 0, ms: 0));
     }
-    return ok;
+    if (failed.isNotEmpty) {
+      onLog?.call('[XyUpdate] 探测超时但保留为兜底: ' +
+          failed.map((e) => e.mirror.label).join(', '));
+    }
+    return [...ok, ...failed];
   }
 
   static Future<MirrorSpeed?> _probe(

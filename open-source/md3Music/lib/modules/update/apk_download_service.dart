@@ -28,16 +28,23 @@ class ApkDownloadService {
   static final ApkDownloadService instance = ApkDownloadService._();
 
   /// 分段数。1MB 以下的包不分段。
-  static const int segmentCount = 4;
+  ///
+  /// v0.1.2 真机从 4 降到 2：移动网络下 4 路并发会互相抢带宽并加剧握手超时
+  /// （实测段 1/2 连续 3 次连接超时，而段 0 单流反而在推进）。
+  /// 桌面/宽带环境 4 路更快，但更新主要发生在手机网络。
+  static const int segmentCount = 2;
   static const int minSegmentBytes = 1024 * 1024;
 
-  /// 单段最多换几个源重试。
-  static const int maxMirrorAttempts = 3;
+  /// 单段最多换几个源重试（弱网下需要更多耐心）。
+  static const int maxMirrorAttempts = 5;
 
+  // 弱网参数：移动网络握手经常 20s+，低速流中间会有长时间无数据。
+  // 真机实测（4G，直连 67 KB/s）：15s connect / 60s receive 会反复把「慢但能下」
+  // 的连接判死，下载永远推不完。
   Dio _dio() => Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 60),
-        sendTimeout: const Duration(seconds: 15),
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 150),
+        sendTimeout: const Duration(seconds: 30),
         headers: <String, Object?>{'User-Agent': 'XingYuanMusic-Update'},
       ));
 
