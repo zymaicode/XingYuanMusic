@@ -35,6 +35,12 @@ class XyPlaybackBridge {
   bool _ready = false;
   final Set<String> _loadedSources = <String>{};
 
+  /// 搜索结果缓存（key = 归一化 name|artist）→ 首次匹配到的 (platform, musicInfo)。
+  ///
+  /// 命中即跳过整次 searchAll。实测一次播放会重复触发 6 次目标匹配、
+  /// 7 次全平台搜索（后台累计约 4.1 秒），本缓存把它们收敛成 1 次。
+  final Map<String, _SearchHit> _searchHitCache = <String, _SearchHit>{};
+
   /// [XY] 取链元数据缓存（key = 归一化 name|artist）。
   /// resolveFor 搜索时已拿到完整 musicInfo，缓存给 fetchLrc 直连复用。
   final Map<String, _MusicInfoEntry> _musicInfoCache =
@@ -190,45 +196,78 @@ class XyPlaybackBridge {
     }
 
     final keyword = (name + ' ' + artist).trim();
+    final cacheKey = _cacheKey(name, artist);
 
-    // 1. 并发搜索四平台（ll music 的实现，各平台独立失败互不影响）
-    final List<Song> songs;
-    try {
-      songs = await LuolinSearchService.instance.searchAll(keyword);
-    } catch (e) {
-      onLog?.call('[XyBridge] 搜索异常: ' + e.toString());
-      return null;
+    Map<String, dynamic> info;
+    String platform;
+
+    // [XY] 命中「搜索结果缓存」→ 跳过整次搜索。
+    //
+    // ## 为什么必须有这层
+    //
+    // 实测一次播放会触发 6 次目标匹配、7 次全平台搜索（后台累计约 4.1 秒）：
+    // 当前曲 + 预取下一首 + 播放器各处重复调用，每次都完整走「搜索→匹配」。
+    // 但队列里的歌在首次匹配后元数据就已确定，后续没有任何理由再搜一次。
+    //
+    // 10 分钟 TTL：musicInfo 里的 id/hash 不会变，但给它一个过期上限，
+    // 避免长时间运行后用到过时结构。
+    final hit = _searchHitCache[cacheKey];
+    if (hit != null &&
+        DateTime.now().difference(hit.at) < const Duration(minutes: 10)) {
+      info = hit.musicInfo;
+      platform = hit.platform;
+      onLog?.call(
+        '[XyBridge] 命中搜索缓存 <<' + name + '>> 平台=' + platform + '（跳过搜索）',
+      );
+    } else {
+      // 1. 并发搜索多平台（各平台独立失败互不影响）
+      final List<Song> songs;
+      try {
+        songs = await LuolinSearchService.instance.searchAll(keyword);
+      } catch (e) {
+        onLog?.call('[XyBridge] 搜索异常: ' + e.toString());
+        return null;
+      }
+      if (songs.isEmpty) {
+        onLog?.call('[XyBridge] 搜索无结果: ' + keyword);
+        return null;
+      }
+
+      // 2. 匹配目标歌曲（歌名归一化 + 歌手交集 + 时长容差）
+      final target = _matchSong(songs, name, artist, durationSec);
+      if (target == null) {
+        onLog?.call('[XyBridge] 未匹配到目标歌曲');
+        return null;
+      }
+
+      final matched = target.linMusicInfo;
+      if (matched == null || matched.isEmpty) {
+        onLog?.call('[XyBridge] 目标歌曲缺少取链元数据');
+        return null;
+      }
+
+      final tag = target.sourceTag ?? '';
+      final parts = tag.split(':');
+      platform = parts.length >= 3 ? parts[2] : 'kg';
+      info = matched;
+
+      // 写入搜索缓存（上限 200 条，超出整体清空）
+      if (_searchHitCache.length >= 200) _searchHitCache.clear();
+      _searchHitCache[cacheKey] = _SearchHit(
+        musicInfo: Map<String, dynamic>.from(matched),
+        platform: platform,
+        at: DateTime.now(),
+      );
+
+      onLog?.call(
+        '[XyBridge] 目标 <<' +
+            target.title +
+            '>> 源=' +
+            (parts.length >= 2 ? parts[1] : '?') +
+            ' 平台=' +
+            platform,
+      );
     }
-    if (songs.isEmpty) {
-      onLog?.call('[XyBridge] 搜索无结果: ' + keyword);
-      return null;
-    }
-
-    // 2. 匹配目标歌曲（歌名归一化 + 歌手交集 + 时长容差）
-    final target = _matchSong(songs, name, artist, durationSec);
-    if (target == null) {
-      onLog?.call('[XyBridge] 未匹配到目标歌曲');
-      return null;
-    }
-
-    final info = target.linMusicInfo;
-    if (info == null || info.isEmpty) {
-      onLog?.call('[XyBridge] 目标歌曲缺少取链元数据');
-      return null;
-    }
-
-    final tag = target.sourceTag ?? '';
-    final parts = tag.split(':');
-    final platform = parts.length >= 3 ? parts[2] : 'kg';
-
-    onLog?.call(
-      '[XyBridge] 目标 <<' +
-          target.title +
-          '>> 源=' +
-          (parts.length >= 2 ? parts[1] : '?') +
-          ' 平台=' +
-          platform,
-    );
 
     // 3. 交给 ll music 的调度核心（逐级降级音质）
     for (final q in qualityChain) {
@@ -388,5 +427,18 @@ class _MusicInfoEntry {
     required this.musicInfo,
     required this.platform,
     required this.scriptId,
+  });
+}
+
+/// 一次「搜索 → 匹配」的结果快照（供 resolveFor 跳过重复搜索）。
+class _SearchHit {
+  final Map<String, dynamic> musicInfo;
+  final String platform;
+  final DateTime at;
+
+  const _SearchHit({
+    required this.musicInfo,
+    required this.platform,
+    required this.at,
   });
 }
