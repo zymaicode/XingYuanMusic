@@ -5,7 +5,11 @@ import 'github_release_client.dart';
 
 const updateProjectUrl =
     'https://github.com/${GithubReleaseClient.owner}/${GithubReleaseClient.repo}';
-const updateOfficialWebsiteUrl = 'https://md3music.ccwu.cc/';
+/// 官方站点。
+///
+/// 旧值 `https://md3music.ccwu.cc/` 是**上游项目**的站点，
+/// 指向它等于把用户送到别人那里，已改为本项目的发布页。
+const updateOfficialWebsiteUrl = GithubReleaseClient.latestReleasePageUrl;
 
 /// 网页下载是应用内更新之外的备用入口，交给系统默认浏览器处理。
 Future<void> openUpdateWebPage(String url) async {

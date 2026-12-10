@@ -1,0 +1,135 @@
+name: Release APK
+
+# 触发方式：
+#   1) 推 tag：git tag v6.4.1 && git push origin v6.4.1
+#   2) 手动：Actions → Release APK → Run workflow（填 tag）
+#
+# 产物：GitHub Release 附带 app-lite-release.apk（应用内更新就查这个 release）
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（如 v6.4.1）'
+        required: true
+        type: string
+
+permissions:
+  contents: write   # 创建 Release / 上传资产需要
+
+env:
+  APP_ID: com.zymaicode.xingyuan
+  APP_NAME: 星缘音乐
+  FLAVOR: lite
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: 解析版本并校验一致性
+        id: ver
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          PUB_LINE=$(grep -m1 '^version:' open-source/md3Music/pubspec.yaml)
+          PUB_FULL=${PUB_LINE#version: }
+          PUB_VER=${PUB_FULL%%+*}
+          echo "tag=$TAG pubspec=$PUB_FULL"
+          if [ "v$PUB_VER" != "$TAG" ]; then
+            echo "::error::tag ($TAG) 与 pubspec 版本 (v$PUB_VER) 不一致。请先改 pubspec.yaml 的 version 再打 tag。"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "pub=$PUB_FULL" >> "$GITHUB_OUTPUT"
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+
+      - name: 依赖安装
+        working-directory: open-source/md3Music
+        run: flutter pub get
+
+      - name: 恢复签名密钥（可选）
+        id: sign
+        run: |
+          set -euo pipefail
+          if [ -n "${{ secrets.KEYSTORE_PROPERTIES }}" ] && [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > open-source/md3Music/android/release.jks
+            printf '%s' "${{ secrets.KEYSTORE_PROPERTIES }}" > open-source/md3Music/android/keystore.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "已恢复正式签名密钥"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 KEYSTORE_PROPERTIES / KEYSTORE_BASE64，本次产物将使用 debug 签名，不能作为正式分发版本。"
+          fi
+
+      - name: 构建 Release APK
+        working-directory: open-source/md3Music
+        run: |
+          flutter build apk \
+            --release \
+            --flavor ${{ env.FLAVOR }} \
+            --android-project-arg=md3ApplicationId=${{ env.APP_ID }} \
+            --android-project-arg=xyAppName=${{ env.APP_NAME }}
+
+      - name: 归档产物
+        id: apk
+        run: |
+          set -euo pipefail
+          SRC=$(ls open-source/md3Music/build/app/outputs/flutter-apk/*-release.apk | head -n1)
+          TAG="${{ steps.ver.outputs.tag }}"
+          OUT="XingYuanMusic-${TAG}-${FLAVOR}.apk"
+          cp "$SRC" "$OUT"
+          SIZE=$(du -h "$OUT" | cut -f1)
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "产物: $OUT ($SIZE)"
+          sha256sum "$OUT" > "$OUT.sha256"
+          cat "$OUT.sha256"
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            ## 安装包
+
+            | 项 | 值 |
+            | --- | --- |
+            | 版本 | `${{ steps.ver.outputs.pub }}` |
+            | 渠道 | `${{ env.FLAVOR }}` |
+            | 大小 | ${{ steps.apk.outputs.size }} |
+            | 签名 | ${{ steps.sign.outputs.signed == 'true' && '正式密钥' || '⚠️ debug 密钥（不可正式分发）' }} |
+
+            下载 `${{ steps.apk.outputs.apk }}` 直接安装。
+            校验：`cat ${{ steps.apk.outputs.apk }}.sha256`
+
+            应用内「设置 → 关于 → 更新最新版本」会自动检查本 Release。
+          files: |
+            ${{ steps.apk.outputs.apk }}
+            ${{ steps.apk.outputs.apk }}.sha256

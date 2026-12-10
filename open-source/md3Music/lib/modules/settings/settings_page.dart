@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../update/release_version.dart';
+import '../update/github_release_client.dart';
 import '../update/update_web_links.dart';
 import '../../core/services/usb_audio_service.dart';
 import '../../core/services/accompany/accompany_source.dart';
@@ -7886,7 +7887,7 @@ class _SettingsPageState extends State<SettingsPage>
                             ? '检查并下载 Windows 更新'
                             : '有新版 v$pendingVersion 可用，点击更新'))
                 : pendingVersion.isEmpty
-                ? 'https://github.com/zzyoxml/md3Music/releases'
+                ? GithubReleaseClient.releasesPageUrl
                 : '有新版 v$pendingVersion 可用，点击前往下载',
           ),
           leading: const Icon(Icons.system_update_outlined),
@@ -8032,7 +8033,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Future<void> _openReleasesUrl() async {
-    const url = 'https://github.com/zzyoxml/md3Music/releases';
+    const url = GithubReleaseClient.releasesPageUrl;
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);

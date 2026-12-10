@@ -42,11 +42,23 @@ class GithubReleaseClient implements ReleaseSource {
           );
 
   /// 检测目标（唯一来源；换仓库只改这两行）
-  static const String owner = 'zzyoxml';
-  static const String repo = 'md3Music';
+  /// 分发仓库 owner。
+///
+/// 更新检查与下载页都从这里拼 URL，**改仓库只需改这一处**。
+static const String owner = 'zymaicode';
+  /// 分发仓库名。
+static const String repo = 'XingYuanMusic';
 
   /// GitHub 要求 User-Agent 非空，显式声明产品标识避免被拒。
   static const String userAgent = '星缘音乐';
+
+/// 全部发布页（用户手动找历史版本用）。
+static const String releasesPageUrl =
+    'https://github.com/$owner/$repo/releases';
+
+/// 最新发布页（GitHub 会自动 302 到最新 tag）。
+static const String latestReleasePageUrl =
+    'https://github.com/$owner/$repo/releases/latest';
 
   static final Uri apiLatestUri = Uri.parse(
     'https://api.github.com/repos/$owner/$repo/releases/latest',
