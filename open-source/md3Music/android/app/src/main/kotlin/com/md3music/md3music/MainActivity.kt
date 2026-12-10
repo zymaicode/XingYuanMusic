@@ -606,6 +606,14 @@ class MainActivity : FlutterActivity() {
         // 适配 CarWith：连接态 + 车机深浅色快照通道（Dart 心跳 / 回前台 / 勾开关当场取用）。
         registerCarWithChannel(flutterEngine)
 
+        // [XY] v0.1.2 应用内更新：APK 安装桥（下载与校验在 Dart 侧，这里只负责拉起系统安装器）。
+        // 失败只降级该入口，绝不影响启动。
+        runCatching {
+            flutterEngine.plugins.add(XyUpdatePlugin())
+        }.onFailure {
+            Log.w("XyUpdate", "插件注册失败：$it")
+        }
+
         // 系统输出切换（Android 14+ 的输出切换器；小米 HyperOS 上即「妙播」面板）。
         // 失败只降级该入口：注册异常绝不能影响启动（同类兜底见 MusicHaptics/AudioOffload）。
         runCatching {

@@ -12,6 +12,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../update/android_update_dialog.dart'; // [XY] v0.1.2 应用内更新
+import '../update/github_release_client.dart';
 import '../update/release_version.dart';
 import '../update/github_release_client.dart';
 import '../update/update_web_links.dart';
@@ -7886,24 +7888,27 @@ class _SettingsPageState extends State<SettingsPage>
                       : (pendingVersion.isEmpty
                             ? '检查并下载 Windows 更新'
                             : '有新版 v$pendingVersion 可用，点击更新'))
+                : _isCheckingWindowsUpdate
+                ? '正在检查更新…'
                 : pendingVersion.isEmpty
-                ? GithubReleaseClient.releasesPageUrl
-                : '有新版 v$pendingVersion 可用，点击前往下载',
+                // [XY] v0.1.2：不再把 GitHub 地址当副标题，改为说明「应用内直接装」
+                ? '检查并直接在应用内下载安装'
+                : '有新版 v$pendingVersion 可用，点击更新',
           ),
           leading: const Icon(Icons.system_update_outlined),
-          trailing: Platform.isWindows
-              ? (_isCheckingWindowsUpdate
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh, size: 18))
-              : const Icon(Icons.open_in_new, size: 18),
+          trailing: _isCheckingWindowsUpdate
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : (Platform.isWindows
+                    ? const Icon(Icons.refresh, size: 18)
+                    : const Icon(Icons.system_update, size: 18)),
           onTap: _isCheckingWindowsUpdate
               ? null
               : (Platform.isWindows
                     ? _checkWindowsUpdateManually
-                    : _openReleasesUrl),
+                    : _checkAndroidUpdateManually),
         ),
         // search: 官网 官方网站 主页 网站
         ListTile(
@@ -8037,6 +8042,38 @@ class _SettingsPageState extends State<SettingsPage>
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  /// [XY] v0.1.2：Android 应用内更新入口。
+  ///
+  /// 与之前的区别：不再跳 GitHub 发布页，而是查到新版后直接弹应用内下载/安装框。
+  /// 复用 [_isCheckingWindowsUpdate] 作为「正在检查」锁与 loading 指示（两个平台不会同时用）。
+  Future<void> _checkAndroidUpdateManually() async {
+    if (_isCheckingWindowsUpdate) return;
+    setState(() => _isCheckingWindowsUpdate = true);
+    try {
+      final release = await GithubReleaseClient().fetchLatestDetails();
+      if (!mounted) return;
+      if (release == null) {
+        showToast('暂时无法连接发布服务器，可稍后重试或前往发布页手动下载', long: true);
+        return;
+      }
+      final current = _appVersion.isEmpty ? kBuildAppVersion : _appVersion;
+      if (!isNewerRelease(release.version, current)) {
+        showToast('当前已是最新版本 v' + current, long: true);
+        return;
+      }
+      setState(() => _pendingUpdateVersion = release.version);
+      await showAndroidUpdateDialog(
+        context,
+        release,
+        currentVersion: current,
+      );
+    } catch (e) {
+      if (mounted) showToast('检查更新失败：' + e.toString(), long: true);
+    } finally {
+      if (mounted) setState(() => _isCheckingWindowsUpdate = false);
     }
   }
 

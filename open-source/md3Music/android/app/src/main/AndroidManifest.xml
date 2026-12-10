@@ -5,6 +5,8 @@
          设置页已按 Android 版本（API 26+）禁用开关，低版本不会触发运行调用。 -->
     <uses-sdk tools:overrideLibrary="com.hchen.superlyricapi" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- [XY] v0.1.2 应用内更新：允许拉起系统安装器（Android 8.0+ 仍需用户在设置里授权一次） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 播放期间持有 WifiLock（息屏后台网络挂起保护）：API 29+ 需 ACCESS_WIFI_STATE，更早版本需 CHANGE_WIFI_STATE（均为 normal 权限） -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -52,6 +54,17 @@
              表明本应用按 media-history 兼容模式运行（协议 §10；不安装 Bridge
              时由 SystemUI 原生消费 lyricInfo）。仅影响 OPlus 管线，不影响其他 ROM。 -->
         <meta-data android:name="io.github.andrealtb.lockscreenlyrics.OPLUS_MEDIA_HISTORY" android:value="true" />
+        <!-- [XY] v0.1.2 应用内更新：把 cache/xy_updates 下的 APK 以 content:// 共享给系统安装器。
+             authority 用 ${applicationId} 占位，gradle 覆盖包名时自动跟随，不需改代码。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.xyupdate.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/xy_update_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:exported="true"

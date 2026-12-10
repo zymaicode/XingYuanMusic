@@ -37,3 +37,7 @@ testing/rust-migration/rust/target/
 
 # 发版产物（APK 走 GitHub Release 分发，不入库）
 dist/
+
+# 参考仓库：dsh-Go（460MB，只作本地只读参考；来源 commit 见 docs/README 或 ARD）
+# 需要时 git clone --depth 1 https://github.com/ccch1mneyyy/dsh-Go.git open-source/dsh-Go
+open-source/dsh-Go/

@@ -112,11 +112,15 @@ static const String latestReleasePageUrl =
       final assetName = 'md3music-windows-$bareVersion.zip';
       final assets = response.data!['assets'];
       Map<String, dynamic>? windowsAsset;
+      // [XY] v0.1.2：应用内更新用的 Android APK 资产（取第一个 .apk；.sha256 会被过滤）
+      Map<String, dynamic>? apkAsset;
       if (assets is List) {
         for (final value in assets) {
-          if (value is Map<String, dynamic> && value['name'] == assetName) {
-            windowsAsset = value;
-            break;
+          if (value is! Map<String, dynamic>) continue;
+          final assetFullName = (value['name'] as String?) ?? '';
+          if (assetFullName == assetName) windowsAsset = value;
+          if (apkAsset == null && assetFullName.toLowerCase().endsWith('.apk')) {
+            apkAsset = value;
           }
         }
       }
@@ -130,6 +134,9 @@ static const String latestReleasePageUrl =
         windowsZipUrl: windowsAsset?['browser_download_url'] as String?,
         windowsZipSize: windowsAsset?['size'] as int?,
         windowsZipDigest: digest,
+        androidApkUrl: apkAsset?['browser_download_url'] as String?,
+        androidApkSize: apkAsset?['size'] as int?,
+        androidApkDigest: apkAsset?['digest'] as String?,
       );
     } catch (error) {
       debugPrint('[UpdateCheck] API 查询失败：$error');

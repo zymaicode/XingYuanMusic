@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [XY] 应用内更新：把缓存目录下的更新包共享给系统安装器（v0.1.2） -->
+<paths>
+    <cache-path name="xy_updates" path="xy_updates/" />
+</paths>
