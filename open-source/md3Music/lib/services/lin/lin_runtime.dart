@@ -438,6 +438,23 @@ class LinRuntime {
     return null;
   }
 
+  /// [XY] 用落雪内置 musicSdk 取歌词（真实平台实现 + KRC 解码）。
+  ///
+  /// 对应 lx-music 的 `musicSdk[platform].getLyric(songInfo)`：
+  /// kg 走 `lyrics.kugou.com` 的 search + download 两步，
+  /// 返回的 KRC 由 `decodeKrc` 解成 `{lyric, tlyric, rlyric, lxlyric}`。
+  ///
+  /// 与音源脚本的 `lyric` action 不同：这层不需要预热缓存。
+  Future<Map<String, dynamic>> getLyric(
+    String platform,
+    Map<String, dynamic> musicInfo,
+  ) =>
+      _call(
+        '__linLyric(' +
+            jsonEncode(platform) + ', ' +
+            jsonEncode(musicInfo) + ', __CALLID__)',
+      );
+
   Future<void> dispose() async {
     _controller = null;
     _ready = false;

@@ -245,7 +245,17 @@ class XyPlaybackBridge {
       _musicInfoCache[_cacheKey(name, artist)] = _MusicInfoEntry(
         musicInfo: Map<String, dynamic>.from(info),
         platform: platform,
-        scriptId: parts.length >= 2 ? 'builtin:' + parts[1] : '',
+        // [XY] 用 resolve 返回的真实 scriptId（`builtin:fish` 这种）
+        //
+        // ## 这里曾经拼错过（2026-12-10 修）
+        //
+        // `sourceTag` 的格式是 `lin:<platform>:<platform>`（见
+        // LuolinSearchService L159），**不含脚本名**。所以
+        // `'builtin:' + parts[1]` 会拼出 `builtin:kg`（平台名当脚本名），
+        // dispatch 必然 `handler not loaded: builtin:kg`。
+        //
+        // 唯一可靠的来源是 `LinResolveResult.scriptId`。
+        scriptId: r.scriptId,
       );
 
       final gotUrl = r.url;

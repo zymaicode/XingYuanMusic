@@ -469,6 +469,24 @@
     });
   };
 
+  // [XY] 落雪内置 musicSdk 取歌词。
+  //
+  // 这是 lx-music 的真实路径：musicSdk[platform].getLyric(songInfo)。
+  // kg 走 lyrics.kugou.com search+download，KRC 由 decodeKrc 解码（已移植）。
+  // 与音源脚本的 lyric action 不同，这一层不依赖缓存预热。
+  window.__linLyric = function (platform, songInfo, callId) {
+    var sdk = window.__linMusicSdk;
+    if (!sdk || typeof sdk.getLyric !== 'function') {
+      reply(callId, JSON.stringify({ ok: false, error: 'getLyric unavailable' }));
+      return;
+    }
+    Promise.resolve(sdk.getLyric(platform, songInfo)).then(function (res) {
+      reply(callId, JSON.stringify({ ok: true, data: res }));
+    }).catch(function (err) {
+      reply(callId, JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }));
+    });
+  };
+
   // [Luolin] 歌单搜索：调 bundle 各平台 songList.search（返回 {list,total,source}）。
   window.__linPlaylistSearch = function (platform, keyword, page, limit, callId) {
     var sdk = window.__linMusicSdk;

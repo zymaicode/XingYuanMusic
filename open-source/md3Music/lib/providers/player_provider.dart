@@ -8325,6 +8325,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
                   name: song.title,
                   artist: isUnknownArtist(song.artist) ? '' : song.artist,
                   durationSec: song.duration.inSeconds,
+                  // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频
+                  kgHash: song.isOnline ? song.id : null,
                   onLog: (s) {
                     if (kDebugMode) debugPrint(s);
                   },

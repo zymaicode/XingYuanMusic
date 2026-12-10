@@ -302,6 +302,7 @@ var __linMusicSdk = (() => {
   // entry.js
   var entry_exports = {};
   __export(entry_exports, {
+    getLyric: () => getLyric,
     getPic: () => getPic,
     getPlaylist: () => getPlaylist,
     search: () => search,
@@ -2089,8 +2090,66 @@ var __linMusicSdk = (() => {
 
   // ../../testing/lin-android/assets/lin/musicsdk-shim/lyric-utils-kg.js
   init_process_shim();
-  function decodeKrc(...args) {
-    throw new Error("decodeKrc: \u6B4C\u8BCD\u89E3\u7801\u5C1A\u672A\u79FB\u690D\u5230 WebView\uFF08\u641C\u7D22\u529F\u80FD\u4E0D\u4F9D\u8D56\uFF09");
+  // [XY-REAL] KRC 解码：逐行移植自 lx-music-desktop src/common/utils/lyricUtils/kg.js
+  // 上一版这里是 throw 占位，导致所有歌都没有歌词。算法与原版逐字节等价。
+  const __krcEncKey = Buffer.from([
+    0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2,
+    0x6e, 0x69,
+  ], 'binary');
+  const __krcNames = {
+    '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>',
+    '&quot;': '"', '&apos;': "'", '&#039;': "'",
+  };
+  const __krcDecodeName = (str = '') =>
+    str.replace(/(?:&amp;|&lt;|&gt;|&quot;|&apos;|&#039;|&nbsp;)/gm, s => __krcNames[s]) ?? '';
+  const __krcParse = str => {
+    str = str.replace(/\r/g, '');
+    const headExp = /^.*\[id:\$\w+\]\n/;
+    if (headExp.test(str)) str = str.replace(headExp, '');
+    const trans = str.match(/\[language:([\w=\\/+]+)\]/);
+    let lyric, rlyric, tlyric;
+    if (trans) {
+      str = str.replace(/\[language:[\w=\\/+]+\]\n/, '');
+      const json = JSON.parse(Buffer.from(trans[1], 'base64').toString());
+      for (const item of json.content) {
+        if (item.type === 0) rlyric = item.lyricContent;
+        else if (item.type === 1) tlyric = item.lyricContent;
+      }
+    }
+    let i = 0;
+    let lxlyric = str.replace(/\[((\d+),\d+)\].*/g, s => {
+      const result = s.match(/\[((\d+),\d+)\].*/);
+      let time = parseInt(result[2]);
+      const ms = (time % 1000).toString().padStart(3, '0');
+      time /= 1000;
+      const mm = parseInt(time / 60).toString().padStart(2, '0');
+      time %= 60;
+      const ss = parseInt(time).toString().padStart(2, '0');
+      time = mm + ':' + ss + '.' + ms;
+      if (rlyric) rlyric[i] = '[' + time + ']' + (rlyric[i]?.join('') ?? '');
+      if (tlyric) tlyric[i] = '[' + time + ']' + (tlyric[i]?.join('') ?? '');
+      i++;
+      return s.replace(result[1], time);
+    });
+    rlyric = rlyric ? rlyric.join('\n') : '';
+    tlyric = tlyric ? tlyric.join('\n') : '';
+    lxlyric = lxlyric.replace(/<(\d+,\d+),\d+>/g, '<$1>');
+    lxlyric = __krcDecodeName(lxlyric);
+    lyric = lxlyric.replace(/<\d+,\d+>/g, '');
+    rlyric = __krcDecodeName(rlyric);
+    tlyric = __krcDecodeName(tlyric);
+    return { lyric, tlyric, rlyric, lxlyric };
+  };
+  function decodeKrc(data) {
+    return new Promise((resolve, reject) => {
+      if (!data || !data.length) return reject(new Error('decodeKrc: empty'));
+      const buf = Buffer.from(data, 'base64').subarray(4);
+      for (let i = 0, len = buf.length; i < len; i++) buf[i] = buf[i] ^ __krcEncKey[i % 16];
+      inflate(buf, (err, out) => {
+        if (err) return reject(err);
+        try { resolve(__krcParse(out.toString())); } catch (e) { reject(e); }
+      });
+    });
   }
 
   // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/lyric.js
@@ -8346,6 +8405,22 @@ ${result.lyric}`;
     const res = await s.songList.getListDetail(id);
     return res;
   }
+  // [XY] 用落雪内置 musicSdk 取歌词（kg/kw/tx/wy/mg 各平台真实实现）。
+  //
+  // lx-music 的歌词就是走这里：musicSdk[platform].getLyric(songInfo)，
+  // 内部请求各平台歌词接口，kg 的 KRC 再经 decodeKrc 解码。
+  // 返回值可能是 Promise 或 { promise, cancelHttp } 两种形态，统一收敛。
+  async function getLyric(platform, songInfo) {
+    const s = sources2[platform];
+    if (!s || typeof s.getLyric !== 'function') {
+      throw new Error('getLyric not supported: ' + platform);
+    }
+    const requestObj = s.getLyric(songInfo);
+    if (requestObj && typeof requestObj.then === 'function') return await requestObj;
+    if (requestObj && requestObj.promise) return await requestObj.promise;
+    return requestObj;
+  }
+
   async function getPic(platform, songInfo) {
     const s = sources2[platform];
     if (!s || typeof s.getPic !== "function") throw new Error("getPic not supported: " + platform);

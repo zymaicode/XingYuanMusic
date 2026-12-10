@@ -5,6 +5,7 @@ import '../xy_governance/xy_platforms.dart';
 import 'xy_playback_bridge.dart';
 import '../lin/luolin_search_service.dart';
 import '../lin/luolin_source_service.dart';
+import '../../data/models/song.dart';
 
 /// [XY] 歌词桥接层
 ///
@@ -60,6 +61,11 @@ class XyLyricBridge {
     required String name,
     required String artist,
     int? durationSec,
+    /// 酷狗音频 hash（= 在线歌曲的 song.id）。
+    ///
+    /// 传给落雪内置 kg musicSdk 用：它的 `getLyric` 需要 hash 精确检索，
+    /// 光有歌名会匹配到翻唱版本。
+    String? kgHash,
     /// 播放时已拿到的取链元数据（首选走这条路径）。
     Map<String, dynamic>? musicInfo,
     /// musicInfo 所属平台（如 kg/kw/tx/mg）。
@@ -90,7 +96,34 @@ class XyLyricBridge {
     // ```
     //
     // 所以单独请求 lyric 永远是 null —— 必须**先用同一脚本取链**填充缓存。
-    await _primeCacheByResolve(rt, name, artist, onLog);
+    final primed = await _primeForLyric(name, artist, onLog);
+    if (primed != null) {
+      // ===== 优先 A：落雪内置 musicSdk（lx-music 原生路径）=====
+      //
+      // lx 的歌词就是 `musicSdk[platform].getLyric(songInfo)`：
+      // 直连平台歌词接口，kg 的 KRC 经 decodeKrc 解码。
+      // 这条路不依赖脚本缓存，比脚本的 lyric action 可靠得多。
+      final builtin = await _dispatchBuiltinLyric(
+        rt,
+        primed.platform,
+        kgHash: kgHash,
+        name: name,
+        durationSec: durationSec,
+        fallbackInfo: primed.musicInfo,
+        onLog: onLog,
+      );
+      if (builtin != null) return builtin;
+
+      // ===== 次选 B：音源脚本自己的 lyric action =====
+      final scriptLyric = await _dispatchLyric(
+        rt,
+        primed.scriptId,
+        primed.platform,
+        primed.musicInfo,
+        onLog,
+      );
+      if (scriptLyric != null) return scriptLyric;
+    }
 
     // [XY] 优先从 bridge 缓存取（播放时搜索已拿到，零搜索）
     if (scriptId == null || scriptId.isEmpty) {
@@ -174,46 +207,151 @@ class XyLyricBridge {
 
   /// 对单个 (源, 平台, musicInfo) 发一次 lyric dispatch。
   /// 返回歌词文本；失败返回 null。
-  /// 预热落雪源的内部缓存。
+  /// 为取歌词而做的一次「取链预热」。
   ///
-  /// 落雪脚本的 `lyric` action 只读 `extraCache`（由 musicUrl 写入），
-  /// 不会自己发请求。所以取歌词前必须先用同一脚本成功取一次链。
+  /// ## 为什么必须预热
   ///
-  /// 这里只取 128k（最低音质，最快），目的是填缓存而非播放。
-  Future<void> _primeCacheByResolve(
-    LinRuntime rt,
+  /// 落雪脚本的 `lyric` action 是**被动**的（以 xinghai.js 为例）：
+  ///
+  /// ```js
+  /// // musicUrl 成功时顺带写缓存
+  /// extraCache.set(id, { lyric: result.lyric, cover: result.cover });
+  ///
+  /// // lyric action 只读缓存，自己不发请求
+  /// const cached = extraCache.get(id);
+  /// if (action === 'lyric') return cached?.lyric ? {...} : null;
+  /// ```
+  ///
+  /// 所以必须先让**同一个脚本**成功执行一次 musicUrl 填充 extraCache。
+  ///
+  /// ## 返回同一次 resolve 的完整结果（关键）
+  ///
+  /// 曾经这里只 `return`（丢弃结果），调用方自己用 `tag.split(':')` 拼 scriptId，
+  /// 结果拼成了 `builtin:kg`（平台名当脚本名），dispatch 必然 `handler not loaded`。
+  ///
+  /// 现在改为返回 [LinResolveResult]，预热与 dispatch 共用同一个 scriptId，
+  /// 从结构上消除拼错的可能。
+  Future<_LyricPrime?> _primeForLyric(
     String name,
     String artist,
     void Function(String)? onLog,
   ) async {
     try {
-      final bridge = XyPlaybackBridge.instance;
       final searchRes = await LuolinSearchService.instance.searchAll(
         artist.isEmpty ? name : name + ' ' + artist,
       );
-      if (searchRes.isEmpty) return;
+      if (searchRes.isEmpty) return null;
       final target = _normalize(name);
-      for (final cand in searchRes) {
-        if (_normalize(cand.title) != target) continue;
+      // 优先「同名」候选，再退回任意候选
+      final ordered = <Song>[];
+      for (final c in searchRes) {
+        if (_normalize(c.title) == target) ordered.add(c);
+      }
+      for (final c in searchRes) {
+        if (!ordered.contains(c)) ordered.add(c);
+      }
+      for (final cand in ordered) {
         final tag = cand.sourceTag ?? '';
         final parts = tag.split(':');
         if (parts.length < 3) continue;
         final platform = parts[2];
         final info = cand.linMusicInfo;
         if (info == null || info.isEmpty) continue;
-        // 用 LuolinSourceService 取链（它会走脚本的 musicUrl，填充 extraCache）
         final r = await LuolinSourceService.instance.resolve(
           platform: platform,
           musicInfo: info,
           quality: '128k',
         );
-        if (r.url != null && r.url!.isNotEmpty) {
-          onLog?.call('[XyLyric] 预热缓存成功 ' + r.scriptId + '/' + platform);
-          return;
-        }
+        if (r.url == null || r.url!.isEmpty) continue;
+        onLog?.call(
+          '[XyLyric] 预热成功 ' + r.scriptId + '/' + platform,
+        );
+        return _LyricPrime(
+          scriptId: r.scriptId,
+          platform: platform,
+          musicInfo: Map<String, dynamic>.from(info),
+        );
       }
     } catch (e) {
-      onLog?.call('[XyLyric] 预热缓存异常: ' + e.toString());
+      onLog?.call('[XyLyric] 预热异常: ' + e.toString());
+    }
+    return null;
+  }
+
+  /// 走落雪**内置 musicSdk** 取歌词（lx-music 原生路径）。
+  ///
+  /// ## 为什么这条路最可靠
+  ///
+  /// lx 的歌词就是 `musicSdk[platform].getLyric(songInfo)`：
+  ///
+  /// ```
+  /// kg: lyrics.kugou.com/search → /download → decodeKrc(KRC)
+  /// kw: mlyric.kuwo.cn
+  /// tx: u.y.qq.com
+  /// wy: music.163.com
+  /// mg: app.c.nf.migu.cn
+  /// ```
+  ///
+  /// 它直连平台歌词接口，**不依赖音源脚本的 extraCache**，
+  /// 所以不会出现脚本那种「预热了也返回 null」。
+  ///
+  /// ## kg 需要 hash
+  ///
+  /// 光有歌名会匹配到翻唱。`kgHash` 传在线歌曲的 `song.id`（酷狗文件 hash），
+  /// 能精确命中同一条音频对应的歌词，这也是「歌词与歌曲统一性」的保证。
+  Future<String?> _dispatchBuiltinLyric(
+    LinRuntime rt,
+    String platform, {
+    String? kgHash,
+    required String name,
+    int? durationSec,
+    required Map<String, dynamic> fallbackInfo,
+    void Function(String)? onLog,
+  }) async {
+    try {
+      Map<String, dynamic> info;
+      if (platform == 'kg' && kgHash != null && kgHash.isNotEmpty) {
+        info = <String, dynamic>{
+          'hash': kgHash,
+          'name': name,
+          '_interval': durationSec ?? 0,
+          'source': 'kg',
+        };
+        // 脚本侧可能带了 songmid/audioId 等别名，补齐但不覆盖 hash
+        for (final e in fallbackInfo.entries) {
+          info.putIfAbsent(e.key, () => e.value);
+        }
+      } else {
+        info = Map<String, dynamic>.from(fallbackInfo);
+        info.putIfAbsent('name', () => name);
+        if (durationSec != null) info.putIfAbsent('_interval', () => durationSec);
+      }
+
+      onLog?.call('[XyLyric] 内置 ' + platform + ' 请求中');
+      final res = await rt.getLyric(platform, info);
+      if (res['ok'] != true) {
+        onLog?.call(
+          '[XyLyric] 内置 ' + platform + ' 失败: ' + (res['error'] ?? '').toString(),
+        );
+        return null;
+      }
+      final data = res['data'];
+      if (data is! Map) {
+        onLog?.call('[XyLyric] 内置 ' + platform + ' 返回结构异常');
+        return null;
+      }
+      final lyric = data['lyric']?.toString();
+      if (lyric == null || lyric.isEmpty || lyric == 'null') {
+        onLog?.call('[XyLyric] 内置 ' + platform + ' 无词');
+        return null;
+      }
+      onLog?.call(
+        '[XyLyric] 内置 ' + platform + ' 命中 ' + lyric.length.toString() + ' 字符',
+      );
+      return lyric;
+    } catch (e) {
+      onLog?.call('[XyLyric] 内置 ' + platform + ' 异常: ' + e.toString());
+      return null;
     }
   }
 
@@ -267,4 +405,17 @@ class XyLyricBridge {
         .replaceAll(RegExp(r'[（(\[【].*?[)）\]】]'), '')
         .replaceAll(RegExp(r'\s+'), '');
   }
+}
+
+/// 一次歌词预热的结果（scriptId / platform / musicInfo 三者同源）。
+class _LyricPrime {
+  final String scriptId;
+  final String platform;
+  final Map<String, dynamic> musicInfo;
+
+  const _LyricPrime({
+    required this.scriptId,
+    required this.platform,
+    required this.musicInfo,
+  });
 }
