@@ -5,20 +5,11 @@ var __linMusicSdk = (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
   var __getProtoOf = Object.getPrototypeOf;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
-  var __esm = (fn, res, err) => function __init() {
-    if (err) throw err[0];
-    try {
-      return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
-    } catch (e) {
-      throw err = [e], e;
-    }
+  var __esm = (fn, res) => function __init() {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
   };
   var __commonJS = (cb, mod) => function __require() {
-    try {
-      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
-    } catch (e) {
-      throw mod = 0, e;
-    }
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
   };
   var __export = (target, all) => {
     for (var name in all)
@@ -42,10 +33,10 @@ var __linMusicSdk = (() => {
   ));
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // process-shim.js
+  // shims/process-shim.js
   var process;
   var init_process_shim = __esm({
-    "process-shim.js"() {
+    "shims/process-shim.js"() {
       process = globalThis.process || {
         versions: { app: "2.12.6" },
         env: { NODE_ENV: "production" },
@@ -55,13 +46,13 @@ var __linMusicSdk = (() => {
     }
   });
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/vendors/infSign.min.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/vendors/infSign.min.js
   var require_infSign_min = __commonJS({
-    "../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/vendors/infSign.min.js"(exports, module) {
+    "vendor/lx-kernel-desktop/utils/musicSdk/kg/vendors/infSign.min.js"(exports, module) {
       init_process_shim();
-      !(function(t, n) {
+      !function(t, n) {
         "object" == typeof exports && "undefined" != typeof module ? module.exports = n() : "function" == typeof define && define.amd ? define(n) : (t = t || self, t.infSign = n());
-      })(exports, function() {
+      }(exports, function() {
         "use strict";
         function t(t2, n2, r2) {
           return n2 in t2 ? Object.defineProperty(t2, n2, { value: r2, enumerable: true, configurable: true, writable: true }) : t2[n2] = r2, t2;
@@ -112,19 +103,19 @@ var __linMusicSdk = (() => {
               s2.push(b.join("&"));
             }
             else s2.push(e2);
-            s2.unshift(u3), s2.push(u3), l2.signature = d(s2.join("")), o2.log && (console.log("H5\u7B7E\u540D\u524D\u53C2\u6570", s2), console.log("H5\u7B7E\u540D\u540E\u8FD4\u56DE", l2)), e2 ? t2 && t2(l2, "[object Object]" == Object.prototype.toString.call(e2) && "json" == a2 ? JSON.stringify(e2) : e2) : t2 && t2(l2);
+            s2.unshift(u3), s2.push(u3), l2.signature = d(s2.join("")), o2.log && (console.log("H5签名前参数", s2), console.log("H5签名后返回", l2)), e2 ? t2 && t2(l2, "[object Object]" == Object.prototype.toString.call(e2) && "json" == a2 ? JSON.stringify(e2) : e2) : t2 && t2(l2);
           };
           if (u2 && !i2) {
             var g = false;
             s.mobileCall(764, { get: l2, post: e2 }, function(n3) {
-              return !g && (g = true, n3 && n3.status ? (delete n3.status, o2.log && (console.log("\u5BA2\u6237\u7AEF\u7B7E\u540D\u524D\u53C2\u6570", { get: l2, post: e2 }), console.log("\u5BA2\u6237\u7AEF\u7B7E\u540D\u540E\u8FD4\u56DE", r({}, l2, {}, n3))), l2 = r({}, l2, {}, n3), e2 ? t2 && t2(l2, "[object Object]" == Object.prototype.toString.call(e2) && "json" == a2 ? JSON.stringify(e2) : e2) : t2 && t2(l2), false) : (u2 = false, void f2()));
+              return !g && (g = true, n3 && n3.status ? (delete n3.status, o2.log && (console.log("客户端签名前参数", { get: l2, post: e2 }), console.log("客户端签名后返回", r({}, l2, {}, n3))), l2 = r({}, l2, {}, n3), e2 ? t2 && t2(l2, "[object Object]" == Object.prototype.toString.call(e2) && "json" == a2 ? JSON.stringify(e2) : e2) : t2 && t2(l2), false) : (u2 = false, void f2()));
             });
           } else u2 = false, f2();
         }
         "undefined" != typeof globalThis ? globalThis : "undefined" != typeof window ? window : "undefined" != typeof global ? global : "undefined" != typeof self && self;
         var s = e(function(t2, n2) {
-          !(function(n3, r2) {
-            t2.exports = (function() {
+          !function(n3, r2) {
+            t2.exports = function() {
               var t3 = { str2Json: function(t4) {
                 var n4 = {};
                 if ("[object String]" === Object.prototype.toString.call(t4)) try {
@@ -191,7 +182,7 @@ var __linMusicSdk = (() => {
                 return !(!t3.isAndroid && !t3.isKugouAndroid && !t3.isIOS);
               }, mobileCall: function(n4, r3, e2) {
                 var o2 = "";
-                if (r3 && (o2 = t3.json2Str(r3)), !n4) return console.error("\u8BF7\u8F93\u5165\u547D\u4EE4\u53F7\uFF01"), false;
+                if (r3 && (o2 = t3.json2Str(r3)), !n4) return console.error("请输入命令号！"), false;
                 var i2 = {};
                 n4 && (i2.cmd = n4), "" != o2 && (i2.jsonStr = o2), e2 && (i2.callback = e2), n4 && 186 == n4 && e2 && (i2.AndroidCallback = true), t3.callCmd(i2);
               }, KgWebMobileCall: function(t4, n4) {
@@ -203,7 +194,7 @@ var __linMusicSdk = (() => {
                         var i2 = e2[o2];
                         return "function" == typeof i2 ? (e2[o2] = function(t5) {
                           i2 && i2(t5), n4 && n4(t5);
-                        }, e2[o2]) : (console.error("\u8BF7\u68C0\u67E5\uFF0C\u5F53\u524D\u73AF\u5883\u53D8\u91CF\u5DF2\u6CE8\u518C\u4E86\u5BF9\u8C61\uFF1A" + t4 + "\uFF0C\u4E14\u8BE5\u5BF9\u8C61\u4E0D\u662F\u65B9\u6CD5"), null);
+                        }, e2[o2]) : (console.error("请检查，当前环境变量已注册了对象：" + t4 + "，且该对象不是方法"), null);
                       }
                       return e2[o2];
                     }
@@ -214,10 +205,10 @@ var __linMusicSdk = (() => {
                 } catch (t5) {
                 }
               } };
-            })();
-          })();
+            }();
+          }();
         }), a = e(function(t2) {
-          !(function() {
+          !function() {
             var n2 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", r2 = { rotl: function(t3, n3) {
               return t3 << n3 | t3 >>> 32 - n3;
             }, rotr: function(t3, n3) {
@@ -250,7 +241,7 @@ var __linMusicSdk = (() => {
               return r3;
             } };
             t2.exports = r2;
-          })();
+          }();
         }), l = { utf8: { stringToBytes: function(t2) {
           return l.bin.stringToBytes(unescape(encodeURIComponent(t2)));
         }, bytesToString: function(t2) {
@@ -264,7 +255,7 @@ var __linMusicSdk = (() => {
         } } }, u = l, f = function(t2) {
           return null != t2 && (o(t2) || i(t2) || !!t2._isBuffer);
         }, d = e(function(t2) {
-          !(function() {
+          !function() {
             var n2 = a, r2 = u.utf8, e2 = f, o2 = u.bin, i2 = function(t3, c2) {
               t3.constructor == String ? t3 = c2 && "binary" === c2.encoding ? o2.stringToBytes(t3) : r2.stringToBytes(t3) : e2(t3) ? t3 = Array.prototype.slice.call(t3, 0) : Array.isArray(t3) || (t3 = t3.toString());
               for (var s2 = n2.bytesToWords(t3), a2 = 8 * t3.length, l2 = 1732584193, u2 = -271733879, f2 = -1732584194, d2 = 271733878, g = 0; g < s2.length; g++) s2[g] = 16711935 & (s2[g] << 8 | s2[g] >>> 24) | 4278255360 & (s2[g] << 24 | s2[g] >>> 8);
@@ -292,7 +283,7 @@ var __linMusicSdk = (() => {
               var e3 = n2.wordsToBytes(i2(t3, r3));
               return r3 && r3.asBytes ? e3 : r3 && r3.asString ? o2.bytesToString(e3) : n2.bytesToHex(e3);
             };
-          })();
+          }();
         });
         return c;
       });
@@ -311,16 +302,16 @@ var __linMusicSdk = (() => {
   });
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/index.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/leaderboard.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/leaderboard.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/request.js
+  // vendor/lx-kernel-desktop/utils/request.js
   init_process_shim();
 
-  // ../../testing/lin-android/assets/lin/musicsdk-shim/zlib.js
+  // ../../assets/lin/musicsdk-shim/zlib.js
   init_process_shim();
   function inflate(buf, cb) {
     try {
@@ -370,18 +361,18 @@ var __linMusicSdk = (() => {
     return globalThis.__linBufFrom(u8);
   }
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/message.js
+  // vendor/lx-kernel-desktop/utils/message.js
   init_process_shim();
   var requestMsg = {
-    fail: "\u8BF7\u6C42\u5F02\u5E38\u{1F62E}\uFF0C\u53EF\u4EE5\u591A\u8BD5\u51E0\u6B21\uFF0C\u82E5\u8FD8\u662F\u4E0D\u884C\u5C31\u6362\u4E00\u9996\u5427\u3002\u3002\u3002",
-    unachievable: "\u54E6No\u{1F631}...\u63A5\u53E3\u65E0\u6CD5\u8BBF\u95EE\u4E86\uFF01",
-    timeout: "\u8BF7\u6C42\u8D85\u65F6",
-    notConnectNetwork: "\u65E0\u6CD5\u8FDE\u63A5\u5230\u670D\u52A1\u5668",
-    cancelRequest: "\u53D6\u6D88http\u8BF7\u6C42",
-    tooManyRequests: "\u670D\u52A1\u5668\u7E41\u5FD9"
+    fail: "请求异常😮，可以多试几次，若还是不行就换一首吧。。。",
+    unachievable: "哦No😱...接口无法访问了！",
+    timeout: "请求超时",
+    notConnectNetwork: "无法连接到服务器",
+    cancelRequest: "取消http请求",
+    tooManyRequests: "服务器繁忙"
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/options.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/options.js
   init_process_shim();
   var bHh = "624868746c";
   var headers = {
@@ -389,7 +380,7 @@ var __linMusicSdk = (() => {
     [bHh]: [bHh]
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/request.js
+  // vendor/lx-kernel-desktop/utils/request.js
   var defaultHeaders = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/69.0.3497.100 Safari/537.36"
   };
@@ -499,10 +490,10 @@ var __linMusicSdk = (() => {
     return obj;
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/index.js
+  // vendor/lx-kernel-desktop/utils/index.js
   init_process_shim();
 
-  // ../../testing/lin-android/assets/lin/musicsdk-shim/crypto.js
+  // ../../assets/lin/musicsdk-shim/crypto.js
   init_process_shim();
   function createHash(algo) {
     const chunks = [];
@@ -519,10 +510,10 @@ var __linMusicSdk = (() => {
         if (a === "md5") {
           hex = globalThis.__linMd5.md5(text);
         } else if (a === "sha1") {
-          if (!sha) throw new Error("createHash(sha1): __linSha \u672A\u6CE8\u5165");
+          if (!sha) throw new Error("createHash(sha1): __linSha 未注入");
           hex = sha.sha1(text);
         } else if (a === "sha256") {
-          if (!sha) throw new Error("createHash(sha256): __linSha \u672A\u6CE8\u5165");
+          if (!sha) throw new Error("createHash(sha256): __linSha 未注入");
           hex = sha.sha256(text);
         } else {
           throw new Error("createHash: unsupported algo " + algo);
@@ -602,7 +593,7 @@ var __linMusicSdk = (() => {
     return u8.slice(0, u8.length - pad);
   }
   function publicEncrypt(key, data) {
-    throw new Error("publicEncrypt: \u8BF7\u5728\u6253\u5305\u5C42\u6539\u7528 __linCryptoAsync.rsaEncrypt");
+    throw new Error("publicEncrypt: 请在打包层改用 __linCryptoAsync.rsaEncrypt");
   }
   var constants2 = { RSA_PKCS1_PADDING: 1, RSA_NO_PADDING: 3, RSA_PKCS1_OAEP_PADDING: 4 };
   var crypto_default = {
@@ -649,7 +640,7 @@ var __linMusicSdk = (() => {
     des3EcbDecrypt
   } = globalThis.__linBlockCiphers;
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/index.js
+  // vendor/lx-kernel-desktop/utils/index.js
   var numFix = (n) => n < 10 ? "0" + n : String(n);
   var sizeFormate = (size) => {
     if (!size) return "0 B";
@@ -684,8 +675,8 @@ var __linMusicSdk = (() => {
     return m === 0 && s === 0 ? "--/--" : numFix(m) + ":" + numFix(s);
   };
   var formatPlayCount = (num) => {
-    if (num > 1e8) return String(Math.trunc(num / 1e7) / 10) + "\u4EBF";
-    if (num > 1e4) return String(Math.trunc(num / 1e3) / 10) + "\u4E07";
+    if (num > 1e8) return String(Math.trunc(num / 1e7) / 10) + "亿";
+    if (num > 1e4) return String(Math.trunc(num / 1e3) / 10) + "万";
     return String(num);
   };
   var ENTITIES = {
@@ -710,24 +701,24 @@ var __linMusicSdk = (() => {
   };
   var dateFormat2 = (time) => {
     const differ = Math.trunc((Date.now() - time) / 1e3);
-    if (differ < 60) return differ + "\u79D2\u524D";
-    if (differ < 3600) return Math.trunc(differ / 60) + "\u5206\u949F\u524D";
-    if (differ < 86400) return Math.trunc(differ / 3600) + "\u5C0F\u65F6\u524D";
+    if (differ < 60) return differ + "秒前";
+    if (differ < 3600) return Math.trunc(differ / 60) + "分钟前";
+    if (differ < 86400) return Math.trunc(differ / 3600) + "小时前";
     return dateFormat(time);
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/utils.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/utils.js
   init_process_shim();
 
-  // ../../testing/lin-android/assets/lin/musicsdk-shim/dns.js
+  // ../../assets/lin/musicsdk-shim/dns.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/shims/renderer-utils.mjs
+  // shims/renderer-utils.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/utils.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/utils.js
   var toMD5 = (str) => crypto_default.createHash("md5").update(str).digest("hex");
-  var formatSingerName = (singers, nameKey = "name", join = "\u3001") => {
+  var formatSingerName = (singers, nameKey = "name", join = "、") => {
     if (Array.isArray(singers)) {
       const singer = [];
       singers.forEach((item) => {
@@ -740,8 +731,8 @@ var __linMusicSdk = (() => {
     return decodeName(String(singers ?? ""));
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/leaderboard.js
-  var boardList = [{ id: "kg__8888", name: "TOP500", bangid: "8888" }, { id: "kg__6666", name: "\u98D9\u5347\u699C", bangid: "6666" }, { id: "kg__59703", name: "\u8702\u9E1F\u6D41\u884C\u97F3\u4E50\u699C", bangid: "59703" }, { id: "kg__52144", name: "\u6296\u97F3\u70ED\u6B4C\u699C", bangid: "52144" }, { id: "kg__52767", name: "\u5FEB\u624B\u70ED\u6B4C\u699C", bangid: "52767" }, { id: "kg__24971", name: "DJ\u70ED\u6B4C\u699C", bangid: "24971" }, { id: "kg__23784", name: "\u7F51\u7EDC\u7EA2\u6B4C\u699C", bangid: "23784" }, { id: "kg__44412", name: "\u8BF4\u5531\u5148\u950B\u699C", bangid: "44412" }, { id: "kg__31308", name: "\u5185\u5730\u699C", bangid: "31308" }, { id: "kg__33160", name: "\u7535\u97F3\u699C", bangid: "33160" }, { id: "kg__31313", name: "\u9999\u6E2F\u5730\u533A\u699C", bangid: "31313" }, { id: "kg__51341", name: "\u6C11\u8C23\u699C", bangid: "51341" }, { id: "kg__54848", name: "\u53F0\u6E7E\u5730\u533A\u699C", bangid: "54848" }, { id: "kg__31310", name: "\u6B27\u7F8E\u699C", bangid: "31310" }, { id: "kg__33162", name: "ACG\u65B0\u6B4C\u699C", bangid: "33162" }, { id: "kg__31311", name: "\u97E9\u56FD\u699C", bangid: "31311" }, { id: "kg__31312", name: "\u65E5\u672C\u699C", bangid: "31312" }, { id: "kg__49225", name: "80\u540E\u70ED\u6B4C\u699C", bangid: "49225" }, { id: "kg__49223", name: "90\u540E\u70ED\u6B4C\u699C", bangid: "49223" }, { id: "kg__49224", name: "00\u540E\u70ED\u6B4C\u699C", bangid: "49224" }, { id: "kg__33165", name: "\u7CA4\u8BED\u91D1\u66F2\u699C", bangid: "33165" }, { id: "kg__33166", name: "\u6B27\u7F8E\u91D1\u66F2\u699C", bangid: "33166" }, { id: "kg__33163", name: "\u5F71\u89C6\u91D1\u66F2\u699C", bangid: "33163" }, { id: "kg__51340", name: "\u4F24\u611F\u699C", bangid: "51340" }, { id: "kg__35811", name: "\u4F1A\u5458\u4E13\u4EAB\u699C", bangid: "35811" }, { id: "kg__37361", name: "\u96F7\u8FBE\u699C", bangid: "37361" }, { id: "kg__21101", name: "\u5206\u4EAB\u699C", bangid: "21101" }, { id: "kg__46910", name: "\u7EFC\u827A\u65B0\u6B4C\u699C", bangid: "46910" }, { id: "kg__30972", name: "\u9177\u72D7\u97F3\u4E50\u4EBA\u539F\u521B\u699C", bangid: "30972" }, { id: "kg__60170", name: "\u95FD\u5357\u8BED\u699C", bangid: "60170" }, { id: "kg__65234", name: "\u513F\u6B4C\u699C", bangid: "65234" }, { id: "kg__4681", name: "\u7F8E\u56FDBillBoard\u699C", bangid: "4681" }, { id: "kg__25028", name: "Beatport\u7535\u5B50\u821E\u66F2\u699C", bangid: "25028" }, { id: "kg__4680", name: "\u82F1\u56FD\u5355\u66F2\u699C", bangid: "4680" }, { id: "kg__38623", name: "\u97E9\u56FDMelon\u97F3\u4E50\u699C", bangid: "38623" }, { id: "kg__42807", name: "joox\u672C\u5730\u70ED\u6B4C\u699C", bangid: "42807" }, { id: "kg__36107", name: "\u5C0F\u8BED\u79CD\u70ED\u6B4C\u699C", bangid: "36107" }, { id: "kg__4673", name: "\u65E5\u672C\u516C\u4FE1\u699C", bangid: "4673" }, { id: "kg__46868", name: "\u65E5\u672CSPACE SHOWER\u699C", bangid: "46868" }, { id: "kg__42808", name: "KKBOX\u98CE\u4E91\u699C", bangid: "42808" }, { id: "kg__60171", name: "\u8D8A\u5357\u8BED\u699C", bangid: "60171" }, { id: "kg__60172", name: "\u6CF0\u8BED\u699C", bangid: "60172" }, { id: "kg__59895", name: "R&B\u699C", bangid: "59895" }, { id: "kg__59896", name: "\u6447\u6EDA\u699C", bangid: "59896" }, { id: "kg__59897", name: "\u7235\u58EB\u699C", bangid: "59897" }, { id: "kg__59898", name: "\u4E61\u6751\u97F3\u4E50\u699C", bangid: "59898" }, { id: "kg__59900", name: "\u7EAF\u97F3\u4E50\u699C", bangid: "59900" }, { id: "kg__59899", name: "\u53E4\u5178\u699C", bangid: "59899" }, { id: "kg__22603", name: "5sing\u97F3\u4E50\u699C", bangid: "22603" }, { id: "kg__21335", name: "\u7E41\u661F\u97F3\u4E50\u699C", bangid: "21335" }, { id: "kg__33161", name: "\u53E4\u98CE\u65B0\u6B4C\u699C", bangid: "33161" }];
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/leaderboard.js
+  var boardList = [{ id: "kg__8888", name: "TOP500", bangid: "8888" }, { id: "kg__6666", name: "飙升榜", bangid: "6666" }, { id: "kg__59703", name: "蜂鸟流行音乐榜", bangid: "59703" }, { id: "kg__52144", name: "抖音热歌榜", bangid: "52144" }, { id: "kg__52767", name: "快手热歌榜", bangid: "52767" }, { id: "kg__24971", name: "DJ热歌榜", bangid: "24971" }, { id: "kg__23784", name: "网络红歌榜", bangid: "23784" }, { id: "kg__44412", name: "说唱先锋榜", bangid: "44412" }, { id: "kg__31308", name: "内地榜", bangid: "31308" }, { id: "kg__33160", name: "电音榜", bangid: "33160" }, { id: "kg__31313", name: "香港地区榜", bangid: "31313" }, { id: "kg__51341", name: "民谣榜", bangid: "51341" }, { id: "kg__54848", name: "台湾地区榜", bangid: "54848" }, { id: "kg__31310", name: "欧美榜", bangid: "31310" }, { id: "kg__33162", name: "ACG新歌榜", bangid: "33162" }, { id: "kg__31311", name: "韩国榜", bangid: "31311" }, { id: "kg__31312", name: "日本榜", bangid: "31312" }, { id: "kg__49225", name: "80后热歌榜", bangid: "49225" }, { id: "kg__49223", name: "90后热歌榜", bangid: "49223" }, { id: "kg__49224", name: "00后热歌榜", bangid: "49224" }, { id: "kg__33165", name: "粤语金曲榜", bangid: "33165" }, { id: "kg__33166", name: "欧美金曲榜", bangid: "33166" }, { id: "kg__33163", name: "影视金曲榜", bangid: "33163" }, { id: "kg__51340", name: "伤感榜", bangid: "51340" }, { id: "kg__35811", name: "会员专享榜", bangid: "35811" }, { id: "kg__37361", name: "雷达榜", bangid: "37361" }, { id: "kg__21101", name: "分享榜", bangid: "21101" }, { id: "kg__46910", name: "综艺新歌榜", bangid: "46910" }, { id: "kg__30972", name: "酷狗音乐人原创榜", bangid: "30972" }, { id: "kg__60170", name: "闽南语榜", bangid: "60170" }, { id: "kg__65234", name: "儿歌榜", bangid: "65234" }, { id: "kg__4681", name: "美国BillBoard榜", bangid: "4681" }, { id: "kg__25028", name: "Beatport电子舞曲榜", bangid: "25028" }, { id: "kg__4680", name: "英国单曲榜", bangid: "4680" }, { id: "kg__38623", name: "韩国Melon音乐榜", bangid: "38623" }, { id: "kg__42807", name: "joox本地热歌榜", bangid: "42807" }, { id: "kg__36107", name: "小语种热歌榜", bangid: "36107" }, { id: "kg__4673", name: "日本公信榜", bangid: "4673" }, { id: "kg__46868", name: "日本SPACE SHOWER榜", bangid: "46868" }, { id: "kg__42808", name: "KKBOX风云榜", bangid: "42808" }, { id: "kg__60171", name: "越南语榜", bangid: "60171" }, { id: "kg__60172", name: "泰语榜", bangid: "60172" }, { id: "kg__59895", name: "R&B榜", bangid: "59895" }, { id: "kg__59896", name: "摇滚榜", bangid: "59896" }, { id: "kg__59897", name: "爵士榜", bangid: "59897" }, { id: "kg__59898", name: "乡村音乐榜", bangid: "59898" }, { id: "kg__59900", name: "纯音乐榜", bangid: "59900" }, { id: "kg__59899", name: "古典榜", bangid: "59899" }, { id: "kg__22603", name: "5sing音乐榜", bangid: "22603" }, { id: "kg__21335", name: "繁星音乐榜", bangid: "21335" }, { id: "kg__33161", name: "古风新歌榜", bangid: "33161" }];
   var leaderboard_default = {
     listDetailLimit: 100,
     list: [
@@ -752,52 +743,52 @@ var __linMusicSdk = (() => {
       },
       {
         id: "kgwlhgb",
-        name: "\u7F51\u7EDC\u699C",
+        name: "网络榜",
         bangid: "23784"
       },
       {
         id: "kgbsb",
-        name: "\u98D9\u5347\u699C",
+        name: "飙升榜",
         bangid: "6666"
       },
       {
         id: "kgfxb",
-        name: "\u5206\u4EAB\u699C",
+        name: "分享榜",
         bangid: "21101"
       },
       {
         id: "kgcyyb",
-        name: "\u7EAF\u97F3\u4E50\u699C",
+        name: "纯音乐榜",
         bangid: "33164"
       },
       {
         id: "kggfjqb",
-        name: "\u53E4\u98CE\u699C",
+        name: "古风榜",
         bangid: "33161"
       },
       {
         id: "kgyyjqb",
-        name: "\u7CA4\u8BED\u699C",
+        name: "粤语榜",
         bangid: "33165"
       },
       {
         id: "kgomjqb",
-        name: "\u6B27\u7F8E\u699C",
+        name: "欧美榜",
         bangid: "33166"
       },
       {
         id: "kgdyrgb",
-        name: "\u7535\u97F3\u699C",
+        name: "电音榜",
         bangid: "33160"
       },
       {
         id: "kgjdrgb",
-        name: "DJ\u70ED\u6B4C\u699C",
+        name: "DJ热歌榜",
         bangid: "24971"
       },
       {
         id: "kghyxgb",
-        name: "\u534E\u8BED\u65B0\u6B4C\u699C",
+        name: "华语新歌榜",
         bangid: "31308"
       }
     ],
@@ -825,7 +816,7 @@ var __linMusicSdk = (() => {
       singers.forEach((singer) => {
         arr.push(singer.author_name);
       });
-      return arr.join("\u3001");
+      return arr.join("、");
     },
     filterData(rawList) {
       return rawList.map((item) => {
@@ -922,10 +913,10 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/api-source.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/api-source.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/api-source-info.ts
+  // vendor/lx-kernel-desktop/utils/musicSdk/api-source-info.ts
   init_process_shim();
   var sources = [
     // {
@@ -952,12 +943,12 @@ var __linMusicSdk = (() => {
   ];
   var api_source_info_default = sources;
 
-  // ../../testing/lx-adapter/shims/renderer-store.mjs
+  // shims/renderer-store.js
   init_process_shim();
   var apiSource = { value: "kg" };
   var userApi = { apis: {}, status: false, message: "" };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/api-source.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/api-source.js
   var allApi = {
     // temp_kw: api_temp_kw,
     // // test_bd: api_test_bd,
@@ -983,11 +974,11 @@ var __linMusicSdk = (() => {
     throw new Error("Api is not found");
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/songList.js
   init_process_shim();
   var import_infSign = __toESM(require_infSign_min());
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/util.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/util.js
   init_process_shim();
   var signatureParams = (params, platform = "android", body = "") => {
     let keyparam = "OIlwieks28dk2k092lksi2UIkp";
@@ -998,7 +989,7 @@ var __linMusicSdk = (() => {
     return toMD5(sign_params);
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/songList.js
   var handleSignature = (id, page, limit) => new Promise((resolve, reject) => {
     (0, import_infSign.default)({ appid: 1058, type: 0, module: "playlist", page, pagesize: limit, specialid: id }, null, {
       useH5: true,
@@ -1020,23 +1011,23 @@ var __linMusicSdk = (() => {
     },
     sortList: [
       {
-        name: "\u63A8\u8350",
+        name: "推荐",
         id: "5"
       },
       {
-        name: "\u6700\u70ED",
+        name: "最热",
         id: "6"
       },
       {
-        name: "\u6700\u65B0",
+        name: "最新",
         id: "7"
       },
       {
-        name: "\u70ED\u85CF",
+        name: "热藏",
         id: "3"
       },
       {
-        name: "\u98D9\u5347",
+        name: "飙升",
         id: "8"
       }
     ],
@@ -1936,7 +1927,7 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/musicSearch.js
   init_process_shim();
   var musicSearch_default = {
     limit: 30,
@@ -2039,7 +2030,7 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/pic.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/pic.js
   init_process_shim();
   var pic_default = {
     getPic(songInfo) {
@@ -2076,7 +2067,7 @@ var __linMusicSdk = (() => {
         }
       );
       return requestObj.promise.then(({ body }) => {
-        if (body.error_code !== 0) return Promise.reject(new Error("\u56FE\u7247\u83B7\u53D6\u5931\u8D25"));
+        if (body.error_code !== 0) return Promise.reject(new Error("图片获取失败"));
         let info = body.data[0].info;
         const img = info.imgsize ? info.image.replace("{size}", info.imgsize[0]) : info.image;
         if (!img) return Promise.reject(new Error("Pic get failed"));
@@ -2085,74 +2076,114 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/lyric.js
   init_process_shim();
 
-  // ../../testing/lin-android/assets/lin/musicsdk-shim/lyric-utils-kg.js
+  // ../../assets/lin/musicsdk-shim/lyric-utils-kg.js
   init_process_shim();
-  // [XY-REAL] KRC 解码：逐行移植自 lx-music-desktop src/common/utils/lyricUtils/kg.js
-  // 上一版这里是 throw 占位，导致所有歌都没有歌词。算法与原版逐字节等价。
-  const __krcEncKey = Buffer.from([
-    0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2,
-    0x6e, 0x69,
-  ], 'binary');
-  const __krcNames = {
-    '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>',
-    '&quot;': '"', '&apos;': "'", '&#039;': "'",
+  var enc_key = new Uint8Array([
+    64,
+    71,
+    97,
+    119,
+    94,
+    50,
+    116,
+    71,
+    81,
+    54,
+    49,
+    45,
+    206,
+    210,
+    110,
+    105
+  ]);
+  var encodeNames = {
+    "&nbsp;": " ",
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&apos;": "'",
+    "&#039;": "'"
   };
-  const __krcDecodeName = (str = '') =>
-    str.replace(/(?:&amp;|&lt;|&gt;|&quot;|&apos;|&#039;|&nbsp;)/gm, s => __krcNames[s]) ?? '';
-  const __krcParse = str => {
-    str = str.replace(/\r/g, '');
-    const headExp = /^.*\[id:\$\w+\]\n/;
-    if (headExp.test(str)) str = str.replace(headExp, '');
+  var decodeName2 = (str = "") => str?.replace(
+    /(?:&amp;|&lt;|&gt;|&quot;|&apos;|&#039;|&nbsp;)/gm,
+    (s) => encodeNames[s]
+  ) ?? "";
+  function base64ToBytes(str) {
+    const bin = atob(str);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function bytesToStr(bytes) {
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  var headExp = /^.*\[id:\$\w+\]\n/;
+  var parseLyric = (str) => {
+    str = str.replace(/\r/g, "");
+    if (headExp.test(str)) str = str.replace(headExp, "");
     const trans = str.match(/\[language:([\w=\\/+]+)\]/);
-    let lyric, rlyric, tlyric;
+    let lyric;
+    let rlyric;
+    let tlyric;
     if (trans) {
-      str = str.replace(/\[language:[\w=\\/+]+\]\n/, '');
-      const json = JSON.parse(Buffer.from(trans[1], 'base64').toString());
+      str = str.replace(/\[language:[\w=\\/+]+\]\n/, "");
+      const json = JSON.parse(bytesToStr(base64ToBytes(trans[1])));
       for (const item of json.content) {
-        if (item.type === 0) rlyric = item.lyricContent;
-        else if (item.type === 1) tlyric = item.lyricContent;
+        switch (item.type) {
+          case 0:
+            rlyric = item.lyricContent;
+            break;
+          case 1:
+            tlyric = item.lyricContent;
+            break;
+        }
       }
     }
     let i = 0;
-    let lxlyric = str.replace(/\[((\d+),\d+)\].*/g, s => {
-      const result = s.match(/\[((\d+),\d+)\].*/);
+    let lxlyric = str.replace(/\[((\d+),\d+)\].*/g, (str2) => {
+      const result = str2.match(/\[((\d+),\d+)\].*/);
       let time = parseInt(result[2]);
-      const ms = (time % 1000).toString().padStart(3, '0');
-      time /= 1000;
-      const mm = parseInt(time / 60).toString().padStart(2, '0');
+      const ms = (time % 1e3).toString().padStart(3, "0");
+      time /= 1e3;
+      const m = parseInt(time / 60).toString().padStart(2, "0");
       time %= 60;
-      const ss = parseInt(time).toString().padStart(2, '0');
-      time = mm + ':' + ss + '.' + ms;
-      if (rlyric) rlyric[i] = '[' + time + ']' + (rlyric[i]?.join('') ?? '');
-      if (tlyric) tlyric[i] = '[' + time + ']' + (tlyric[i]?.join('') ?? '');
+      const s = parseInt(time).toString().padStart(2, "0");
+      time = m + ":" + s + "." + ms;
+      if (rlyric) rlyric[i] = "[" + time + "]" + (rlyric[i]?.join("") ?? "");
+      if (tlyric) tlyric[i] = "[" + time + "]" + (tlyric[i]?.join("") ?? "");
       i++;
-      return s.replace(result[1], time);
+      return str2.replace(result[1], time);
     });
-    rlyric = rlyric ? rlyric.join('\n') : '';
-    tlyric = tlyric ? tlyric.join('\n') : '';
-    lxlyric = lxlyric.replace(/<(\d+,\d+),\d+>/g, '<$1>');
-    lxlyric = __krcDecodeName(lxlyric);
-    lyric = lxlyric.replace(/<\d+,\d+>/g, '');
-    rlyric = __krcDecodeName(rlyric);
-    tlyric = __krcDecodeName(tlyric);
+    rlyric = rlyric ? rlyric.join("\n") : "";
+    tlyric = tlyric ? tlyric.join("\n") : "";
+    lxlyric = lxlyric.replace(/<(\d+,\d+),\d+>/g, "<$1>");
+    lxlyric = decodeName2(lxlyric);
+    lyric = lxlyric.replace(/<\d+,\d+>/g, "");
+    rlyric = decodeName2(rlyric);
+    tlyric = decodeName2(tlyric);
     return { lyric, tlyric, rlyric, lxlyric };
   };
-  function decodeKrc(data) {
+  function inflateAsync(bytes) {
     return new Promise((resolve, reject) => {
-      if (!data || !data.length) return reject(new Error('decodeKrc: empty'));
-      const buf = Buffer.from(data, 'base64').subarray(4);
-      for (let i = 0, len = buf.length; i < len; i++) buf[i] = buf[i] ^ __krcEncKey[i % 16];
-      inflate(buf, (err, out) => {
-        if (err) return reject(err);
-        try { resolve(__krcParse(out.toString())); } catch (e) { reject(e); }
-      });
+      inflate(bytes, (err, out) => err ? reject(err) : resolve(out));
     });
   }
+  var decodeKrc = async (data) => {
+    if (!data || !data.length) throw new Error("decodeKrc: 空数据");
+    const buf = base64ToBytes(data).subarray(4);
+    for (let i = 0, len = buf.length; i < len; i++) {
+      buf[i] = buf[i] ^ enc_key[i % 16];
+    }
+    const out = await inflateAsync(buf);
+    const bytes = out instanceof Uint8Array ? out : new Uint8Array(out);
+    return parseLyric(bytesToStr(bytes));
+  };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/lyric.js
   var lyric_default = {
     getIntv(interval) {
       if (!interval) return 0;
@@ -2197,7 +2228,7 @@ var __linMusicSdk = (() => {
       });
       requestObj.promise = requestObj.promise.then(({ body, statusCode }) => {
         if (statusCode !== 200) {
-          if (tryNum > 5) return Promise.reject(new Error("\u6B4C\u8BCD\u83B7\u53D6\u5931\u8D25"));
+          if (tryNum > 5) return Promise.reject(new Error("歌词获取失败"));
           let tryRequestObj = this.searchLyric(name, hash, time, ++tryNum);
           requestObj.cancelHttp = tryRequestObj.cancelHttp.bind(tryRequestObj);
           return tryRequestObj.promise;
@@ -2220,7 +2251,7 @@ var __linMusicSdk = (() => {
       });
       requestObj.promise = requestObj.promise.then(({ body, statusCode }) => {
         if (statusCode !== 200) {
-          if (tryNum > 5) return Promise.reject(new Error("\u6B4C\u8BCD\u83B7\u53D6\u5931\u8D25"));
+          if (tryNum > 5) return Promise.reject(new Error("歌词获取失败"));
           let tryRequestObj = this.getLyric(id, accessKey, fmt, ++tryNum);
           requestObj.cancelHttp = tryRequestObj.cancelHttp.bind(tryRequestObj);
           return tryRequestObj.promise;
@@ -2236,7 +2267,7 @@ var __linMusicSdk = (() => {
               lxlyric: ""
             };
           default:
-            return Promise.reject(new Error(`\u672A\u77E5\u6B4C\u8BCD\u683C\u5F0F: ${body.fmt}`));
+            return Promise.reject(new Error(`未知歌词格式: ${body.fmt}`));
         }
       });
       return requestObj;
@@ -2253,7 +2284,7 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/hotSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/hotSearch.js
   init_process_shim();
   var hotSearch_default = {
     _requestObj: null,
@@ -2272,7 +2303,7 @@ var __linMusicSdk = (() => {
         }
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.errcode !== 0) throw new Error("\u83B7\u53D6\u70ED\u641C\u8BCD\u5931\u8D25");
+      if (statusCode != 200 || body.errcode !== 0) throw new Error("获取热搜词失败");
       return { source: "kg", list: this.filterList(body.data.list) };
     },
     filterList(rawList) {
@@ -2284,7 +2315,7 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/comment.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/comment.js
   init_process_shim();
   var comment_default = {
     _requestObj: null,
@@ -2299,7 +2330,7 @@ var __linMusicSdk = (() => {
         }
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.err_code !== 0) throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.err_code !== 0) throw new Error("获取评论失败");
       const total = body.count ?? 0;
       return { source: "kg", comments: this.filterComment(body.list || []), total, page, limit, maxPage: Math.ceil(total / limit) || 1 };
     },
@@ -2313,7 +2344,7 @@ var __linMusicSdk = (() => {
         }
       });
       const { body, statusCode } = await _requestObj2.promise;
-      if (statusCode != 200 || body.err_code !== 0) throw new Error("\u83B7\u53D6\u70ED\u95E8\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.err_code !== 0) throw new Error("获取热门评论失败");
       const total = body.count ?? 0;
       return { source: "kg", comments: this.filterComment(body.list || []), total, page, limit, maxPage: Math.ceil(total / limit) || 1 };
     },
@@ -2326,7 +2357,7 @@ var __linMusicSdk = (() => {
         }
       });
       const { body, statusCode } = await _requestObj2.promise;
-      if (statusCode != 200 || body.err_code !== 0) throw new Error("\u83B7\u53D6\u56DE\u590D\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.err_code !== 0) throw new Error("获取回复评论失败");
       return { source: "kg", comments: this.filterComment(body.list || []) };
     },
     replaceAt(raw, atList) {
@@ -2366,7 +2397,7 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kg/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kg/index.js
   var kg = {
     // tipSearch,
     leaderboard: leaderboard_default,
@@ -2395,10 +2426,10 @@ var __linMusicSdk = (() => {
   };
   var kg_default = kg;
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/index.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/tipSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/tipSearch.js
   init_process_shim();
   var tipSearch_default = {
     regExps: {
@@ -2411,7 +2442,7 @@ var __linMusicSdk = (() => {
         Referer: "http://www.kuwo.cn/"
       });
       return this.requestObj.promise.then(({ body, statusCode }) => {
-        if (statusCode != 200 || !body.WORDITEMS) return Promise.reject(new Error("\u8BF7\u6C42\u5931\u8D25"));
+        if (statusCode != 200 || !body.WORDITEMS) return Promise.reject(new Error("请求失败"));
         return body.WORDITEMS;
       });
     },
@@ -2426,10 +2457,10 @@ var __linMusicSdk = (() => {
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/musicSearch.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/util.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/util.js
   init_process_shim();
   var handleInflate = async (data) => {
     return new Promise((resolve, reject) => {
@@ -2466,7 +2497,7 @@ var __linMusicSdk = (() => {
   var objStr2JSON = (str) => {
     return JSON.parse(str.replace(/('(?=(,\s*')))|('(?=:))|((?<=([:,]\s*))')|((?<={)')|('(?=}))/g, '"'));
   };
-  var formatSinger = (rawData) => rawData.replace(/&/g, "\u3001");
+  var formatSinger = (rawData) => rawData.replace(/&/g, "、");
   var lrcTools = {
     rxps: {
       wordLine: /^(\[\d{1,2}:.*\d{1,4}])\s*(\S+(?:\s+\S+)*)?\s*/,
@@ -2587,7 +2618,7 @@ ${lrcs}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/musicSearch.js
   var musicSearch_default2 = {
     regExps: {
       mInfo: /level:(\w+),bitrate:(\d+),format:(\w+),size:([\w.]+)/
@@ -2695,9 +2726,9 @@ ${lrcs}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/leaderboard.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/leaderboard.js
   init_process_shim();
-  var boardList2 = [{ id: "kw__93", name: "\u98D9\u5347\u699C", bangid: "93" }, { id: "kw__17", name: "\u65B0\u6B4C\u699C", bangid: "17" }, { id: "kw__16", name: "\u70ED\u6B4C\u699C", bangid: "16" }, { id: "kw__158", name: "\u6296\u97F3\u70ED\u6B4C\u699C", bangid: "158" }, { id: "kw__292", name: "\u94C3\u58F0\u699C", bangid: "292" }, { id: "kw__284", name: "\u70ED\u8BC4\u699C", bangid: "284" }, { id: "kw__290", name: "ACG\u65B0\u6B4C\u699C", bangid: "290" }, { id: "kw__286", name: "\u53F0\u6E7EKKBOX\u699C", bangid: "286" }, { id: "kw__279", name: "\u51AC\u65E5\u6696\u5FC3\u699C", bangid: "279" }, { id: "kw__281", name: "\u5DF4\u58EB\u968F\u8EAB\u542C\u699C", bangid: "281" }, { id: "kw__255", name: "KTV\u70B9\u5531\u699C", bangid: "255" }, { id: "kw__280", name: "\u5BB6\u52A1\u8FDB\u884C\u66F2\u699C", bangid: "280" }, { id: "kw__282", name: "\u71AC\u591C\u4FEE\u4ED9\u699C", bangid: "282" }, { id: "kw__283", name: "\u6795\u8FB9\u8F7B\u97F3\u4E50\u699C", bangid: "283" }, { id: "kw__278", name: "\u53E4\u98CE\u97F3\u4E50\u699C", bangid: "278" }, { id: "kw__264", name: "Vlog\u97F3\u4E50\u699C", bangid: "264" }, { id: "kw__242", name: "\u7535\u97F3\u699C", bangid: "242" }, { id: "kw__187", name: "\u6D41\u884C\u8D8B\u52BF\u699C", bangid: "187" }, { id: "kw__204", name: "\u73B0\u573A\u97F3\u4E50\u699C", bangid: "204" }, { id: "kw__186", name: "ACG\u795E\u66F2\u699C", bangid: "186" }, { id: "kw__185", name: "\u6700\u5F3A\u7FFB\u5531\u699C", bangid: "185" }, { id: "kw__26", name: "\u7ECF\u5178\u6000\u65E7\u699C", bangid: "26" }, { id: "kw__104", name: "\u534E\u8BED\u699C", bangid: "104" }, { id: "kw__182", name: "\u7CA4\u8BED\u699C", bangid: "182" }, { id: "kw__22", name: "\u6B27\u7F8E\u699C", bangid: "22" }, { id: "kw__184", name: "\u97E9\u8BED\u699C", bangid: "184" }, { id: "kw__183", name: "\u65E5\u8BED\u699C", bangid: "183" }, { id: "kw__145", name: "\u4F1A\u5458\u7545\u542C\u699C", bangid: "145" }, { id: "kw__153", name: "\u7F51\u7EA2\u65B0\u6B4C\u699C", bangid: "153" }, { id: "kw__64", name: "\u5F71\u89C6\u91D1\u66F2\u699C", bangid: "64" }, { id: "kw__176", name: "DJ\u55E8\u6B4C\u699C", bangid: "176" }, { id: "kw__106", name: "\u771F\u58F0\u97F3", bangid: "106" }, { id: "kw__12", name: "Billboard\u699C", bangid: "12" }, { id: "kw__49", name: "iTunes\u97F3\u4E50\u699C", bangid: "49" }, { id: "kw__180", name: "beatport\u7535\u97F3\u699C", bangid: "180" }, { id: "kw__13", name: "\u82F1\u56FDUK\u699C", bangid: "13" }, { id: "kw__164", name: "\u767E\u5927DJ\u699C", bangid: "164" }, { id: "kw__246", name: "YouTube\u97F3\u4E50\u6392\u884C\u699C", bangid: "246" }, { id: "kw__265", name: "\u97E9\u56FDGenie\u699C", bangid: "265" }, { id: "kw__14", name: "\u97E9\u56FDM-net\u699C", bangid: "14" }, { id: "kw__8", name: "\u9999\u6E2F\u7535\u53F0\u699C", bangid: "8" }, { id: "kw__15", name: "\u65E5\u672C\u516C\u4FE1\u699C", bangid: "15" }, { id: "kw__151", name: "\u817E\u8BAF\u97F3\u4E50\u4EBA\u539F\u521B\u699C", bangid: "151" }];
+  var boardList2 = [{ id: "kw__93", name: "飙升榜", bangid: "93" }, { id: "kw__17", name: "新歌榜", bangid: "17" }, { id: "kw__16", name: "热歌榜", bangid: "16" }, { id: "kw__158", name: "抖音热歌榜", bangid: "158" }, { id: "kw__292", name: "铃声榜", bangid: "292" }, { id: "kw__284", name: "热评榜", bangid: "284" }, { id: "kw__290", name: "ACG新歌榜", bangid: "290" }, { id: "kw__286", name: "台湾KKBOX榜", bangid: "286" }, { id: "kw__279", name: "冬日暖心榜", bangid: "279" }, { id: "kw__281", name: "巴士随身听榜", bangid: "281" }, { id: "kw__255", name: "KTV点唱榜", bangid: "255" }, { id: "kw__280", name: "家务进行曲榜", bangid: "280" }, { id: "kw__282", name: "熬夜修仙榜", bangid: "282" }, { id: "kw__283", name: "枕边轻音乐榜", bangid: "283" }, { id: "kw__278", name: "古风音乐榜", bangid: "278" }, { id: "kw__264", name: "Vlog音乐榜", bangid: "264" }, { id: "kw__242", name: "电音榜", bangid: "242" }, { id: "kw__187", name: "流行趋势榜", bangid: "187" }, { id: "kw__204", name: "现场音乐榜", bangid: "204" }, { id: "kw__186", name: "ACG神曲榜", bangid: "186" }, { id: "kw__185", name: "最强翻唱榜", bangid: "185" }, { id: "kw__26", name: "经典怀旧榜", bangid: "26" }, { id: "kw__104", name: "华语榜", bangid: "104" }, { id: "kw__182", name: "粤语榜", bangid: "182" }, { id: "kw__22", name: "欧美榜", bangid: "22" }, { id: "kw__184", name: "韩语榜", bangid: "184" }, { id: "kw__183", name: "日语榜", bangid: "183" }, { id: "kw__145", name: "会员畅听榜", bangid: "145" }, { id: "kw__153", name: "网红新歌榜", bangid: "153" }, { id: "kw__64", name: "影视金曲榜", bangid: "64" }, { id: "kw__176", name: "DJ嗨歌榜", bangid: "176" }, { id: "kw__106", name: "真声音", bangid: "106" }, { id: "kw__12", name: "Billboard榜", bangid: "12" }, { id: "kw__49", name: "iTunes音乐榜", bangid: "49" }, { id: "kw__180", name: "beatport电音榜", bangid: "180" }, { id: "kw__13", name: "英国UK榜", bangid: "13" }, { id: "kw__164", name: "百大DJ榜", bangid: "164" }, { id: "kw__246", name: "YouTube音乐排行榜", bangid: "246" }, { id: "kw__265", name: "韩国Genie榜", bangid: "265" }, { id: "kw__14", name: "韩国M-net榜", bangid: "14" }, { id: "kw__8", name: "香港电台榜", bangid: "8" }, { id: "kw__15", name: "日本公信榜", bangid: "15" }, { id: "kw__151", name: "腾讯音乐人原创榜", bangid: "151" }];
   var sortQualityArray = (array) => {
     const qualityMap = {
       flac24bit: 4,
@@ -2722,57 +2753,57 @@ ${lrcs}`;
     list: [
       {
         id: "kwbiaosb",
-        name: "\u98D9\u5347\u699C",
+        name: "飙升榜",
         bangid: 93
       },
       {
         id: "kwregb",
-        name: "\u70ED\u6B4C\u699C",
+        name: "热歌榜",
         bangid: 16
       },
       {
         id: "kwhuiyb",
-        name: "\u4F1A\u5458\u699C",
+        name: "会员榜",
         bangid: 145
       },
       {
         id: "kwdouyb",
-        name: "\u6296\u97F3\u699C",
+        name: "抖音榜",
         bangid: 158
       },
       {
         id: "kwqsb",
-        name: "\u8D8B\u52BF\u699C",
+        name: "趋势榜",
         bangid: 187
       },
       {
         id: "kwhuaijb",
-        name: "\u6000\u65E7\u699C",
+        name: "怀旧榜",
         bangid: 26
       },
       {
         id: "kwhuayb",
-        name: "\u534E\u8BED\u699C",
+        name: "华语榜",
         bangid: 104
       },
       {
         id: "kwyueyb",
-        name: "\u7CA4\u8BED\u699C",
+        name: "粤语榜",
         bangid: 182
       },
       {
         id: "kwoumb",
-        name: "\u6B27\u7F8E\u699C",
+        name: "欧美榜",
         bangid: 22
       },
       {
         id: "kwhanyb",
-        name: "\u97E9\u8BED\u699C",
+        name: "韩语榜",
         bangid: 184
       },
       {
         id: "kwriyb",
-        name: "\u65E5\u8BED\u699C",
+        name: "日语榜",
         bangid: 183
       }
     ],
@@ -2884,7 +2915,7 @@ ${lrcs}`;
     // },
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/lyric.js
   init_process_shim();
   var timeExp = /^\[([\d:.]*)\]{1}/g;
   var existTimeExp = /\[\d{1,2}:.*\d{1,4}]/;
@@ -2971,7 +3002,7 @@ ${lrcs}`;
     transformLrc(tags, lrclist) {
       return `${tags.join("\n")}
 ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
-`).join("") : "\u6682\u65E0\u6B4C\u8BCD"}`;
+`).join("") : "暂无歌词"}`;
     },
     parseLrc(lrc) {
       const lines = lrc.split(/\r\n|\r|\n/);
@@ -3045,7 +3076,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/pic.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/pic.js
   init_process_shim();
   var pic_default2 = {
     getPic({ songmid }) {
@@ -3055,10 +3086,10 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/songList.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/album.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/album.js
   init_process_shim();
   var album_default = {
     limit_list: 36,
@@ -3114,8 +3145,8 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
      * @param {*} num
      */
     formatPlayCount(num) {
-      if (num > 1e8) return parseInt(num / 1e7) / 10 + "\u4EBF";
-      if (num > 1e4) return parseInt(num / 1e3) / 10 + "\u4E07";
+      if (num > 1e8) return parseInt(num / 1e7) / 10 + "亿";
+      if (num > 1e4) return parseInt(num / 1e3) / 10 + "万";
       return num;
     },
     getAlbumListDetail(id, page, retryNum = 0) {
@@ -3171,7 +3202,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     // },
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/songList.js
   var songList_default2 = {
     _requestObj_tags: null,
     _requestObj_hotTags: null,
@@ -3181,11 +3212,11 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     successCode: 200,
     sortList: [
       {
-        name: "\u6700\u65B0",
+        name: "最新",
         id: "new"
       },
       {
-        name: "\u6700\u70ED",
+        name: "最热",
         id: "hot"
       }
     ],
@@ -3290,8 +3321,8 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
      * @param {*} num
      */
     formatPlayCount(num) {
-      if (num > 1e8) return parseInt(num / 1e7) / 10 + "\u4EBF";
-      if (num > 1e4) return parseInt(num / 1e3) / 10 + "\u4E07";
+      if (num > 1e8) return parseInt(num / 1e7) / 10 + "亿";
+      if (num > 1e4) return parseInt(num / 1e3) / 10 + "万";
       return num;
     },
     filterList(rawData) {
@@ -3419,7 +3450,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         }
         types.reverse();
         return {
-          singer: item.artists.map((s) => s.name).join("\u3001"),
+          singer: item.artists.map((s) => s.name).join("、"),
           name: item.name,
           albumName: item.album,
           albumId: item.albumId,
@@ -3467,7 +3498,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
       }).promise.catch(() => ({ code: 0 }));
       if (infoData.code != 200) return null;
       return {
-        name: infoData.data.userInfo.nickname + "\u559C\u6B22\u7684\u97F3\u4E50",
+        name: infoData.data.userInfo.nickname + "喜欢的音乐",
         img: infoData.data.userInfo.headImg,
         desc: "",
         author: infoData.data.userInfo.nickname,
@@ -3627,7 +3658,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/hotSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/hotSearch.js
   init_process_shim();
   var hotSearch_default2 = {
     _requestObj: null,
@@ -3640,7 +3671,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         }
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.status !== "ok") throw new Error("\u83B7\u53D6\u70ED\u641C\u8BCD\u5931\u8D25");
+      if (statusCode != 200 || body.status !== "ok") throw new Error("获取热搜词失败");
       return { source: "kw", list: this.filterList(body.tagvalue) };
     },
     filterList(rawList) {
@@ -3648,7 +3679,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/comment.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/comment.js
   init_process_shim();
   var comment_default2 = {
     _requestObj: null,
@@ -3661,7 +3692,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         }
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.code != "200") throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code != "200") throw new Error("获取评论失败");
       const total = body.comments_counts;
       return {
         source: "kw",
@@ -3680,7 +3711,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         }
       });
       const { body, statusCode } = await _requestObj2.promise;
-      if (statusCode != 200 || body.code != "200") throw new Error("\u83B7\u53D6\u70ED\u95E8\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code != "200") throw new Error("获取热门评论失败");
       const total = body.hot_comments_counts;
       return {
         source: "kw",
@@ -3722,7 +3753,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/kw/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/kw/index.js
   var kw = {
     _musicInfoRequestObj: null,
     _musicInfoPromiseCancelFn: null,
@@ -3794,68 +3825,68 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
   };
   var kw_default = kw;
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/index.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/leaderboard.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/leaderboard.js
   init_process_shim();
-  var boardList3 = [{ id: "tx__4", name: "\u6D41\u884C\u6307\u6570\u699C", bangid: "4" }, { id: "tx__26", name: "\u70ED\u6B4C\u699C", bangid: "26" }, { id: "tx__27", name: "\u65B0\u6B4C\u699C", bangid: "27" }, { id: "tx__62", name: "\u98D9\u5347\u699C", bangid: "62" }, { id: "tx__58", name: "\u8BF4\u5531\u699C", bangid: "58" }, { id: "tx__57", name: "\u559C\u529B\u7535\u97F3\u699C", bangid: "57" }, { id: "tx__28", name: "\u7F51\u7EDC\u6B4C\u66F2\u699C", bangid: "28" }, { id: "tx__5", name: "\u5185\u5730\u699C", bangid: "5" }, { id: "tx__3", name: "\u6B27\u7F8E\u699C", bangid: "3" }, { id: "tx__59", name: "\u9999\u6E2F\u5730\u533A\u699C", bangid: "59" }, { id: "tx__16", name: "\u97E9\u56FD\u699C", bangid: "16" }, { id: "tx__60", name: "\u6296\u5FEB\u699C", bangid: "60" }, { id: "tx__29", name: "\u5F71\u89C6\u91D1\u66F2\u699C", bangid: "29" }, { id: "tx__17", name: "\u65E5\u672C\u699C", bangid: "17" }, { id: "tx__52", name: "\u817E\u8BAF\u97F3\u4E50\u4EBA\u539F\u521B\u699C", bangid: "52" }, { id: "tx__36", name: "K\u6B4C\u91D1\u66F2\u699C", bangid: "36" }, { id: "tx__61", name: "\u53F0\u6E7E\u5730\u533A\u699C", bangid: "61" }, { id: "tx__63", name: "DJ\u821E\u66F2\u699C", bangid: "63" }, { id: "tx__64", name: "\u7EFC\u827A\u65B0\u6B4C\u699C", bangid: "64" }, { id: "tx__65", name: "\u56FD\u98CE\u70ED\u6B4C\u699C", bangid: "65" }, { id: "tx__67", name: "\u542C\u6B4C\u8BC6\u66F2\u699C", bangid: "67" }, { id: "tx__72", name: "\u52A8\u6F2B\u97F3\u4E50\u699C", bangid: "72" }, { id: "tx__73", name: "\u6E38\u620F\u97F3\u4E50\u699C", bangid: "73" }, { id: "tx__75", name: "\u6709\u58F0\u699C", bangid: "75" }, { id: "tx__131", name: "\u6821\u56ED\u97F3\u4E50\u4EBA\u6392\u884C\u699C", bangid: "131" }];
+  var boardList3 = [{ id: "tx__4", name: "流行指数榜", bangid: "4" }, { id: "tx__26", name: "热歌榜", bangid: "26" }, { id: "tx__27", name: "新歌榜", bangid: "27" }, { id: "tx__62", name: "飙升榜", bangid: "62" }, { id: "tx__58", name: "说唱榜", bangid: "58" }, { id: "tx__57", name: "喜力电音榜", bangid: "57" }, { id: "tx__28", name: "网络歌曲榜", bangid: "28" }, { id: "tx__5", name: "内地榜", bangid: "5" }, { id: "tx__3", name: "欧美榜", bangid: "3" }, { id: "tx__59", name: "香港地区榜", bangid: "59" }, { id: "tx__16", name: "韩国榜", bangid: "16" }, { id: "tx__60", name: "抖快榜", bangid: "60" }, { id: "tx__29", name: "影视金曲榜", bangid: "29" }, { id: "tx__17", name: "日本榜", bangid: "17" }, { id: "tx__52", name: "腾讯音乐人原创榜", bangid: "52" }, { id: "tx__36", name: "K歌金曲榜", bangid: "36" }, { id: "tx__61", name: "台湾地区榜", bangid: "61" }, { id: "tx__63", name: "DJ舞曲榜", bangid: "63" }, { id: "tx__64", name: "综艺新歌榜", bangid: "64" }, { id: "tx__65", name: "国风热歌榜", bangid: "65" }, { id: "tx__67", name: "听歌识曲榜", bangid: "67" }, { id: "tx__72", name: "动漫音乐榜", bangid: "72" }, { id: "tx__73", name: "游戏音乐榜", bangid: "73" }, { id: "tx__75", name: "有声榜", bangid: "75" }, { id: "tx__131", name: "校园音乐人排行榜", bangid: "131" }];
   var leaderboard_default3 = {
     limit: 300,
     list: [
       {
         id: "txlxzsb",
-        name: "\u6D41\u884C\u699C",
+        name: "流行榜",
         bangid: 4
       },
       {
         id: "txrgb",
-        name: "\u70ED\u6B4C\u699C",
+        name: "热歌榜",
         bangid: 26
       },
       {
         id: "txwlhgb",
-        name: "\u7F51\u7EDC\u699C",
+        name: "网络榜",
         bangid: 28
       },
       {
         id: "txdyb",
-        name: "\u6296\u97F3\u699C",
+        name: "抖音榜",
         bangid: 60
       },
       {
         id: "txndb",
-        name: "\u5185\u5730\u699C",
+        name: "内地榜",
         bangid: 5
       },
       {
         id: "txxgb",
-        name: "\u9999\u6E2F\u699C",
+        name: "香港榜",
         bangid: 59
       },
       {
         id: "txtwb",
-        name: "\u53F0\u6E7E\u699C",
+        name: "台湾榜",
         bangid: 61
       },
       {
         id: "txoumb",
-        name: "\u6B27\u7F8E\u699C",
+        name: "欧美榜",
         bangid: 3
       },
       {
         id: "txhgb",
-        name: "\u97E9\u56FD\u699C",
+        name: "韩国榜",
         bangid: 16
       },
       {
         id: "txrbb",
-        name: "\u65E5\u672C\u699C",
+        name: "日本榜",
         bangid: 17
       },
       {
         id: "txtybb",
-        name: "YouTube\u699C",
+        name: "YouTube榜",
         bangid: 128
       }
     ],
@@ -3943,7 +3974,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
           albumMid: item.album.mid,
           strMediaMid: item.file.media_mid,
           songmid: item.mid,
-          img: item.album.name === "" || item.album.name === "\u7A7A" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${item.album.mid}.jpg`,
+          img: item.album.name === "" || item.album.name === "空" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${item.album.mid}.jpg`,
           lrc: null,
           otherSource: null,
           types,
@@ -3973,10 +4004,10 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
       let list = [];
       for (const board of rawList) {
         if (board.id == 201) continue;
-        if (board.topTitle.startsWith("\u5DC5\u5CF0\u699C\xB7")) {
+        if (board.topTitle.startsWith("巅峰榜·")) {
           board.topTitle = board.topTitle.substring(4, board.topTitle.length);
         }
-        if (!board.topTitle.endsWith("\u699C")) board.topTitle += "\u699C";
+        if (!board.topTitle.endsWith("榜")) board.topTitle += "榜";
         list.push({
           id: "tx__" + board.id,
           name: board.topTitle,
@@ -4016,17 +4047,17 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/lyric.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/musicInfo.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/musicInfo.js
   init_process_shim();
   var getSinger = (singers) => {
     let arr = [];
     singers.forEach((singer) => {
       arr.push(singer.name);
     });
-    return arr.join("\u3001");
+    return arr.join("、");
   };
   var musicInfo_default = (songmid) => {
     const requestObj = httpFetch("https://u.y.qq.com/cgi-bin/musicu.fcg", {
@@ -4051,7 +4082,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
       }
     });
     return requestObj.promise.then(({ body }) => {
-      if (body.code != 0 || body.req.code != 0) return Promise.reject(new Error("\u83B7\u53D6\u6B4C\u66F2\u4FE1\u606F\u5931\u8D25"));
+      if (body.code != 0 || body.req.code != 0) return Promise.reject(new Error("获取歌曲信息失败"));
       const item = body.req.data.track_info;
       if (!item.file?.media_mid) return null;
       let types = [];
@@ -4102,7 +4133,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         albumMid: item.album?.mid ?? "",
         strMediaMid: item.file.media_mid,
         songmid: item.mid,
-        img: albumId === "" || albumId === "\u7A7A" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${albumId}.jpg`,
+        img: albumId === "" || albumId === "空" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${albumId}.jpg`,
         types,
         _types,
         typeUrl: {}
@@ -4110,7 +4141,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     });
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/qrcDecode.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/qrcDecode.js
   init_process_shim();
   var DES_ENCRYPT = 1;
   var DES_DECRYPT = 0;
@@ -4891,7 +4922,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/lyric.js
   var songIdMap = /* @__PURE__ */ new Map();
   var promises = /* @__PURE__ */ new Map();
   var decodeLyric2 = async (lrc, tlrc, rlrc) => ({
@@ -5120,7 +5151,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/songList.js
   init_process_shim();
   var songList_default3 = {
     _requestObj_tags: null,
@@ -5131,15 +5162,15 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     successCode: 0,
     sortList: [
       {
-        name: "\u63A8\u8350",
+        name: "推荐",
         id: -1
       },
       {
-        name: "\u6700\u70ED",
+        name: "最热",
         id: 3
       },
       {
-        name: "\u6700\u65B0",
+        name: "最新",
         id: 2
       }
     ],
@@ -5464,7 +5495,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
           albumMid: item.album.mid,
           strMediaMid: item.file.media_mid,
           songmid: item.mid,
-          img: item.album.name === "" || item.album.name === "\u7A7A" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${item.album.mid}.jpg`,
+          img: item.album.name === "" || item.album.name === "空" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${item.album.mid}.jpg`,
           lrc: null,
           otherSource: null,
           types,
@@ -5512,13 +5543,13 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/musicSearch.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/utils/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/utils/index.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/utils/crypto.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/utils/crypto.js
   init_process_shim();
   var PART_1_INDEXES = [23, 14, 6, 36, 16, 40, 7, 19];
   var PART_2_INDEXES = [16, 1, 32, 12, 19, 27, 8, 5];
@@ -5541,7 +5572,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     return `zzc${part1}${b64Part}${part2}`.toLowerCase();
   }
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/utils/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/utils/index.js
   var signRequest = async (data) => {
     const sign = await zzcSign(JSON.stringify(data));
     return httpFetch(`https://u.y.qq.com/cgi-bin/musics.fcg?sign=${sign}`, {
@@ -5553,7 +5584,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }).promise;
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/musicSearch.js
   var musicSearch_default3 = {
     limit: 50,
     total: 0,
@@ -5561,7 +5592,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     allPage: 1,
     successCode: 0,
     musicSearch(str, page, limit, retryNum = 0) {
-      if (retryNum > 5) return Promise.reject(new Error("\u641C\u7D22\u5931\u8D25"));
+      if (retryNum > 5) return Promise.reject(new Error("搜索失败"));
       const searchRequest = signRequest({
         comm: {
           _channelid: "0",
@@ -5664,7 +5695,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
           albumMid: item.album?.mid ?? "",
           strMediaMid: item.file.media_mid,
           songmid: item.mid,
-          img: albumId === "" || albumId === "\u7A7A" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${albumId}.jpg`,
+          img: albumId === "" || albumId === "空" ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : "" : `https://y.gtimg.cn/music/photo_new/T002R500x500M000${albumId}.jpg`,
           types,
           _types,
           typeUrl: {}
@@ -5690,7 +5721,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/hotSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/hotSearch.js
   init_process_shim();
   var hotSearch_default3 = {
     _requestObj: null,
@@ -5728,7 +5759,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         }
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.code !== 0) throw new Error("\u83B7\u53D6\u70ED\u641C\u8BCD\u5931\u8D25");
+      if (statusCode != 200 || body.code !== 0) throw new Error("获取热搜词失败");
       return { source: "tx", list: this.filterList(body.hotkey.data.vec_hotkey) };
     },
     filterList(rawList) {
@@ -5736,75 +5767,75 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/comment.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/comment.js
   init_process_shim();
   var emojis = {
-    e400846: "\u{1F618}",
-    e400874: "\u{1F634}",
-    e400825: "\u{1F603}",
-    e400847: "\u{1F619}",
-    e400835: "\u{1F60D}",
-    e400873: "\u{1F633}",
-    e400836: "\u{1F60E}",
-    e400867: "\u{1F62D}",
-    e400832: "\u{1F60A}",
-    e400837: "\u{1F60F}",
-    e400875: "\u{1F62B}",
-    e400831: "\u{1F609}",
-    e400855: "\u{1F621}",
-    e400823: "\u{1F604}",
-    e400862: "\u{1F628}",
-    e400844: "\u{1F616}",
-    e400841: "\u{1F613}",
-    e400830: "\u{1F608}",
-    e400828: "\u{1F606}",
-    e400833: "\u{1F60B}",
-    e400822: "\u{1F600}",
-    e400843: "\u{1F615}",
-    e400829: "\u{1F607}",
-    e400824: "\u{1F602}",
-    e400834: "\u{1F60C}",
-    e400877: "\u{1F637}",
-    e400132: "\u{1F349}",
-    e400181: "\u{1F37A}",
-    e401067: "\u2615\uFE0F",
-    e400186: "\u{1F967}",
-    e400343: "\u{1F437}",
-    e400116: "\u{1F339}",
-    e400126: "\u{1F343}",
-    e400613: "\u{1F48B}",
-    e401236: "\u2764\uFE0F",
-    e400622: "\u{1F494}",
-    e400637: "\u{1F4A3}",
-    e400643: "\u{1F4A9}",
-    e400773: "\u{1F52A}",
-    e400102: "\u{1F31B}",
-    e401328: "\u{1F31E}",
-    e400420: "\u{1F44F}",
-    e400914: "\u{1F64C}",
-    e400408: "\u{1F44D}",
-    e400414: "\u{1F44E}",
-    e401121: "\u270B",
-    e400396: "\u{1F44B}",
-    e400384: "\u{1F449}",
-    e401115: "\u270A",
-    e400402: "\u{1F44C}",
-    e400905: "\u{1F648}",
-    e400906: "\u{1F649}",
-    e400907: "\u{1F64A}",
-    e400562: "\u{1F47B}",
-    e400932: "\u{1F64F}",
-    e400644: "\u{1F4AA}",
-    e400611: "\u{1F489}",
-    e400185: "\u{1F381}",
-    e400655: "\u{1F4B0}",
-    e400325: "\u{1F425}",
-    e400612: "\u{1F48A}",
-    e400198: "\u{1F389}",
-    e401685: "\u26A1\uFE0F",
-    e400631: "\u{1F49D}",
-    e400768: "\u{1F525}",
-    e400432: "\u{1F451}"
+    e400846: "😘",
+    e400874: "😴",
+    e400825: "😃",
+    e400847: "😙",
+    e400835: "😍",
+    e400873: "😳",
+    e400836: "😎",
+    e400867: "😭",
+    e400832: "😊",
+    e400837: "😏",
+    e400875: "😫",
+    e400831: "😉",
+    e400855: "😡",
+    e400823: "😄",
+    e400862: "😨",
+    e400844: "😖",
+    e400841: "😓",
+    e400830: "😈",
+    e400828: "😆",
+    e400833: "😋",
+    e400822: "😀",
+    e400843: "😕",
+    e400829: "😇",
+    e400824: "😂",
+    e400834: "😌",
+    e400877: "😷",
+    e400132: "🍉",
+    e400181: "🍺",
+    e401067: "☕️",
+    e400186: "🥧",
+    e400343: "🐷",
+    e400116: "🌹",
+    e400126: "🍃",
+    e400613: "💋",
+    e401236: "❤️",
+    e400622: "💔",
+    e400637: "💣",
+    e400643: "💩",
+    e400773: "🔪",
+    e400102: "🌛",
+    e401328: "🌞",
+    e400420: "👏",
+    e400914: "🙌",
+    e400408: "👍",
+    e400414: "👎",
+    e401121: "✋",
+    e400396: "👋",
+    e400384: "👉",
+    e401115: "✊",
+    e400402: "👌",
+    e400905: "🙈",
+    e400906: "🙉",
+    e400907: "🙊",
+    e400562: "👻",
+    e400932: "🙏",
+    e400644: "💪",
+    e400611: "💉",
+    e400185: "🎁",
+    e400655: "💰",
+    e400325: "🐥",
+    e400612: "💊",
+    e400198: "🎉",
+    e401685: "⚡️",
+    e400631: "💝",
+    e400768: "🔥",
+    e400432: "👑"
   };
   var songIdMap2 = /* @__PURE__ */ new Map();
   var promises2 = /* @__PURE__ */ new Map();
@@ -5844,7 +5875,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         }
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.code !== 0) throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code !== 0) throw new Error("获取评论失败");
       const comment = body.comment;
       return {
         source: "tx",
@@ -5894,7 +5925,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         }
       });
       const { body, statusCode } = await _requestObj2.promise;
-      if (statusCode != 200 || body.code !== 0 || body.req.code !== 0) throw new Error("\u83B7\u53D6\u70ED\u95E8\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code !== 0 || body.req.code !== 0) throw new Error("获取热门评论失败");
       const comment = body.req.data.CommentList;
       return {
         source: "tx",
@@ -5988,7 +6019,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/tx/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/tx/index.js
   var tx = {
     // tipSearch,
     leaderboard: leaderboard_default3,
@@ -6011,13 +6042,13 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
   };
   var tx_default = tx;
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/index.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/leaderboard.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/leaderboard.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/utils/crypto.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/utils/crypto.js
   init_process_shim();
   var iv = Buffer.from("0102030405060708");
   var presetKey = Buffer.from("0CoJUm6Qyw8W8jud");
@@ -6057,7 +6088,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     };
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/musicDetail.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/musicDetail.js
   init_process_shim();
   var musicDetail_default = {
     getSinger(singers) {
@@ -6065,7 +6096,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
       singers?.forEach((singer) => {
         arr.push(singer.name);
       });
-      return arr.join("\u3001");
+      return arr.join("、");
     },
     filterList({ songs, privileges }) {
       const list = [];
@@ -6155,107 +6186,107 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
         })
       });
       const { body, statusCode } = await requestObj.promise;
-      if (statusCode != 200 || body.code !== 200) throw new Error("\u83B7\u53D6\u6B4C\u66F2\u8BE6\u60C5\u5931\u8D25");
+      if (statusCode != 200 || body.code !== 200) throw new Error("获取歌曲详情失败");
       return { source: "wy", list: this.filterList(body) };
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/leaderboard.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/leaderboard.js
   var topList = [
-    { id: "wy__19723756", name: "\u98D9\u5347\u699C", bangid: "19723756" },
-    { id: "wy__3779629", name: "\u65B0\u6B4C\u699C", bangid: "3779629" },
-    { id: "wy__2884035", name: "\u539F\u521B\u699C", bangid: "2884035" },
-    { id: "wy__3778678", name: "\u70ED\u6B4C\u699C", bangid: "3778678" },
-    { id: "wy__991319590", name: "\u8BF4\u5531\u699C", bangid: "991319590" },
-    { id: "wy__71384707", name: "\u53E4\u5178\u699C", bangid: "71384707" },
-    { id: "wy__1978921795", name: "\u7535\u97F3\u699C", bangid: "1978921795" },
-    { id: "wy__5453912201", name: "\u9ED1\u80F6VIP\u7231\u542C\u699C", bangid: "5453912201" },
-    { id: "wy__71385702", name: "ACG\u699C", bangid: "71385702" },
-    { id: "wy__745956260", name: "\u97E9\u8BED\u699C", bangid: "745956260" },
-    { id: "wy__10520166", name: "\u56FD\u7535\u699C", bangid: "10520166" },
-    { id: "wy__180106", name: "UK\u6392\u884C\u699C\u5468\u699C", bangid: "180106" },
-    { id: "wy__60198", name: "\u7F8E\u56FDBillboard\u699C", bangid: "60198" },
-    { id: "wy__3812895", name: "Beatport\u5168\u7403\u7535\u5B50\u821E\u66F2\u699C", bangid: "3812895" },
-    { id: "wy__21845217", name: "KTV\u551B\u699C", bangid: "21845217" },
-    { id: "wy__60131", name: "\u65E5\u672COricon\u699C", bangid: "60131" },
-    { id: "wy__2809513713", name: "\u6B27\u7F8E\u70ED\u6B4C\u699C", bangid: "2809513713" },
-    { id: "wy__2809577409", name: "\u6B27\u7F8E\u65B0\u6B4C\u699C", bangid: "2809577409" },
-    { id: "wy__27135204", name: "\u6CD5\u56FD NRJ Vos Hits \u5468\u699C", bangid: "27135204" },
-    { id: "wy__3001835560", name: "ACG\u52A8\u753B\u699C", bangid: "3001835560" },
-    { id: "wy__3001795926", name: "ACG\u6E38\u620F\u699C", bangid: "3001795926" },
-    { id: "wy__3001890046", name: "ACG VOCALOID\u699C", bangid: "3001890046" },
-    { id: "wy__3112516681", name: "\u4E2D\u56FD\u65B0\u4E61\u6751\u97F3\u4E50\u6392\u884C\u699C", bangid: "3112516681" },
-    { id: "wy__5059644681", name: "\u65E5\u8BED\u699C", bangid: "5059644681" },
-    { id: "wy__5059633707", name: "\u6447\u6EDA\u699C", bangid: "5059633707" },
-    { id: "wy__5059642708", name: "\u56FD\u98CE\u699C", bangid: "5059642708" },
-    { id: "wy__5338990334", name: "\u6F5C\u529B\u7206\u6B3E\u699C", bangid: "5338990334" },
-    { id: "wy__5059661515", name: "\u6C11\u8C23\u699C", bangid: "5059661515" },
-    { id: "wy__6688069460", name: "\u542C\u6B4C\u8BC6\u66F2\u699C", bangid: "6688069460" },
-    { id: "wy__6723173524", name: "\u7F51\u7EDC\u70ED\u6B4C\u699C", bangid: "6723173524" },
-    { id: "wy__6732051320", name: "\u4FC4\u8BED\u699C", bangid: "6732051320" },
-    { id: "wy__6732014811", name: "\u8D8A\u5357\u8BED\u699C", bangid: "6732014811" },
-    { id: "wy__6886768100", name: "\u4E2D\u6587DJ\u699C", bangid: "6886768100" },
-    { id: "wy__6939992364", name: "\u4FC4\u7F57\u65AFtop hit\u6D41\u884C\u97F3\u4E50\u699C", bangid: "6939992364" },
-    { id: "wy__7095271308", name: "\u6CF0\u8BED\u699C", bangid: "7095271308" },
-    { id: "wy__7356827205", name: "BEAT\u6392\u884C\u699C", bangid: "7356827205" },
-    { id: "wy__7325478166", name: "\u7F16\u8F91\u63A8\u8350\u699CVOL.44 \u5929\u624D\u5973\u5B50\u6447\u6EDA\u4E50\u961Fboygenius\u5256\u767D\u5351\u5FAE\u5FC3\u8FF9", bangid: "7325478166" },
-    { id: "wy__7603212484", name: "LOOK\u76F4\u64AD\u6B4C\u66F2\u699C", bangid: "7603212484" },
-    { id: "wy__7775163417", name: "\u8D4F\u97F3\u699C", bangid: "7775163417" },
-    { id: "wy__7785123708", name: "\u9ED1\u80F6VIP\u65B0\u6B4C\u699C", bangid: "7785123708" },
-    { id: "wy__7785066739", name: "\u9ED1\u80F6VIP\u70ED\u6B4C\u699C", bangid: "7785066739" },
-    { id: "wy__7785091694", name: "\u9ED1\u80F6VIP\u7231\u641C\u699C", bangid: "7785091694" }
+    { id: "wy__19723756", name: "飙升榜", bangid: "19723756" },
+    { id: "wy__3779629", name: "新歌榜", bangid: "3779629" },
+    { id: "wy__2884035", name: "原创榜", bangid: "2884035" },
+    { id: "wy__3778678", name: "热歌榜", bangid: "3778678" },
+    { id: "wy__991319590", name: "说唱榜", bangid: "991319590" },
+    { id: "wy__71384707", name: "古典榜", bangid: "71384707" },
+    { id: "wy__1978921795", name: "电音榜", bangid: "1978921795" },
+    { id: "wy__5453912201", name: "黑胶VIP爱听榜", bangid: "5453912201" },
+    { id: "wy__71385702", name: "ACG榜", bangid: "71385702" },
+    { id: "wy__745956260", name: "韩语榜", bangid: "745956260" },
+    { id: "wy__10520166", name: "国电榜", bangid: "10520166" },
+    { id: "wy__180106", name: "UK排行榜周榜", bangid: "180106" },
+    { id: "wy__60198", name: "美国Billboard榜", bangid: "60198" },
+    { id: "wy__3812895", name: "Beatport全球电子舞曲榜", bangid: "3812895" },
+    { id: "wy__21845217", name: "KTV唛榜", bangid: "21845217" },
+    { id: "wy__60131", name: "日本Oricon榜", bangid: "60131" },
+    { id: "wy__2809513713", name: "欧美热歌榜", bangid: "2809513713" },
+    { id: "wy__2809577409", name: "欧美新歌榜", bangid: "2809577409" },
+    { id: "wy__27135204", name: "法国 NRJ Vos Hits 周榜", bangid: "27135204" },
+    { id: "wy__3001835560", name: "ACG动画榜", bangid: "3001835560" },
+    { id: "wy__3001795926", name: "ACG游戏榜", bangid: "3001795926" },
+    { id: "wy__3001890046", name: "ACG VOCALOID榜", bangid: "3001890046" },
+    { id: "wy__3112516681", name: "中国新乡村音乐排行榜", bangid: "3112516681" },
+    { id: "wy__5059644681", name: "日语榜", bangid: "5059644681" },
+    { id: "wy__5059633707", name: "摇滚榜", bangid: "5059633707" },
+    { id: "wy__5059642708", name: "国风榜", bangid: "5059642708" },
+    { id: "wy__5338990334", name: "潜力爆款榜", bangid: "5338990334" },
+    { id: "wy__5059661515", name: "民谣榜", bangid: "5059661515" },
+    { id: "wy__6688069460", name: "听歌识曲榜", bangid: "6688069460" },
+    { id: "wy__6723173524", name: "网络热歌榜", bangid: "6723173524" },
+    { id: "wy__6732051320", name: "俄语榜", bangid: "6732051320" },
+    { id: "wy__6732014811", name: "越南语榜", bangid: "6732014811" },
+    { id: "wy__6886768100", name: "中文DJ榜", bangid: "6886768100" },
+    { id: "wy__6939992364", name: "俄罗斯top hit流行音乐榜", bangid: "6939992364" },
+    { id: "wy__7095271308", name: "泰语榜", bangid: "7095271308" },
+    { id: "wy__7356827205", name: "BEAT排行榜", bangid: "7356827205" },
+    { id: "wy__7325478166", name: "编辑推荐榜VOL.44 天才女子摇滚乐队boygenius剖白卑微心迹", bangid: "7325478166" },
+    { id: "wy__7603212484", name: "LOOK直播歌曲榜", bangid: "7603212484" },
+    { id: "wy__7775163417", name: "赏音榜", bangid: "7775163417" },
+    { id: "wy__7785123708", name: "黑胶VIP新歌榜", bangid: "7785123708" },
+    { id: "wy__7785066739", name: "黑胶VIP热歌榜", bangid: "7785066739" },
+    { id: "wy__7785091694", name: "黑胶VIP爱搜榜", bangid: "7785091694" }
   ];
   var leaderboard_default4 = {
     limit: 1e5,
     list: [
       {
         id: "wybsb",
-        name: "\u98D9\u5347\u699C",
+        name: "飙升榜",
         bangid: "19723756"
       },
       {
         id: "wyrgb",
-        name: "\u70ED\u6B4C\u699C",
+        name: "热歌榜",
         bangid: "3778678"
       },
       {
         id: "wyxgb",
-        name: "\u65B0\u6B4C\u699C",
+        name: "新歌榜",
         bangid: "3779629"
       },
       {
         id: "wyycb",
-        name: "\u539F\u521B\u699C",
+        name: "原创榜",
         bangid: "2884035"
       },
       {
         id: "wygdb",
-        name: "\u53E4\u5178\u699C",
+        name: "古典榜",
         bangid: "71384707"
       },
       {
         id: "wydouyb",
-        name: "\u6296\u97F3\u699C",
+        name: "抖音榜",
         bangid: "2250011882"
       },
       {
         id: "wyhyb",
-        name: "\u97E9\u8BED\u699C",
+        name: "韩语榜",
         bangid: "745956260"
       },
       {
         id: "wydianyb",
-        name: "\u7535\u97F3\u699C",
+        name: "电音榜",
         bangid: "1978921795"
       },
       {
         id: "wydjb",
-        name: "\u7535\u7ADE\u699C",
+        name: "电竞榜",
         bangid: "2006508653"
       },
       {
         id: "wyktvbb",
-        name: "KTV\u551B\u699C",
+        name: "KTV唛榜",
         bangid: "21845217"
       }
     ],
@@ -6341,7 +6372,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/lyric.js
   init_process_shim();
   var eapiRequest = (url, data) => {
     return httpFetch("https://interface3.music.163.com/eapi/song/lyric/v1", {
@@ -6542,7 +6573,7 @@ ${result.lyric}`;
     return requestObj;
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/musicInfo.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/musicInfo.js
   init_process_shim();
   var musicInfo_default2 = (songmid) => {
     const requestObj = httpFetch("https://music.163.com/weapi/v3/song/detail", {
@@ -6558,16 +6589,16 @@ ${result.lyric}`;
       })
     });
     requestObj.promise = requestObj.promise.then(({ body }) => {
-      if (body.code !== 200 || !body.songs.length) return Promise.reject(new Error("\u83B7\u53D6\u6B4C\u66F2\u4FE1\u606F\u5931\u8D25"));
+      if (body.code !== 200 || !body.songs.length) return Promise.reject(new Error("获取歌曲信息失败"));
       return body.songs[0];
     });
     return requestObj;
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/musicSearch.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/utils/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/utils/index.js
   init_process_shim();
   var eapiRequest2 = (url, data) => {
     return httpFetch("http://interface.music.163.com/eapi/batch", {
@@ -6581,7 +6612,7 @@ ${result.lyric}`;
     });
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/musicSearch.js
   var musicSearch_default4 = {
     limit: 30,
     total: 0,
@@ -6604,7 +6635,7 @@ ${result.lyric}`;
       singers.forEach((singer) => {
         arr.push(singer.name);
       });
-      return arr.join("\u3001");
+      return arr.join("、");
     },
     handleResult(rawList) {
       if (!rawList) return [];
@@ -6679,7 +6710,7 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/songList.js
   init_process_shim();
   var songList_default4 = {
     _requestObj_tags: null,
@@ -6691,7 +6722,7 @@ ${result.lyric}`;
     cookie: "MUSIC_U=",
     sortList: [
       {
-        name: "\u6700\u70ED",
+        name: "最热",
         id: "hot"
       }
       // {
@@ -6864,7 +6895,7 @@ ${result.lyric}`;
       this._requestObj_list = httpFetch("https://music.163.com/weapi/playlist/list", {
         method: "post",
         form: weapi({
-          cat: tagId || "\u5168\u90E8",
+          cat: tagId || "全部",
           // 全部,华语,欧美,日语,韩语,粤语,小语种,流行,摇滚,民谣,电子,舞曲,说唱,轻音乐,爵士,乡村,R&B/Soul,古典,民族,英伦,金属,朋克,蓝调,雷鬼,世界音乐,拉丁,另类/独立,New Age,古风,后摇,Bossa Nova,清晨,夜晚,学习,工作,午休,下午茶,地铁,驾车,运动,旅行,散步,酒吧,怀旧,清新,浪漫,性感,伤感,治愈,放松,孤独,感动,兴奋,快乐,安静,思念,影视原声,ACG,儿童,校园,游戏,70后,80后,90后,网络歌曲,KTV,经典,翻唱,吉他,钢琴,器乐,榜单,00后
           order: sortId,
           // hot,new
@@ -6980,7 +7011,7 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/hotSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/hotSearch.js
   init_process_shim();
   var hotSearch_default4 = {
     _requestObj: null,
@@ -6991,7 +7022,7 @@ ${result.lyric}`;
         id: "HOT_SEARCH_SONG#@#"
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.code !== 200) throw new Error("\u83B7\u53D6\u70ED\u641C\u8BCD\u5931\u8D25");
+      if (statusCode != 200 || body.code !== 200) throw new Error("获取热搜词失败");
       return { source: "wy", list: this.filterList(body.data.itemList) };
     },
     filterList(rawList) {
@@ -6999,69 +7030,69 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/comment.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/comment.js
   init_process_shim();
   var emojis2 = [
-    ["\u5927\u7B11", "\u{1F603}"],
-    ["\u53EF\u7231", "\u{1F60A}"],
-    ["\u61A8\u7B11", "\u263A\uFE0F"],
-    ["\u8272", "\u{1F60D}"],
-    ["\u4EB2\u4EB2", "\u{1F619}"],
-    ["\u60CA\u6050", "\u{1F631}"],
-    ["\u6D41\u6CEA", "\u{1F62D}"],
-    ["\u4EB2", "\u{1F61A}"],
-    ["\u5446", "\u{1F633}"],
-    ["\u54C0\u4F24", "\u{1F614}"],
-    ["\u5472\u7259", "\u{1F601}"],
-    ["\u5410\u820C", "\u{1F61D}"],
-    ["\u6487\u5634", "\u{1F612}"],
-    ["\u6012", "\u{1F621}"],
-    ["\u5978\u7B11", "\u{1F60F}"],
-    ["\u6C57", "\u{1F613}"],
-    ["\u75DB\u82E6", "\u{1F616}"],
-    ["\u60F6\u6050", "\u{1F630}"],
-    ["\u751F\u75C5", "\u{1F628}"],
-    ["\u53E3\u7F69", "\u{1F637}"],
-    ["\u5927\u54ED", "\u{1F602}"],
-    ["\u6655", "\u{1F635}"],
-    ["\u53D1\u6012", "\u{1F47F}"],
-    ["\u5F00\u5FC3", "\u{1F604}"],
-    ["\u9B3C\u8138", "\u{1F61C}"],
-    ["\u76B1\u7709", "\u{1F61E}"],
-    ["\u6D41\u611F", "\u{1F622}"],
-    ["\u7231\u5FC3", "\u2764\uFE0F"],
-    ["\u5FC3\u788E", "\u{1F494}"],
-    ["\u949F\u60C5", "\u{1F498}"],
-    ["\u661F\u661F", "\u2B50\uFE0F"],
-    ["\u751F\u6C14", "\u{1F4A2}"],
-    ["\u4FBF\u4FBF", "\u{1F4A9}"],
-    ["\u5F3A", "\u{1F44D}"],
-    ["\u5F31", "\u{1F44E}"],
-    ["\u62DC", "\u{1F64F}"],
-    ["\u7275\u624B", "\u{1F46B}"],
-    ["\u8DF3\u821E", "\u{1F46F}\u200D\u2640\uFE0F"],
-    ["\u7981\u6B62", "\u{1F645}\u200D\u2640\uFE0F"],
-    ["\u8FD9\u8FB9", "\u{1F481}\u200D\u2640\uFE0F"],
-    ["\u7231\u610F", "\u{1F48F}"],
-    ["\u793A\u7231", "\u{1F469}\u200D\u2764\uFE0F\u200D\u{1F468}"],
-    ["\u5634\u5507", "\u{1F444}"],
-    ["\u72D7", "\u{1F436}"],
-    ["\u732B", "\u{1F431}"],
-    ["\u732A", "\u{1F437}"],
-    ["\u5154\u5B50", "\u{1F430}"],
-    ["\u5C0F\u9E21", "\u{1F424}"],
-    ["\u516C\u9E21", "\u{1F414}"],
-    ["\u5E7D\u7075", "\u{1F47B}"],
-    ["\u5723\u8BDE", "\u{1F385}"],
-    ["\u5916\u661F", "\u{1F47D}"],
-    ["\u94BB\u77F3", "\u{1F48E}"],
-    ["\u793C\u7269", "\u{1F381}"],
-    ["\u7537\u5B69", "\u{1F466}"],
-    ["\u5973\u5B69", "\u{1F467}"],
-    ["\u86CB\u7CD5", "\u{1F382}"],
-    ["18", "\u{1F51E}"],
-    ["\u5708", "\u2B55"],
-    ["\u53C9", "\u274C"]
+    ["大笑", "😃"],
+    ["可爱", "😊"],
+    ["憨笑", "☺️"],
+    ["色", "😍"],
+    ["亲亲", "😙"],
+    ["惊恐", "😱"],
+    ["流泪", "😭"],
+    ["亲", "😚"],
+    ["呆", "😳"],
+    ["哀伤", "😔"],
+    ["呲牙", "😁"],
+    ["吐舌", "😝"],
+    ["撇嘴", "😒"],
+    ["怒", "😡"],
+    ["奸笑", "😏"],
+    ["汗", "😓"],
+    ["痛苦", "😖"],
+    ["惶恐", "😰"],
+    ["生病", "😨"],
+    ["口罩", "😷"],
+    ["大哭", "😂"],
+    ["晕", "😵"],
+    ["发怒", "👿"],
+    ["开心", "😄"],
+    ["鬼脸", "😜"],
+    ["皱眉", "😞"],
+    ["流感", "😢"],
+    ["爱心", "❤️"],
+    ["心碎", "💔"],
+    ["钟情", "💘"],
+    ["星星", "⭐️"],
+    ["生气", "💢"],
+    ["便便", "💩"],
+    ["强", "👍"],
+    ["弱", "👎"],
+    ["拜", "🙏"],
+    ["牵手", "👫"],
+    ["跳舞", "👯‍♀️"],
+    ["禁止", "🙅‍♀️"],
+    ["这边", "💁‍♀️"],
+    ["爱意", "💏"],
+    ["示爱", "👩‍❤️‍👨"],
+    ["嘴唇", "👄"],
+    ["狗", "🐶"],
+    ["猫", "🐱"],
+    ["猪", "🐷"],
+    ["兔子", "🐰"],
+    ["小鸡", "🐤"],
+    ["公鸡", "🐔"],
+    ["幽灵", "👻"],
+    ["圣诞", "🎅"],
+    ["外星", "👽"],
+    ["钻石", "💎"],
+    ["礼物", "🎁"],
+    ["男孩", "👦"],
+    ["女孩", "👧"],
+    ["蛋糕", "🎂"],
+    ["18", "🔞"],
+    ["圈", "⭕"],
+    ["叉", "❌"]
   ];
   var applyEmoji = (text) => {
     for (const e of emojis2) text = text.replaceAll(`[${e[0]}]`, e[1]);
@@ -7135,7 +7166,7 @@ ${result.lyric}`;
         })
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.code !== 200) throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code !== 200) throw new Error("获取评论失败");
       cursorTools.setCursor(songmid, body.data.cursor, cursorInfo.orderType, cursorInfo.offset, page);
       return { source: "wy", comments: this.filterComment(body.data.comments), total: body.data.totalCount, page, limit, maxPage: Math.ceil(body.data.totalCount / limit) || 1 };
     },
@@ -7158,7 +7189,7 @@ ${result.lyric}`;
         })
       });
       const { body, statusCode } = await _requestObj2.promise;
-      if (statusCode != 200 || body.code !== 200) throw new Error("\u83B7\u53D6\u70ED\u95E8\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code !== 200) throw new Error("获取热门评论失败");
       const total = body.total ?? 0;
       return { source: "wy", comments: this.filterComment(body.hotComments), total, page, limit, maxPage: Math.ceil(total / limit) || 1 };
     },
@@ -7194,7 +7225,7 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/wy/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/wy/index.js
   var wy = {
     // tipSearch,
     leaderboard: leaderboard_default4,
@@ -7218,16 +7249,16 @@ ${result.lyric}`;
   };
   var wy_default = wy;
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/index.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/leaderboard.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/leaderboard.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/musicInfo.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/musicInfo.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/utils/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/utils/index.js
   init_process_shim();
   var createHttpFetch = async (url, options, retryNum = 0) => {
     if (retryNum > 2) throw new Error("try max num");
@@ -7243,7 +7274,7 @@ ${result.lyric}`;
     return result.body;
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/musicInfo.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/musicInfo.js
   var createGetMusicInfosTask = (ids) => {
     let list = ids;
     let tasks = [];
@@ -7394,65 +7425,65 @@ ${result.lyric}`;
     return filterMusicInfoList(await Promise.all(createGetMusicInfosTask(copyrightIds)).then((data) => data.flat()));
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/leaderboard.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/leaderboard.js
   var boardList4 = [
     {
       id: "mg__27553319",
-      name: "\u65B0\u6B4C\u699C",
+      name: "新歌榜",
       bangid: "27553319",
       source: "mg"
     },
     {
       id: "mg__27186466",
-      name: "\u70ED\u6B4C\u699C",
+      name: "热歌榜",
       bangid: "27186466",
       source: "mg"
     },
     {
       id: "mg__27553408",
-      name: "\u539F\u521B\u699C",
+      name: "原创榜",
       bangid: "27553408",
       source: "mg"
     },
     {
       id: "mg__75959118",
-      name: "\u97F3\u4E50\u98CE\u5411\u699C",
+      name: "音乐风向榜",
       bangid: "75959118",
       source: "mg"
     },
     {
       id: "mg__76557036",
-      name: "\u5F69\u94C3\u5206\u8D1D\u699C",
+      name: "彩铃分贝榜",
       bangid: "76557036",
       source: "mg"
     },
     {
       id: "mg__76557745",
-      name: "\u4F1A\u5458\u81FB\u7231\u699C",
+      name: "会员臻爱榜",
       bangid: "76557745",
       source: "mg"
     },
     {
       id: "mg__23189800",
-      name: "\u6E2F\u53F0\u699C",
+      name: "港台榜",
       bangid: "23189800",
       source: "mg"
     },
     {
       id: "mg__23189399",
-      name: "\u5185\u5730\u699C",
+      name: "内地榜",
       bangid: "23189399",
       source: "mg"
     },
     {
       id: "mg__19190036",
-      name: "\u6B27\u7F8E\u699C",
+      name: "欧美榜",
       bangid: "19190036",
       source: "mg"
     },
     {
       id: "mg__83176390",
-      name: "\u56FD\u98CE\u91D1\u66F2\u699C",
+      name: "国风金曲榜",
       bangid: "83176390",
       source: "mg"
     }
@@ -7462,52 +7493,52 @@ ${result.lyric}`;
     list: [
       {
         id: "mgyyb",
-        name: "\u97F3\u4E50\u699C",
+        name: "音乐榜",
         bangid: "27553319"
       },
       {
         id: "mgysb",
-        name: "\u5F71\u89C6\u699C",
+        name: "影视榜",
         bangid: "23603721"
       },
       {
         id: "mghybnd",
-        name: "\u534E\u8BED\u5185\u5730\u699C",
+        name: "华语内地榜",
         bangid: "23603926"
       },
       {
         id: "mghyjqbgt",
-        name: "\u534E\u8BED\u6E2F\u53F0\u699C",
+        name: "华语港台榜",
         bangid: "23603954"
       },
       {
         id: "mgomb",
-        name: "\u6B27\u7F8E\u699C",
+        name: "欧美榜",
         bangid: "23603974"
       },
       {
         id: "mgrhb",
-        name: "\u65E5\u97E9\u699C",
+        name: "日韩榜",
         bangid: "23603982"
       },
       {
         id: "mgwlb",
-        name: "\u7F51\u7EDC\u699C",
+        name: "网络榜",
         bangid: "23604058"
       },
       {
         id: "mgclb",
-        name: "\u5F69\u94C3\u699C",
+        name: "彩铃榜",
         bangid: "23604023"
       },
       {
         id: "mgktvb",
-        name: "KTV\u699C",
+        name: "KTV榜",
         bangid: "23604040"
       },
       {
         id: "mgrcb",
-        name: "\u539F\u521B\u699C",
+        name: "原创榜",
         bangid: "23604032"
       }
     ],
@@ -7596,10 +7627,10 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/songList.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/musicSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/musicSearch.js
   init_process_shim();
   var createSignature = (time, str) => {
     const deviceId = "963B7AA0D21511ED807EE5846EC87D20";
@@ -7788,7 +7819,7 @@ ${result.lyric}`;
       if (++retryNum > 3) return Promise.reject(new Error("try max num"));
       if (limit == null) limit = this.limit;
       return this.musicSearch(str, page, limit).then((result) => {
-        if (!result || result.code !== "000000") return Promise.reject(new Error(result ? result.info : "\u641C\u7D22\u5931\u8D25"));
+        if (!result || result.code !== "000000") return Promise.reject(new Error(result ? result.info : "搜索失败"));
         const songResultData = result.songResultData || { resultList: [], totalCount: 0 };
         let list = this.filterData(songResultData.resultList);
         if (list == null) return this.search(str, page, limit, retryNum);
@@ -7806,7 +7837,7 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/songList.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/songList.js
   var songList_default5 = {
     _requestObj_tags: null,
     _requestObj_list: null,
@@ -7817,7 +7848,7 @@ ${result.lyric}`;
     cachedUrl: {},
     sortList: [
       {
-        name: "\u63A8\u8350",
+        name: "推荐",
         id: "15127315"
         // id: '1',
       }
@@ -8064,7 +8095,7 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/pic.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/pic.js
   init_process_shim();
   var pic_default3 = {
     async getPic(songInfo) {
@@ -8073,10 +8104,10 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/lyric.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/utils/mrc.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/utils/mrc.js
   init_process_shim();
   var DELTA = 2654435769n;
   var MIN_LENGTH = 32;
@@ -8152,7 +8183,7 @@ ${result.lyric}`;
     return data == null || data.length < MIN_LENGTH ? data : longArrToString(teaDecrypt(toBigintArray(data), keyArr));
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/lyric.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/lyric.js
   var mrcTools = {
     rxps: {
       lineTime: /^\s*\[(\d+),\d+\]/,
@@ -8203,7 +8234,7 @@ ${result.lyric}`;
       });
       return requestObj.promise.then(({ statusCode, body }) => {
         if (statusCode == 200) return body;
-        if (tryNum > 5 || statusCode == 404) return Promise.reject(new Error("\u6B4C\u8BCD\u83B7\u53D6\u5931\u8D25"));
+        if (tryNum > 5 || statusCode == 404) return Promise.reject(new Error("歌词获取失败"));
         return this.getText(url, ++tryNum);
       });
     },
@@ -8228,7 +8259,7 @@ ${result.lyric}`;
           let p;
           if (info.mrcUrl) p = this.getMrc(info.mrcUrl);
           else if (info.lrcUrl) p = this.getLrc(info.lrcUrl);
-          if (p == null) return Promise.reject(new Error("\u83B7\u53D6\u6B4C\u8BCD\u5931\u8D25"));
+          if (p == null) return Promise.reject(new Error("获取歌词失败"));
           return Promise.all([p, this.getTrc(info.trcUrl)]).then(([lrcInfo, tlyric]) => {
             lrcInfo.tlyric = tlyric;
             return lrcInfo;
@@ -8246,7 +8277,7 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/hotSearch.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/hotSearch.js
   init_process_shim();
   var hotSearch_default5 = {
     _requestObj: null,
@@ -8255,7 +8286,7 @@ ${result.lyric}`;
       if (retryNum > 2) return Promise.reject(new Error("try max num"));
       const _requestObj = httpFetch("http://jadeite.migu.cn:7090/music_search/v3/search/hotword");
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.code !== "000000") throw new Error("\u83B7\u53D6\u70ED\u641C\u8BCD\u5931\u8D25");
+      if (statusCode != 200 || body.code !== "000000") throw new Error("获取热搜词失败");
       return { source: "mg", list: this.filterList(body.data.hotwords[0].hotwordList) };
     },
     filterList(rawList) {
@@ -8263,10 +8294,10 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/comment.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/comment.js
   init_process_shim();
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/songId.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/songId.js
   init_process_shim();
   var getSongId = async (mInfo) => {
     if (mInfo.songmid != mInfo.copyrightId) return mInfo.songmid;
@@ -8275,7 +8306,7 @@ ${result.lyric}`;
   };
   var songId_default = getSongId;
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/comment.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/comment.js
   var comment_default5 = {
     _requestObj: null,
     _requestObj2: null,
@@ -8285,12 +8316,12 @@ ${result.lyric}`;
       if (this._requestObj) this._requestObj.cancelHttp();
       if (!musicInfo.songId) {
         let id = await songId_default(musicInfo);
-        if (!id) throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+        if (!id) throw new Error("获取评论失败");
         musicInfo.songId = id;
       }
       if (page === 1) this.lastCommentIds.clear();
       const lastCommentId = this.lastCommentIds.get(String(page)) || "";
-      if (!lastCommentId && page > 1) throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+      if (!lastCommentId && page > 1) throw new Error("获取评论失败");
       const _requestObj = httpFetch(`https://app.c.nf.migu.cn/MIGUM3.0/user/comment/stack/v1.0?pageSize=${limit}&queryType=1&resourceId=${musicInfo.songId}&resourceType=2&commentId=${lastCommentId}`, {
         headers: {
           "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.3 Mobile/15E148 Safari/604.1"
@@ -8298,7 +8329,7 @@ ${result.lyric}`;
         }
       });
       const { body, statusCode } = await _requestObj.promise;
-      if (statusCode != 200 || body.code !== "000000") throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code !== "000000") throw new Error("获取评论失败");
       const total = parseInt(body.data.commentNums);
       const list = this.filterComment(body.data.comments);
       this.lastCommentIds.set(String(page + 1), list.length ? list[list.length - 1].id : "");
@@ -8308,7 +8339,7 @@ ${result.lyric}`;
       if (this._requestObj2) this._requestObj2.cancelHttp();
       if (!musicInfo.songId) {
         let id = await songId_default(musicInfo);
-        if (!id) throw new Error("\u83B7\u53D6\u8BC4\u8BBA\u5931\u8D25");
+        if (!id) throw new Error("获取评论失败");
         musicInfo.songId = id;
       }
       const _requestObj2 = httpFetch(`https://app.c.nf.migu.cn/MIGUM3.0/user/comment/stack/v1.0?pageSize=${limit}&queryType=2&resourceId=${musicInfo.songId}&resourceType=2&hotCommentStart=${(page - 1) * limit}`, {
@@ -8318,7 +8349,7 @@ ${result.lyric}`;
         }
       });
       const { body, statusCode } = await _requestObj2.promise;
-      if (statusCode != 200 || body.code !== "000000") throw new Error("\u83B7\u53D6\u70ED\u95E8\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code !== "000000") throw new Error("获取热门评论失败");
       const total = parseInt(body.data.cfgHotCount);
       return { source: "mg", comments: this.filterComment(body.data.hotComments), total, page, limit, maxPage: Math.ceil(total / limit) || 1 };
     },
@@ -8330,7 +8361,7 @@ ${result.lyric}`;
         }
       });
       const { body, statusCode } = await _requestObj2.promise;
-      if (statusCode != 200 || body.code !== "000000") throw new Error("\u83B7\u53D6\u56DE\u590D\u8BC4\u8BBA\u5931\u8D25");
+      if (statusCode != 200 || body.code !== "000000") throw new Error("获取回复评论失败");
       const total = parseInt(body.data.replyTotalCount);
       return { source: "mg", comments: this.filterComment(body.data.mainCommentItem.replyComments), total, page, limit, maxPage: Math.ceil(total / limit) || 1 };
     },
@@ -8360,7 +8391,7 @@ ${result.lyric}`;
     }
   };
 
-  // ../../testing/lx-adapter/vendor/lx-kernel-desktop/utils/musicSdk/mg/index.js
+  // vendor/lx-kernel-desktop/utils/musicSdk/mg/index.js
   var mg = {
     // tipSearch,
     songList: songList_default5,
@@ -8384,54 +8415,46 @@ ${result.lyric}`;
   var mg_default = mg;
 
   // entry.js
-  var sources2 = {
-    kg: kg_default,
-    kw: kw_default,
-    tx: tx_default,
-    wy: wy_default,
-    mg: mg_default
-  };
-  async function search(platform, keyword, page = 1, limit = 30) {
+  var sources2 = { kg: kg_default, kw: kw_default, tx: tx_default, wy: wy_default, mg: mg_default };
+  function platformOf(platform) {
     const s = sources2[platform];
+    return s || null;
+  }
+  async function search(platform, keyword, page = 1, limit = 30) {
+    const s = platformOf(platform);
     if (!s || !s.musicSearch) throw new Error("platform not supported: " + platform);
-    const res = await s.musicSearch.search(keyword, page, limit);
-    return res;
+    return await s.musicSearch.search(keyword, page, limit);
   }
   async function getPlaylist(platform, id) {
-    const s = sources2[platform];
+    const s = platformOf(platform);
     if (!s || !s.songList || typeof s.songList.getListDetail !== "function") {
       throw new Error("platform not supported for playlist: " + platform);
     }
-    const res = await s.songList.getListDetail(id);
-    return res;
+    return await s.songList.getListDetail(id);
   }
-  // [XY] 用落雪内置 musicSdk 取歌词（kg/kw/tx/wy/mg 各平台真实实现）。
-  //
-  // lx-music 的歌词就是走这里：musicSdk[platform].getLyric(songInfo)，
-  // 内部请求各平台歌词接口，kg 的 KRC 再经 decodeKrc 解码。
-  // 返回值可能是 Promise 或 { promise, cancelHttp } 两种形态，统一收敛。
-  async function getLyric(platform, songInfo) {
-    const s = sources2[platform];
-    if (!s || typeof s.getLyric !== 'function') {
-      throw new Error('getLyric not supported: ' + platform);
-    }
-    const requestObj = s.getLyric(songInfo);
-    if (requestObj && typeof requestObj.then === 'function') return await requestObj;
-    if (requestObj && requestObj.promise) return await requestObj.promise;
-    return requestObj;
-  }
-
   async function getPic(platform, songInfo) {
-    const s = sources2[platform];
-    if (!s || typeof s.getPic !== "function") throw new Error("getPic not supported: " + platform);
+    const s = platformOf(platform);
+    if (!s || typeof s.getPic !== "function") {
+      throw new Error("getPic not supported: " + platform);
+    }
     return await s.getPic(songInfo);
   }
   async function searchPlaylists(platform, keyword, page = 1, limit = 20) {
-    const s = sources2[platform];
+    const s = platformOf(platform);
     if (!s || !s.songList || typeof s.songList.search !== "function") {
       throw new Error("playlist search not supported: " + platform);
     }
     return await s.songList.search(keyword, page, limit);
+  }
+  async function getLyric(platform, songInfo) {
+    const s = platformOf(platform);
+    if (!s || typeof s.getLyric !== "function") {
+      throw new Error("getLyric not supported: " + platform);
+    }
+    const requestObj = s.getLyric(songInfo);
+    if (requestObj && typeof requestObj.then === "function") return await requestObj;
+    if (requestObj && requestObj.promise) return await requestObj.promise;
+    return requestObj;
   }
   return __toCommonJS(entry_exports);
 })();

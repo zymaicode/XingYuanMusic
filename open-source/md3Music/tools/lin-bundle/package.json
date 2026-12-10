@@ -1,0 +1,11 @@
+{
+  "name": "lin-bundle",
+  "private": true,
+  "description": "构建 assets/lin/musicsdk.bundle.js（落雪内核 musicSdk 的 WebView 版本）",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

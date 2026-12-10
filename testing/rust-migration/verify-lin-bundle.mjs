@@ -33,8 +33,14 @@ for (const name of requiredExports) {
 // 2. KRC 解码必须是真实实现，不能是 throw 占位
 const placeholder = bundle.includes('歌词解码尚未移植') || bundle.includes('\\u6B4C\\u8BCD\\u89E3\\u7801\\u5C1A\\u672A\\u79FB\\u690D')
 checks.push([!placeholder, 'KRC 解码非占位'])
-const realDecode = bundle.includes('__krcEncKey') && bundle.includes('__krcParse')
-checks.push([realDecode, 'KRC 解码真实实现'])
+// 真实实现的特征（两种来源都接受）：
+//   - 构建自 shim：enc_key + parseLyric + decodeLyric
+//   - 手工补丁：__krcEncKey + __krcParse
+const builtFromShim =
+  bundle.includes('enc_key') && bundle.includes('parseLyric')
+const manualPatch =
+  bundle.includes('__krcEncKey') && bundle.includes('__krcParse')
+checks.push([builtFromShim || manualPatch, 'KRC 解码真实实现'])
 
 // 3. zlib inflate 存在（解码依赖）
 checks.push([bundle.includes('function inflate(buf, cb)'), 'zlib inflate 存在'])
