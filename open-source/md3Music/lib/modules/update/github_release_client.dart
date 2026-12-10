@@ -67,6 +67,24 @@ static const String latestReleasePageUrl =
     'https://github.com/$owner/$repo/releases/latest',
   );
 
+  // [XY] v0.1.2：检查更新的**镜像回退**。
+  //
+  // 真机实测（2026-12-10，小米 HyperOS + 移动网络）：`api.github.com` 直连直接
+  // `DioException [unknown]: null`，`github.com/releases/latest` 的 302 同样失败 ——
+  // 于是「检查更新」在用户手机上**一直是坏的**，用户只能自己去网页找包。
+  //
+  // 实测 gh-proxy.com 能代理这两条链路（API：200；HTML：200），ghfast.top 不支持 API（403）。
+  // 所以顺序是：直连优先（快、少一跳），失败再走镜像。
+  static const List<String> apiBaseCandidates = <String>[
+    'https://api.github.com',
+    'https://gh-proxy.com/https://api.github.com',
+  ];
+
+  static const List<String> htmlLatestCandidates = <String>[
+    'https://github.com/$owner/$repo/releases/latest',
+    'https://gh-proxy.com/https://github.com/$owner/$repo/releases/latest',
+  ];
+
   static final Uri _fallbackHtmlUri = Uri.parse(
     'https://github.com/$owner/$repo/releases',
   );
@@ -84,11 +102,20 @@ static const String latestReleasePageUrl =
   /// 因此不使用只有 tag 的 302 回退结果。
   Future<ReleaseInfo?> fetchLatestDetails() => _fetchViaApi();
 
-  /// 主链路：GitHub REST API。
+  /// 主链路：GitHub REST API（直连 → 镜像逐个试）。
   Future<ReleaseInfo?> _fetchViaApi() async {
+    for (final base in apiBaseCandidates) {
+      final info = await _fetchViaApiBase(base);
+      if (info != null) return info;
+    }
+    return null;
+  }
+
+  Future<ReleaseInfo?> _fetchViaApiBase(String apiBase) async {
+    final uri = Uri.parse(apiBase + '/repos/' + owner + '/' + repo + '/releases/latest');
     try {
       final response = await _dio.getUri<Map<String, dynamic>>(
-        apiLatestUri,
+        uri,
         options: Options(
           headers: {
             'User-Agent': userAgent,
@@ -98,7 +125,7 @@ static const String latestReleasePageUrl =
         ),
       );
       if (response.statusCode != 200 || response.data == null) {
-        debugPrint('[UpdateCheck] API 返回 ${response.statusCode}，转回退链路');
+        debugPrint('[UpdateCheck] API 返回 ${response.statusCode}（$apiBase），试下一个入口');
         return null;
       }
       final tagName = (response.data!['tag_name'] as String?)?.trim();
@@ -139,16 +166,24 @@ static const String latestReleasePageUrl =
         androidApkDigest: apkAsset?['digest'] as String?,
       );
     } catch (error) {
-      debugPrint('[UpdateCheck] API 查询失败：$error');
+      debugPrint('[UpdateCheck] API 查询失败（$apiBase）：$error');
       return null;
     }
   }
 
-  /// 回退链路：读 `/releases/latest` 的 302 Location，不消耗 API 配额。
+  /// 回退链路：读 `/releases/latest` 的 302 Location，不消耗 API 配额（同样带镜像）。
   Future<ReleaseInfo?> _fetchViaRedirect() async {
+    for (final base in htmlLatestCandidates) {
+      final info = await _fetchViaRedirectUrl(base);
+      if (info != null) return info;
+    }
+    return null;
+  }
+
+  Future<ReleaseInfo?> _fetchViaRedirectUrl(String url) async {
     try {
       final response = await _dio.getUri<void>(
-        htmlLatestUri,
+        Uri.parse(url),
         options: Options(
           headers: {'User-Agent': userAgent},
           // 关闭跟随重定向，否则拿不到 Location 头
