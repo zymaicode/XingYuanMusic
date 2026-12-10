@@ -6,7 +6,7 @@
 
 | 工具 | 版本 | 路径 | 状态 |
 | --- | --- | --- | --- |
-| **Flutter** | **3.50.0** (stable) | `E:\dev\flutter\bin` | ✅（**不在系统 PATH**，需手动加） |
+| **Flutter** | **3.50.0** (stable) | `<FLUTTER_HOME>\bin` | ✅（**不在系统 PATH**，需手动加） |
 | **Dart** | 3.14.0 | 同上 | ✅ |
 | **Rust** | cargo 1.100.0 | `C:\Users\ZYM\.cargo\bin` | ✅ |
 | **Java** | 21.0.10 LTS | `C:\Program Files\Common Files\Oracle\Java\javapath` | ✅ |
@@ -16,8 +16,8 @@
 ### 每次构建前必须设的环境
 
 ```powershell
-$env:Path = "E:\dev\flutter\bin;" + $env:Path
-$env:GRADLE_USER_HOME = "D:\gradle-home"    # 已迁移，见 §4
+$env:Path = "<FLUTTER_HOME>\bin;" + $env:Path
+$env:GRADLE_USER_HOME = "<GRADLE_HOME>"    # 已迁移，见 §4
 ```
 
 ## 2. Android SDK
@@ -56,8 +56,8 @@ $env:GRADLE_USER_HOME = "D:\gradle-home"    # 已迁移，见 §4
 | 项 | 值 |
 | --- | --- |
 | 原位置 | `C:\Users\ZYM\.gradle`（18.84 GB，**C 盘占满**） |
-| 新位置 | **`D:\gradle-home`** |
-| 环境变量 | `GRADLE_USER_HOME=D:\gradle-home`（用户级，已持久化） |
+| 新位置 | **`<GRADLE_HOME>`** |
+| 环境变量 | `GRADLE_USER_HOME=<GRADLE_HOME>`（用户级，已持久化） |
 
 **原因**：C 盘 300 GB 已用满，构建时报「磁盘空间不足」。
 
@@ -78,9 +78,9 @@ org.gradle.jvmargs=-Xmx3G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=256m
 ## 6. 构建命令（已验证可用）
 
 ```powershell
-$env:Path = "E:\dev\flutter\bin;" + $env:Path
-$env:GRADLE_USER_HOME = "D:\gradle-home"
-cd "E:\vibe coding\XingYuanMusic\open-source\md3Music"
+$env:Path = "<FLUTTER_HOME>\bin;" + $env:Path
+$env:GRADLE_USER_HOME = "<GRADLE_HOME>"
+cd "<WORKSPACE>\open-source\md3Music"
 
 flutter pub get                      # 207 依赖
 flutter build apk --debug --flavor lite   # ✅ 成功
@@ -100,7 +100,7 @@ flutter build apk --debug --flavor lite   # ✅ 成功
 `open-source/md3Music/android/local.properties`：
 
 ```properties
-flutter.sdk=E:\dev\flutter
+flutter.sdk=<FLUTTER_HOME>
 sdk.dir=E:\AndroidSDK
 ```
 

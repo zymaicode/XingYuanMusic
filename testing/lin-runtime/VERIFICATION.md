@@ -132,9 +132,9 @@ Dart HttpClient (绕过 CORS)
 ## 复现步骤
 
 ```powershell
-$env:Path = "E:\dev\flutter\bin;" + $env:Path
-$env:GRADLE_USER_HOME = "D:\gradle-home"
-cd "E:\vibe coding\XingYuanMusic\open-source\md3Music"
+$env:Path = "<FLUTTER_HOME>\bin;" + $env:Path
+$env:GRADLE_USER_HOME = "<GRADLE_HOME>"
+cd "<WORKSPACE>\open-source\md3Music"
 
 flutter build apk --debug --flavor lite `
   --android-project-arg=md3ApplicationId=com.zymaicode.xingyuan `

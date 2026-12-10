@@ -84,7 +84,7 @@
 
 ```powershell
 # 环境（Windows）
-$env:Path = "E:\dev\flutter\bin;" + $env:Path
+$env:Path = "<FLUTTER_HOME>in;" + $env:Path
 $env:GRADLE_USER_HOME = "D:\gradle-home"
 
 # 构建
