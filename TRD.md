@@ -397,12 +397,21 @@ if (Platform.isAndroid) return DynamicLibrary.open('libxy_governance.so');
 if (Platform.isWindows) return DynamicLibrary.open('xy_governance.dll');
 ```
 
-```powershell
-flutter build apk --dart-define=XY_RUST_GOV=true    # 启用 Rust
-flutter build apk                                   # 默认 Dart
+**机制：运行时加载，没有编译期开关。**
+
+```dart
+final rust = XyRustGovernance.load();   // 打开动态库；失败返回 null
 ```
 
-库加载失败时 `load()` 返回 null，自动回退 Dart 实现（运行时 kill switch）。
+| 想要的效果 | 操作 |
+| --- | --- |
+| 用 Rust（默认） | 正常构建，`.so` 随 `jniLibs` 打包，启动加载即生效 |
+| 强制回退 Dart | 删掉 `jniLibs/<abi>/libxy_governance.so` 后重建 |
+| 确认是否生效 | 启动日志里的 `qf_version` 是否打印 |
+
+> ⚠️ **订正（v0.1.1 核实）**：早期文档与 `MAP.md` 写的 `--dart-define=XY_RUST_GOV`
+> 在代码里**并不存在**（全仓库检索命中 0 次），照文档传参不会有任何效果。
+> 真实的 kill switch 只有「动态库在不在」。
 **注意**：必须在启动时 `warmUp()` 主动探活，不能只在 `score()` 里惰性加载（无数据时 `score()` 提前返回，Rust 永远不加载 —— M12 的真实 bug）。
 
 ---
@@ -499,7 +508,7 @@ llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.s
 | --- | --- |
 | 新版本有问题 | 不发新 tag；用户在应用内不升级。**不做服务端回滚**（无后端） |
 | 用户报障 | 设置 → 关于 → 导出诊断包（脱敏，不含账号数据） |
-| Rust 异常 | `--dart-define=XY_RUST_GOV=false` 重建，或删 `.so` 回落 Dart（`load()` 返回 null） |
+| Rust 异常 | 删掉对应 ABI 的 `libxy_governance.so` 后重建，`load()` 返回 null 即回落 Dart |
 
 ---
 

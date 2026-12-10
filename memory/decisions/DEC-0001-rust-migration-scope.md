@@ -122,3 +122,7 @@ flutter build apk                                    # 默认 Rust
 ```
 
 库加载失败时 `load()` 返回 null，自动回退 Dart 实现。
+
+> ⚠️ **订正（2026-12-10，保留原文以留痕）**：上面这两行命令**无效** ——
+> `XY_RUST_GOV` 在代码中根本不存在（全仓库 0 命中）。实际机制是运行时加载，
+> 删 `.so` 即回落 Dart。详见 `testing/rust-migration/MAP.md` 与 TRD §5.6。

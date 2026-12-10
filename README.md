@@ -106,7 +106,7 @@ cargo ndk -t arm64-v8a build --release
 llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.so
 ```
 
-**kill switch**：`--dart-define=XY_RUST_GOV=false` 强制用 Dart 实现。
+**kill switch**：Rust 采用**运行时加载**——删掉 `jniLibs/<abi>/libxy_governance.so` 后重建即回落 Dart 实现（`load()` 返回 null）。早期文档写的 `--dart-define=XY_RUST_GOV` 在代码中并不存在。
 
 ---
 
