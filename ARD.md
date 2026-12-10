@@ -63,6 +63,7 @@
 | M38 | 发布工程（品牌 / 协议 / 诊断 / CI） | ✅ 已完成（2026-12-10） |
 | M39 | **v0.1.0 公开上线** | ✅ **已完成**（2026-12-10） |
 | M40 | **v0.1.1 稳定性版**（就绪闸门 / 缓存自愈 / 可诊断） | ✅ **已完成**（2026-12-10） |
+| M41 | **v0.1.2 应用内更新**（镜像测速 / 分片下载 / APK 自检 / 系统安装器） | ✅ **已完成**（2026-12-10） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -180,6 +181,11 @@
 | T-104 | 缓存失效自愈 | M40 | ✅ 完成 | 同曲 60s 重索取→作废直链；搜索缓存取链全失败→作废条目 |
 | T-105 | 关键静默失败留痕 | M40 | ✅ 完成 | player_provider 12 处 + kugou_provider 1 处 `XyDiag.warn`；其余 28 处判定为合理静默 |
 | T-106 | 首页错误态友好化 | M40 | ✅ 完成 | 补 `XyDiag.warn`；不再展示 SocketException 原文 |
+| T-108 | 应用内更新（下载 + 自检 + 安装） | M41 | ✅ 完成 | 镜像测速择优、2 段并发、sha256 校验、`probeApk` 校验包名/签名、FileProvider + 系统安装器 |
+| T-109 | 修「检查更新一直失败」 | M41 | ✅ 完成 | User-Agent 中文导致 dart:io 请求前抛异常（Dio 只报 `[unknown]: null`）；改 ASCII |
+| T-110 | 更新检查镜像回退 | M41 | ✅ 完成 | 真机 `api.github.com` 不通；API 与 302 均加 `gh-proxy.com` 回退 |
+| T-111 | 弱网参数调优 | M41 | ✅ 完成 | 探测失败源保留兜底、64KB/12s、分片 4→2、connect 30s / receive 150s、重试 5 次 |
+| T-112 | dsh-Go 更新调研与移植 | M41 | ✅ 完成 | 见 `UPDATE-PORT-REPORT.md`；AGPL-3.0 只取设计思想 |
 | T-107 | 订正虚构开关 + MAP 过时引用 | M40 | ✅ 完成 | `XY_RUST_GOV` 全仓库 0 命中，TRD/README/AGENT/DEC-0001 四处订正；MAP 改指现行落点 |
 | T-007 | 治理层设计文档 | M2 | ✅ **完成（本次补记）** | 原标 TODO 已过期：治理层设计由 `TRD.md` §4 承担，Rust 侧由 `testing/rust-migration/MAP.md` + `DECISIONS.md` 承担 |
 | T-008 | Rust 子区立项（照 ll music ADR） | M6 | ⏭ **并入 T-041** | 重复条目。真实立项记录见 T-041（ADR-001~007）与 `testing/rust-migration/DECISIONS.md` |
@@ -251,6 +257,7 @@
 | 2026-12-10 | **M36 P0 审计与单源收敛**：搜索页双源标签移除、失败分类脱离酷狗登录态（否则未登录时任何落雪失败都被判鉴权失败）、4 个取词入口补 kgHash、124 处「洛林」→「落雪」、新增 `verify-lin-bundle.mjs` 10/10 |
 | 2026-12-10 | **M37 性能与可复现构建**：搜索结果缓存（10min，单次切歌重复搜索归零）、musicInfoCache 30min TTL、bundle 构建流程补回（vendor 93 文件 + esbuild，300.8KB）—— 这条补掉了歌词 P0 的另一半成因 |
 | 2026-12-10 | **M38 发布工程**：46 处品牌文案 + 用户协议按真实实现修正 + `XyDiag`（release 写轮转日志，终结「线上无痕迹」）；GitHub 更新通道指向本仓库 + `release.yml`；CI 20m53s→10m0s；版本基线改 v0.1.0 并修 `storeFile` 解析 |
+| 2026-12-10 | **M41 v0.1.2 应用内更新**：不再跳浏览器下载。镜像测速择优（直连 / ghfast.top / gh-proxy.com）+ 2 段并发 + sha256 校验 + 安装前 APK 自检（包名/签名）+ 系统安装器。真机全链路：22:50 测速 → 23:02 校验通过 → 23:03 安装完成，版本 0.1.2、本地数据保留。顺带修掉「检查更新一直都是坏的」（中文 User-Agent 让 dart:io 请求前抛异常） |
 | 2026-12-10 | **M40 v0.1.1**：首个源就绪即放行（原等 helloworld 失效源 8s）；helloworld 默认禁用；直链缓存不再虚报音质；缓存失效自愈；13 处关键静默失败留痕；首页错误态友好化；订正 `XY_RUST_GOV` 虚构开关与 MAP 过时引用。CI 出包 + 覆盖安装真机回归通过 |
 | 2026-12-10 | **M39 v0.1.0 上线**：仓库转 PUBLIC、正式签名 APK 55.1MB 进 Release、匿名三条 URL 全 200、冷启动 988ms；公开前脱敏；产物归档 `dist/`；LX Music 轮方法论 + 90 条经验并入 `docs/` 与 `memory/from-lx-music/` |
 
@@ -258,9 +265,10 @@
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.1**：tag `v0.1.1`，Release 含 55.1MB 正式签名 lite APK + sha256（同签名，可覆盖安装 v0.1.0）。
-- 上一版 **v0.1.0**（2026-12-10）仍在 Release 列表，老用户可在应用内检查到 v0.1.1。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.1+2`）与根 `VERSION`（`0.1.1`）已同源。
+- 已发布 **v0.1.2**：tag `v0.1.2`，Release 含 55.1MB 正式签名 lite APK + sha256；**应用内可完成下载与安装**。
+- 历史版本 **v0.1.0 / v0.1.1** 仍在 Release 列表，可作降级/对照。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.2+4`）与根 `VERSION`（`0.1.2`）已同源。
+- 更新链路自检：`设置 → 关于 → 更新最新版本` 走 GitHub API（直连→镜像）→ 应用内下载 → 自检 → 系统安装器。
 - **进度事实源**：本文件（里程碑 + 任务板）+ `testing/rust-migration/` 与 `testing/lin-runtime/` 的实测报告。其余文档不再承载进度。
 - ⚠️ **PRD / TRD 仍停在 v0.2.0（2026-12-04）**，尚未同步 v0.1.0 的实现与实测数据（例如 NFR-02 已被流式搜索与结果缓存改写）。
 
@@ -282,5 +290,7 @@
 | 4 | `testing/rust-migration/MAP.md` 仍在引用已随 M25 删除的自研文件（`xy_candidate_pool.dart` / `xy_health_matrix.dart` / `xy_scheduler.dart`） | M25 删除 1450 行自研代码后未回写 MAP |
 | 5 | 分区契约与现实不符：`main-code/` 与 `toolchain/scripts/` 为空，全部接入代码在 `open-source/md3Music/` 内（事实上的 fork，非只读上游） | 目录实测；**已由 [`DEC-0002`](memory/decisions/DEC-0002-md3music-fork.md) 定案** |
 | 6 | 签名私钥只在本地两处（`backup/private-sensitive/` 与 `open-source/md3Music/android/` 副本），均已被 gitignore、git 历史无记录；**仍需离线备份**：丢失将导致已安装用户永久无法升级 | `127ee05` 记录；`git log --all -- '*.jks'` 为空；`git check-ignore` 命中 |
+| 9 | **更新说明按纯文本显示**：Release 正文的 Markdown（`## 安装包`、表格）原样出现在对话框里，可读性差 | v0.1.2 真机截图 |
+| 10 | 应用内更新尚未覆盖：`PackageInstaller` 会话安装（少一次系统弹窗）、跨进程断点续传、极端弱网（<10KB/s） | `UPDATE-PORT-REPORT.md` §6.4 |
 | 7 | **失败标记未随成功清除**：搜索列表偶见某首歌标红「全源失联」，但同一首随后又能正常播放（v0.1.1 真机复现）。失败态与播放态来自两条独立链路，需统一状态源 | 真机截图：列表标红 + 底部播放条同时在播 |
 | 8 | 文档曾记载**不存在的编译期开关** `XY_RUST_GOV`（全仓库 0 命中）。v0.1.1 已在 TRD/README/AGENT/DEC-0001 订正。教训：沿用旧文档的断言前必须 grep 验证 | `561431a` |
