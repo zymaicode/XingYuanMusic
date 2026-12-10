@@ -41,6 +41,13 @@ class XyPlaybackBridge {
   /// 7 次全平台搜索（后台累计约 4.1 秒），本缓存把它们收敛成 1 次。
   final Map<String, _SearchHit> _searchHitCache = <String, _SearchHit>{};
 
+  /// [XY] v0.1.1：直链缓存「最近一次发给播放器」的时间（key = songId）。
+  ///
+  /// 用途是自愈：同一条缓存直链若在 60 秒内被再次索取，说明上一次大概率没播成
+  /// （链接提前失效 / 播放器报错重试）。此时作废缓存改走真实取链，
+  /// 否则用户会反复拿到同一条坏链接，表现为「重试也没用」。
+  final Map<String, DateTime> _cacheServes = <String, DateTime>{};
+
   /// [XY] 取链元数据缓存（key = 归一化 name|artist）。
   /// resolveFor 搜索时已拿到完整 musicInfo，缓存给 fetchLrc 直连复用。
   final Map<String, _MusicInfoEntry> _musicInfoCache =
@@ -194,15 +201,29 @@ class XyPlaybackBridge {
     // 「过期/未过期」（偏快→反复重取、偏慢→播一半断流）。
     if (songId.isNotEmpty) {
       try {
-        final cached = await LinGovernanceDb.instance.getCachedUrl(songId);
-        if (cached != null && cached.isNotEmpty) {
-          onLog?.call('[XyBridge] ' + songId + ' 命中直链缓存');
-          return XyResolveResult(
-            url: cached,
-            quality: requestedQ,
-            source: 'cache',
-            platform: 'cache',
-          );
+        final entry = await LinGovernanceDb.instance.getCachedEntry(songId);
+        if (entry != null) {
+          final prev = _cacheServes[songId];
+          final suspicious =
+              prev != null &&
+              DateTime.now().difference(prev) <= const Duration(seconds: 60);
+          if (suspicious) {
+            // [XY] v0.1.1：短时间重复索取 → 上一条缓存直链没播成，作废重取
+            _cacheServes.remove(songId);
+            unawaited(LinGovernanceDb.instance.deleteCachedUrl(songId));
+            onLog?.call('[XyBridge] 直链缓存疑似失效，作废重取: ' + songId);
+          } else {
+            _cacheServes[songId] = DateTime.now();
+            onLog?.call('[XyBridge] ' + songId + ' 命中直链缓存');
+            return XyResolveResult(
+              url: entry.url,
+              // [XY] v0.1.1：用缓存里的**实际**音质回填，绝不谎报本次请求的音质
+              //（旧实现回填 requestedQ，降级过的歌会显示成未降级 —— 违反红线 R-1）
+              quality: entry.quality ?? requestedQ,
+              source: 'cache',
+              platform: 'cache',
+            );
+          }
         }
       } catch (e) {
         onLog?.call('[XyBridge] 读缓存失败(忽略): ' + e.toString());
@@ -225,9 +246,11 @@ class XyPlaybackBridge {
     //
     // 10 分钟 TTL：musicInfo 里的 id/hash 不会变，但给它一个过期上限，
     // 避免长时间运行后用到过时结构。
+    var usedSearchCache = false;
     final hit = _searchHitCache[cacheKey];
     if (hit != null &&
         DateTime.now().difference(hit.at) < const Duration(minutes: 10)) {
+      usedSearchCache = true;
       info = hit.musicInfo;
       platform = hit.platform;
       onLog?.call(
@@ -333,6 +356,13 @@ class XyPlaybackBridge {
         );
       }
       onLog?.call('[XyBridge] ' + q + ' 失败: ' + (r.failureDetail ?? '取链失败'));
+    }
+    // [XY] v0.1.1：靠缓存元数据取链失败 → 作废该条目，下次强制重新搜索。
+    // 否则一份过时的 musicInfo 会让这首歌**每次重试都吃同一份缓存**，
+    // 表现为「怎么点都播不了」，而用户无从知道是缓存的问题。
+    if (usedSearchCache) {
+      _searchHitCache.remove(cacheKey);
+      onLog?.call('[XyBridge] 搜索缓存元数据取链失败，已作废: ' + name);
     }
     return null;
   }

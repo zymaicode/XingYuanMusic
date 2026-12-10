@@ -110,6 +110,15 @@ class LinGovernanceDb {
 
   /// 读缓存URL（TTL内有效，跨会话复用），失效返回null。
   Future<String?> getCachedUrl(String songId) async {
+    final e = await getCachedEntry(songId);
+    return e?.url;
+  }
+
+  /// [XY] v0.1.1：读缓存条目（含**实际音质**）。
+  ///
+  /// 为什么必须带 quality：缓存命中时若把 `quality` 谎报成「本次请求的音质」，
+  /// 就会出现「上次降到 320k、这次显示 flac」—— 直接违反红线 R-1（永不虚标音质）。
+  Future<({String url, String? quality})?> getCachedEntry(String songId) async {
     try {
       final db = await _open();
       final rows = await db.query('lin_url_cache',
@@ -120,8 +129,22 @@ class LinGovernanceDb {
       final now = ClockSkewService.instance.now();
       final age = now.difference(DateTime.fromMillisecondsSinceEpoch(created));
       if (age > urlCacheTtl - urlRenewAhead) return null;
-      return rows.first['url'] as String?;
+      final url = rows.first['url'] as String?;
+      if (url == null || url.isEmpty) return null;
+      return (url: url, quality: rows.first['quality'] as String?);
     } catch (e) { debugPrint('[LinGov] getUrl 失败(忽略): $e'); return null; }
+  }
+
+  /// [XY] v0.1.1：作废某首歌的直链缓存。
+  ///
+  /// 用于「缓存还在 TTL 内，但这条链接已经播不动」的情况（链接会提前失效）。
+  /// 只删缓存行，不动用户数据（红线 R-3）。
+  Future<void> deleteCachedUrl(String songId) async {
+    try {
+      final db = await _open();
+      await db.delete('lin_url_cache', where: 'song_id = ?', whereArgs: [songId]);
+      debugPrint('[LinGov] 作废直链缓存: $songId');
+    } catch (e) { debugPrint('[LinGov] deleteUrl 失败(忽略): $e'); }
   }
 
   /// [Luolin] 读全部 URL 缓存（一键探测的本地样本池）。

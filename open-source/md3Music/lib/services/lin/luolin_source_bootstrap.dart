@@ -30,6 +30,29 @@ class LuolinSourceBootstrap {
   static const _kDisabled = 'luolin_source_disabled';
   static const _kBuiltinDir = 'assets/lin/sources/';
 
+  // [XY] v0.1.1：已知失效源的**默认禁用**列表（只禁用，不删数据 —— 红线 R-3）。
+  //
+  // `helloworld` 上游已失效，每次冷启动都要白等约 8s 探测超时才排除（实测
+  // TimeoutException after 0:00:07.997）。它排在批次的靠前位置，会拖慢
+  // 「首次取链」的就绪时间。默认关掉后用户仍可在「音源管理」页手动启用。
+  static const List<String> kDefaultDisabledSources = <String>[
+    'builtin:helloworld',
+  ];
+
+  /// [XY] v0.1.1：统一的「禁用源」解析入口。
+  ///
+  /// 首次运行（key 不存在）写入默认值；用户动过之后一律以用户的为准。
+  /// 启动引导与音源管理页**都必须**走这里，否则会出现
+  /// 「页面显示启用、启动时却被跳过」的不一致。
+  static Future<Set<String>> resolveDisabled(SharedPreferences prefs) async {
+    final raw = prefs.getStringList(_kDisabled);
+    if (raw != null) return raw.toSet();
+    final defaults = kDefaultDisabledSources.toList();
+    await prefs.setStringList(_kDisabled, defaults);
+    debugPrint('[LinBoot] 首次运行：预置默认禁用源 $defaults');
+    return defaults.toSet();
+  }
+
   bool _started = false;
   // [Luolin] 周期巡检定时器：冷启动只探一次不够——源恢复后健康度长期不更新。
   Timer? _revalidateTimer;
@@ -67,7 +90,8 @@ class LuolinSourceBootstrap {
       });
 
       final prefs = await SharedPreferences.getInstance();
-      final disabled = (prefs.getStringList(_kDisabled) ?? const <String>[]).toSet();
+      // [XY] v0.1.1：首次运行会预置默认禁用源（见 resolveDisabled）
+      final disabled = await resolveDisabled(prefs);
 
       // 1) 内置源（asset）
       final builtin = await _listBuiltinScripts();
@@ -88,6 +112,13 @@ class LuolinSourceBootstrap {
                 .loadScript(id, entry.value)
                 .timeout(const Duration(seconds: 20));
             _loaded++;
+            // [XY] v0.1.1：**首个源可用即放行取链**，不再等全部源加载完。
+            // 冷启动的取链方只关心「有没有源能用」；等全部加载完会让失效源
+            // 的超时直接计入首次播放等待（旧行为：helloworld 硬拖 8s）。
+            if (!_ready.isCompleted) {
+              _ready.complete();
+              debugPrint('[LinBoot] 首个源就绪：$id（放行取链）');
+            }
           } catch (e) {
             _errors.add('$id: ${e.toString().replaceFirst('Bad state: ', '')}');
             debugPrint('[LinBoot] loadScript 失败 $id: $e');

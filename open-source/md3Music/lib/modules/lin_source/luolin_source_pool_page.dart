@@ -12,6 +12,7 @@ import '../../core/layout/page_layout.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/utils/app_text_context_menu.dart';
 import '../../services/lin/luolin_source_service.dart';
+import '../../services/lin/luolin_source_bootstrap.dart'; // [XY] v0.1.1 默认禁用源解析
 import '../../services/lin/lin_source_updater.dart'; // [Luolin] 内置源在线更新
 import '../../widgets/scroll_aware_app_bar.dart';
 import '../../widgets/lin_source_visualization.dart'; // [Luolin] 音源页可视化组件
@@ -206,8 +207,9 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   Future<void> _applyPersistedOrder(List<_SourceEntry> list) async {
     final prefs = await SharedPreferences.getInstance();
     final order = prefs.getStringList(_kOrder) ?? const <String>[];
-    final disabled = (prefs.getStringList(_kDisabled) ?? const <String>[])
-        .toSet();
+    // [XY] v0.1.1：与启动引导共用同一解析（含首次运行的默认禁用），
+    // 否则会出现「页面显示启用、启动时被跳过」。
+    final disabled = await LuolinSourceBootstrap.resolveDisabled(prefs);
 
     if (order.isNotEmpty) {
       final idx = <String, int>{};
