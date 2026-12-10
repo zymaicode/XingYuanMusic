@@ -47,8 +47,22 @@ class XyPlaybackBridge {
       <String, _MusicInfoEntry>{};
 
   /// 查询某首歌的取链元数据（供歌词桥接复用）。
-  _MusicInfoEntry? musicInfoOf(String name, String artist) =>
-      _musicInfoCache[_cacheKey(name, artist)];
+  ///
+  /// 超过 [_kMusicInfoTtl] 的条目视为失效并顺手清掉：元数据是「当时」
+  /// 上游脚本的结构，放久了可能对不上新版本。
+  _MusicInfoEntry? musicInfoOf(String name, String artist) {
+    final key = _cacheKey(name, artist);
+    final entry = _musicInfoCache[key];
+    if (entry == null) return null;
+    if (DateTime.now().difference(entry.at) > _kMusicInfoTtl) {
+      _musicInfoCache.remove(key);
+      return null;
+    }
+    return entry;
+  }
+
+  /// 取链元数据缓存有效期（比搜索结果缓存短：它只服务同一次播放的歌词请求）。
+  static const Duration _kMusicInfoTtl = Duration(minutes: 30);
 
   String _cacheKey(String name, String artist) =>
       (name + '|' + artist).toLowerCase().replaceAll(RegExp(r'\s+'), '');
@@ -295,6 +309,7 @@ class XyPlaybackBridge {
         //
         // 唯一可靠的来源是 `LinResolveResult.scriptId`。
         scriptId: r.scriptId,
+        at: DateTime.now(),
       );
 
       final gotUrl = r.url;
@@ -423,10 +438,15 @@ class _MusicInfoEntry {
   final String platform;
   final String scriptId;
 
+  /// 写入时间。超过 TTL 后不再采信——长时间运行可能碰到
+  /// 上游换了 id/hash 体系（例如脚本升级），旧结构会静默取链失败。
+  final DateTime at;
+
   const _MusicInfoEntry({
     required this.musicInfo,
     required this.platform,
     required this.scriptId,
+    required this.at,
   });
 }
 

@@ -8336,7 +8336,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
                     if (kDebugMode) debugPrint(s);
                   },
                 );
-              } catch (_) {}
+              } catch (e) {
+                // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
+                if (kDebugMode) debugPrint('[XyLyric] 落雪取词失败: ' + e.toString());
+              }
               // 酷狗兜底：落雪源无词时（很多取链源不提供歌词）
               if (lyricText == null || lyricText.isEmpty) {
                 try {
@@ -8349,7 +8352,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
                   final txt =
                       result.lyric?.decodedContent ?? result.lyric?.content;
                   if (txt != null && txt.isNotEmpty) lyricText = txt;
-                } catch (_) {}
+                } catch (e) {
+                  // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
+                  if (kDebugMode) debugPrint('[XyLyric] 酷狗兜底取词失败: ' + e.toString());
+                }
               }
               final xyLrc = lyricText;
               if (token != _lyriconFetchToken) return;
@@ -8357,7 +8363,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
                 lines = LyricParserChain.parse(xyLrc);
               }
               if (token != _lyriconFetchToken) return;
-            } catch (_) {}
+            } catch (e) {
+              // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
+              if (kDebugMode) debugPrint('[XyLyric] 歌词解析/装配失败: ' + e.toString());
+            }
           }
         }
       }
@@ -8370,7 +8379,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         positionMs: _position.inMilliseconds,
         isPlaying: _isPlaying,
       );
-    } catch (_) {}
+    } catch (e) {
+      // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
+      if (kDebugMode) debugPrint('[XyLyric] 歌词推送整体失败: ' + e.toString());
+    }
   }
 
   /// —— CSCC：进程终止前的兜底结算 ——
