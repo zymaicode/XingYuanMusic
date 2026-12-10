@@ -27,6 +27,7 @@
 | [ERR-0004](errors/ERR-0004-android-strip-symbols.md) | strip 剥掉 FFI 符号 | 高 | 用 `--strip-debug` 不是 `--strip-unneeded` |
 | [ERR-0005](errors/ERR-0005-process-log-confusion.md) | 新旧进程日志混淆 | 低 | 排查前先确认 PID 和前台包 |
 | [ERR-0006](errors/ERR-0006-validator-too-strict.md) | 校验规则误杀混淆脚本 | 高 | 混淆是常态，校验要宽松 |
+| [ERR-0007](errors/ERR-0007-doc-claims-nonexistent-switch.md) | 文档里的开关代码中不存在 | 中 | 可执行命令必须实测；跨文档引用不是验证 |
 
 ---
 

@@ -1,6 +1,6 @@
 # ARD — XY Music 进度与任务
 
-> 版本 v0.3.0 ｜ 更新 2026-12-10 ｜ 对应已发布产品 **v0.1.0**
+> 版本 v0.4.0 ｜ 更新 2026-12-10 ｜ 对应已发布产品 **v0.1.1**
 >
 > 本版补记 M29~M39 与 v0.1.0 上线全过程，并修正三处记录缺陷：
 > ① 任务板 T-077~T-080 曾被误写进变更日志表内（本次移回任务板）；
@@ -62,6 +62,7 @@
 | M37 | 性能与可复现构建（缓存 TTL / bundle 流程） | ✅ 已完成（2026-12-10） |
 | M38 | 发布工程（品牌 / 协议 / 诊断 / CI） | ✅ 已完成（2026-12-10） |
 | M39 | **v0.1.0 公开上线** | ✅ **已完成**（2026-12-10） |
+| M40 | **v0.1.1 稳定性版**（就绪闸门 / 缓存自愈 / 可诊断） | ✅ **已完成**（2026-12-10） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -174,6 +175,12 @@
 | T-099 | v0.1.0 端到端上线 | M39 | ✅ 完成 | `127ee05`：PUBLIC + 正式签名 APK 55.1MB + 冷启动 1051ms（release 988ms） |
 | T-100 | 发版产物归档 dist/ | M39 | ✅ 完成 | `a66d09a`：APK 不入库（gitignore），目录留在项目内 |
 | T-101 | 方法论 + 90 条经验并入 | M39 | ✅ 完成 | `b2c7cca`：`docs/reference/` 4 份 + `docs/archive/lx-music-era/` 5 份 + `memory/from-lx-music/` |
+| T-102 | 启动就绪闸门 | M40 | ✅ 完成 | 首个源即放行（实测 268ms），helloworld 默认禁用；两处共用 `resolveDisabled` |
+| T-103 | 直链缓存不再虚报音质 | M40 | ✅ 完成 | 缓存命中返回**实际** quality（旧实现回填 requestedQ，违反 R-1） |
+| T-104 | 缓存失效自愈 | M40 | ✅ 完成 | 同曲 60s 重索取→作废直链；搜索缓存取链全失败→作废条目 |
+| T-105 | 关键静默失败留痕 | M40 | ✅ 完成 | player_provider 12 处 + kugou_provider 1 处 `XyDiag.warn`；其余 28 处判定为合理静默 |
+| T-106 | 首页错误态友好化 | M40 | ✅ 完成 | 补 `XyDiag.warn`；不再展示 SocketException 原文 |
+| T-107 | 订正虚构开关 + MAP 过时引用 | M40 | ✅ 完成 | `XY_RUST_GOV` 全仓库 0 命中，TRD/README/AGENT/DEC-0001 四处订正；MAP 改指现行落点 |
 | T-007 | 治理层设计文档 | M2 | ✅ **完成（本次补记）** | 原标 TODO 已过期：治理层设计由 `TRD.md` §4 承担，Rust 侧由 `testing/rust-migration/MAP.md` + `DECISIONS.md` 承担 |
 | T-008 | Rust 子区立项（照 ll music ADR） | M6 | ⏭ **并入 T-041** | 重复条目。真实立项记录见 T-041（ADR-001~007）与 `testing/rust-migration/DECISIONS.md` |
 
@@ -244,14 +251,16 @@
 | 2026-12-10 | **M36 P0 审计与单源收敛**：搜索页双源标签移除、失败分类脱离酷狗登录态（否则未登录时任何落雪失败都被判鉴权失败）、4 个取词入口补 kgHash、124 处「洛林」→「落雪」、新增 `verify-lin-bundle.mjs` 10/10 |
 | 2026-12-10 | **M37 性能与可复现构建**：搜索结果缓存（10min，单次切歌重复搜索归零）、musicInfoCache 30min TTL、bundle 构建流程补回（vendor 93 文件 + esbuild，300.8KB）—— 这条补掉了歌词 P0 的另一半成因 |
 | 2026-12-10 | **M38 发布工程**：46 处品牌文案 + 用户协议按真实实现修正 + `XyDiag`（release 写轮转日志，终结「线上无痕迹」）；GitHub 更新通道指向本仓库 + `release.yml`；CI 20m53s→10m0s；版本基线改 v0.1.0 并修 `storeFile` 解析 |
+| 2026-12-10 | **M40 v0.1.1**：首个源就绪即放行（原等 helloworld 失效源 8s）；helloworld 默认禁用；直链缓存不再虚报音质；缓存失效自愈；13 处关键静默失败留痕；首页错误态友好化；订正 `XY_RUST_GOV` 虚构开关与 MAP 过时引用。CI 出包 + 覆盖安装真机回归通过 |
 | 2026-12-10 | **M39 v0.1.0 上线**：仓库转 PUBLIC、正式签名 APK 55.1MB 进 Release、匿名三条 URL 全 200、冷启动 988ms；公开前脱敏；产物归档 `dist/`；LX Music 轮方法论 + 90 条经验并入 `docs/` 与 `memory/from-lx-music/` |
 
 ## 7. 备忘
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.0**：tag `v0.1.0`，Release 含 55.1MB 正式签名 lite APK + sha256。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.0+1`）与根 `VERSION`（`0.1.0`）已同源。
+- 已发布 **v0.1.1**：tag `v0.1.1`，Release 含 55.1MB 正式签名 lite APK + sha256（同签名，可覆盖安装 v0.1.0）。
+- 上一版 **v0.1.0**（2026-12-10）仍在 Release 列表，老用户可在应用内检查到 v0.1.1。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.1+2`）与根 `VERSION`（`0.1.1`）已同源。
 - **进度事实源**：本文件（里程碑 + 任务板）+ `testing/rust-migration/` 与 `testing/lin-runtime/` 的实测报告。其余文档不再承载进度。
 - ⚠️ **PRD / TRD 仍停在 v0.2.0（2026-12-04）**，尚未同步 v0.1.0 的实现与实测数据（例如 NFR-02 已被流式搜索与结果缓存改写）。
 
@@ -269,7 +278,9 @@
 | --- | --- | --- |
 | 1 | 首页发现页仍全部依赖酷狗接口（每日推荐 / 新歌速递 / 热搜 / 榜单），与「只做落雪源」的表述不一致。发版按「保留」处理，**决策见 [`DEC-0003`](memory/decisions/DEC-0003-kugou-home-retained.md)** | `discover_page.dart` 33 处 + `home_discover_refill.dart` 8 处 `KugouApiClient` |
 | 2 | 静默 `catch (_) {}` 仍有 92 处；`XyDiag` 只覆盖取链 3 处 + 歌词 5 处 | 本轮实测计数；`c02c5ea` 说明「其余 87 处不是同一类问题，不做盲目加日志」 |
-| 3 | `helloworld` 源上游已失效，每次启动白等约 8s 探测超时后才排除，不影响其他源 | `TimeoutException after 0:00:07.997` |
+| 3 | ~~`helloworld` 源上游已失效，每次启动白等约 8s~~ → **v0.1.1 已修**：默认禁用 + 首个源就绪即放行（实测 268ms） | `9319921` |
 | 4 | `testing/rust-migration/MAP.md` 仍在引用已随 M25 删除的自研文件（`xy_candidate_pool.dart` / `xy_health_matrix.dart` / `xy_scheduler.dart`） | M25 删除 1450 行自研代码后未回写 MAP |
 | 5 | 分区契约与现实不符：`main-code/` 与 `toolchain/scripts/` 为空，全部接入代码在 `open-source/md3Music/` 内（事实上的 fork，非只读上游） | 目录实测；**已由 [`DEC-0002`](memory/decisions/DEC-0002-md3music-fork.md) 定案** |
 | 6 | 签名私钥只在本地两处（`backup/private-sensitive/` 与 `open-source/md3Music/android/` 副本），均已被 gitignore、git 历史无记录；**仍需离线备份**：丢失将导致已安装用户永久无法升级 | `127ee05` 记录；`git log --all -- '*.jks'` 为空；`git check-ignore` 命中 |
+| 7 | **失败标记未随成功清除**：搜索列表偶见某首歌标红「全源失联」，但同一首随后又能正常播放（v0.1.1 真机复现）。失败态与播放态来自两条独立链路，需统一状态源 | 真机截图：列表标红 + 底部播放条同时在播 |
+| 8 | 文档曾记载**不存在的编译期开关** `XY_RUST_GOV`（全仓库 0 命中）。v0.1.1 已在 TRD/README/AGENT/DEC-0001 订正。教训：沿用旧文档的断言前必须 grep 验证 | `561431a` |
