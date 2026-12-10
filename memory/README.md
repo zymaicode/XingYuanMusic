@@ -97,3 +97,8 @@ Get-ChildItem memory -Recurse -File -Filter '*.md' | Select-String '歌词'
 # 按编号查
 Get-Content memory/errors/ERR-0002-lyric-platform-mismatch.md
 ```
+
+## 导入的经验（上一轮项目）
+
+[`from-lx-music/`](from-lx-music/) —— 90 条来自 LX Music 那轮的经验/错误/决策，
+只取教训不取做法，详见其 [README](from-lx-music/README.md)。
