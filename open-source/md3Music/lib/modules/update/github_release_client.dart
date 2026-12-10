@@ -50,7 +50,12 @@ static const String owner = 'zymaicode';
 static const String repo = 'XingYuanMusic';
 
   /// GitHub 要求 User-Agent 非空，显式声明产品标识避免被拒。
-  static const String userAgent = '星缘音乐';
+  ///
+  /// ⚠️ **必须是纯 ASCII**（v0.1.2 修）：这里曾经写 `'星缘音乐'`，而 dart:io 的
+  /// HttpClient 只接受 Latin-1 可编码的 header 值，中文会让请求**在发出前就抛异常**，
+  /// Dio 只报 `DioException [unknown]: null`（cause 被吞），表现就是「检查更新永远失败」。
+  /// 真机日志：两个 API 入口都在 1.6 秒内失败 —— 那是本地抛错，不是网络超时。
+  static const String userAgent = 'XingYuanMusic-Update';
 
 /// 全部发布页（用户手动找历史版本用）。
 static const String releasesPageUrl =
@@ -166,7 +171,11 @@ static const String latestReleasePageUrl =
         androidApkDigest: apkAsset?['digest'] as String?,
       );
     } catch (error) {
-      debugPrint('[UpdateCheck] API 查询失败（$apiBase）：$error');
+      // Dio 的 toString 只有 `[unknown]: null`，真正原因在 error 字段里
+      final cause = error is DioException
+          ? (error.error?.toString() ?? error.message ?? '')
+          : error.toString();
+      debugPrint('[UpdateCheck] API 查询失败（$apiBase）：$cause');
       return null;
     }
   }
