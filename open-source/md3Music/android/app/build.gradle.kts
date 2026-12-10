@@ -164,7 +164,10 @@ android {
             if (keystoreProperties.isNotEmpty()) {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                // keystore.properties 与 .jks 同放在 android/ 下（rootProject 目录）。
+                // 这里必须用 rootProject.file：直接用 file() 会相对 android/app/ 解析，
+                // 于是报 Keystore file '.../android/app/release.jks' not found。
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
             }
         }
