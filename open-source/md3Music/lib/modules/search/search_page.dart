@@ -86,7 +86,7 @@ class _SearchPageState extends State<SearchPage>
   String _query = '';
   String _currentSearchType = 'song';
   // [Luolin] 每页内双源分段：0=酷狗源，1=洛林源（两源同级，各自独立列表）。
-  int _sourceTabIndex = 0;
+  int _sourceTabIndex = 1;
 
   /// 搜索建议防抖:onChanged 里 250ms 内的连续输入只发最后一次建议请求。
   Timer? _suggestDebounce;
@@ -298,8 +298,11 @@ class _SearchPageState extends State<SearchPage>
 
   Future<void> _performSearchByType(String query, String type) async {
     if (query.trim().isEmpty) return;
-    final kugouProvider = context.read<KugouProvider>();
-    await kugouProvider.search(query, type: type);
+    // [XY] 只做落雪源：不再调用酷狗搜索接口。
+    //
+    // ll music 这里调 `kugouProvider.search(...)` 填「酷狗源」页签；
+    // 我们的结果单一来自落雪（LuolinSearchService），酷狗 API 暂不参与搜索。
+    // 类型页签切换时落雪结果已在内存，无需再请求。
   }
 
   @override
@@ -364,30 +367,7 @@ class _SearchPageState extends State<SearchPage>
                           color: colorScheme.onSurfaceVariant,
                         ),
                         onPressed: _clearSearchInput,
-                      ),
-                    // [Luolin] F-008 双源展示开关（搜索上下文直接切换）
-
-                    IconButton(
-                      tooltip: _showLin ? '隐藏洛林结果' : '显示洛林结果',
-
-                      icon: Icon(
-                        _showLin ? Icons.filter_alt : Icons.filter_alt_off,
-
-                        size: 18,
-
-                        color: _showLin
-                            ? colorScheme.primary
-                            : colorScheme.onSurfaceVariant,
-                      ),
-
-                      onPressed: () {
-                        final v = !_showLin;
-
-                        setState(() => _showLin = v);
-
-                        SettingsRepository().setShowLinInSearch(v);
-                      },
-                    ),
+                      ),
 
                     // [Luolin] T-056 用户主动「全源搜索」：只重试上次失败的平台，每会话 1 次。
                     // 用 IconButton + 条件可见，避免结果为空时给一个永远点不动的按钮。
@@ -1030,43 +1010,11 @@ class _SearchPageState extends State<SearchPage>
   }
 
   Widget _buildSourceSwitcher(ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xs,
-      ),
-      child: Row(
-        children: [
-          Expanded(child: _sourceChip('酷狗源', 0, cs)),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(child: _sourceChip('洛林源', 1, cs)),
-        ],
-      ),
-    );
-  }
-
-  Widget _sourceChip(String label, int idx, ColorScheme cs) {
-    final selected = _sourceTabIndex == idx;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _sourceTabIndex = idx),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? cs.primaryContainer : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      ),
-    );
+    // [XY] 只做落雪源：不再显示「酷狗源 / 洛林源」双源分段。
+    //
+    // ll music 的 R35 是「两源同级并列」；我们的定位是单一去重结果，
+    // 所以这里不渲染任何内容（父级 header 高度同时置 0，不留空隙）。
+    return const SizedBox.shrink();
   }
 
   Widget _buildSongResults() {
@@ -1995,7 +1943,7 @@ class _SearchAlbumCard extends StatelessWidget {
 class _SourceSwitcherDelegate extends SliverPersistentHeaderDelegate {
   _SourceSwitcherDelegate({required this.child});
   final Widget child;
-  static const double kHeight = 56;
+  static const double kHeight = 0;
   @override
   double get minExtent => kHeight;
   @override
