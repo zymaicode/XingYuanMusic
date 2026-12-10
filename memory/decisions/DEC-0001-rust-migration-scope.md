@@ -98,7 +98,8 @@ md3Music 是成熟的第三方 UI（197 文件 / 12 万行），重写等于重�
 
 ### 状态不进 Rust
 
-Rust 只做**纯计算**，状态由 Dart 持有（已持久化到 health.json）。
+Rust 只做**纯计算**，状态由 Dart 持有（现已持久化到 SQLite `lin_governance.db`，见 TRD §4.3；
+DEC 记录时还是 `health.json`，后被 `LinGovernanceDb` 取代）。
 
 | 方案 | 问题 |
 | --- | --- |

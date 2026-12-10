@@ -44,6 +44,8 @@
 | 编号 | 标题 | 关键点 |
 | --- | --- | --- |
 | [DEC-0001](decisions/DEC-0001-rust-migration-scope.md) | Rust 迁移只做治理层 | 不做 UI、不做内核；用 C FFI |
+| [DEC-0002](decisions/DEC-0002-md3music-fork.md) | md3Music 以 fork 维护，不搬 main-code | 同树编译 + 上游可 diff；铁律 2 附三条约束 |
+| [DEC-0003](decisions/DEC-0003-kugou-home-retained.md) | 首页发现页保留酷狗接口 | 落雪无推荐/榜单接口；酷狗只供展示，不参与播放决策 |
 
 ---
 
@@ -58,6 +60,8 @@
 | action not support | ERR-0002 |
 | getLeaderboard 缺失 | LESSON-0002 |
 | 歌单 ID 不兼容 | LESSON-0002 |
+| 首页酷狗依赖 | DEC-0003 |
+| 推荐/榜单无接口 | DEC-0003 |
 
 ### Rust 相关
 
@@ -68,6 +72,15 @@
 | 迁移范围 | DEC-0001 |
 | kill switch | DEC-0001, ERR-0003 |
 | 交叉编译 | ERR-0004 |
+
+### 工程结构
+
+| 关键词 | 记录 |
+| --- | --- |
+| 分区契约 | DEC-0002 |
+| main-code 为空 | DEC-0002 |
+| md3Music fork / [XY] 标记 | DEC-0002 |
+| open-source 能否改 | DEC-0002 |
 
 ### 调试方法
 
