@@ -158,14 +158,73 @@ curl -sIL https://github.com/zymaicode/XingYuanMusic/releases/download/v6.4.1/Xi
 
 ---
 
-## 六、当前状态
+## 六、流水线实测（2026-12-10）
+
+用真实 tag 跑通了一次（`v6.4.1`）：
+
+| 项 | 结果 |
+| --- | --- |
+| 触发 | `git tag v6.4.1 && git push origin v6.4.1` |
+| 总耗时 | **20m53s**（首次，无缓存） |
+| 版本一致性校验 | ✅ 通过 |
+| 签名恢复 | ⚠️ 未配置 secrets，回退 debug 并打出警告 |
+| 构建 | ✅ 成功 |
+| 归档 | ✅ `XingYuanMusic-v6.4.1-lite.apk` 57.7MB + `.sha256` |
+| Release | ✅ 已创建，正文自动填好版本/渠道/大小/签名状态 |
+
+### 匿名访问实测（用户视角，**三条全 404**）
+
+```
+api.github.com/repos/zymaicode/XingYuanMusic/releases/latest   → 404
+github.com/zymaicode/XingYuanMusic/releases/latest             → 404
+github.com/.../releases/download/v6.4.1/XingYuanMusic-...apk    → 404
+```
+
+原因就一个：仓库 `visibility: PRIVATE`。
+
+### 流水线优化（已提交）
+
+| 项 | 改动 |
+| --- | --- |
+| `actions/checkout` | v4 → **v5**（消除 Node 20 弃用警告） |
+| `actions/setup-java` | v4 → **v5** |
+| Gradle 缓存 | 开启 `cache: gradle`（首次 20m53s，之后应明显缩短） |
+| flutter-action 缓存 | 关闭（首次跑报过 tar 失败，收益有限） |
+
+> 这两处 actions 升级在**下一次真实发布**时验证；如果失败，回退到 v4 即可。
+
+---
+
+## 七、当前状态
 
 | 项 | 状态 |
 | --- | --- |
 | 更新目标指向本仓库 | ✅ |
 | URL 单一来源 | ✅ |
 | 设置页跳转去上游 | ✅ 已修 |
-| GitHub Actions 流水线 | ✅ 已写（未跑过，需首次 tag 验证） |
-| 正式签名 | ❌ 缺 keystore（CI 会回退 debug 并警告） |
-| 仓库公开 | ❌ **阻塞中** |
+| GitHub Actions 流水线 | ✅ **实测跑通**（20m53s，产物已上 Release） |
+| 正式签名 | ❌ 缺 keystore（CI 已回退 debug 并警告） |
+| 仓库公开 | ❌ **阻塞中，三条匿名 URL 全 404** |
 
+### 两件需要你决定的事
+
+**① 仓库可见性**（阻塞分发）
+
+- 选 A（转 public）：改完立刻可分发，代码不用动
+- 选 B（另建 public 发布仓）：改 `owner`/`repo` 两行 + CI 推送目标
+
+**② 正式签名**
+
+配 `KEYSTORE_PROPERTIES` + `KEYSTORE_BASE64` 两个 secret；不配就一直出 debug 包。
+
+### 公开前要清理的
+
+当前 `v6.4.1` 是用 **debug 密钥**签的测试 release。仓库一旦转 public，
+它就会对所有人可见。**公开前请先删掉它：**
+
+```bash
+gh release delete v6.4.1 --yes
+git push --delete origin v6.4.1
+git tag -d v6.4.1
+```
+或保留但把 release 标为 prerelease/draft。

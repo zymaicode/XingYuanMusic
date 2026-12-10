@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 检出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
           fetch-depth: 0
@@ -55,17 +55,20 @@ jobs:
           echo "pub=$PUB_FULL" >> "$GITHUB_OUTPUT"
 
       - name: 安装 JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+          # 缓存 Gradle 依赖与 wrapper：首次构建 20m53s，之后应显著缩短
+          cache: gradle
 
       - name: 安装 Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.0'
           channel: stable
-          cache: true
+          # flutter-action 的 tar 缓存在首次运行报过失败警告，改用 setup-java 的 gradle 缓存
+          cache: false
 
       - name: 依赖安装
         working-directory: open-source/md3Music
