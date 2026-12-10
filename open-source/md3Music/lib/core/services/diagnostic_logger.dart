@@ -105,7 +105,7 @@ class DiagnosticLogger with WidgetsBindingObserver {
       _installDebugPrintCapture();
       _installErrorHooks();
       WidgetsBinding.instance.addObserver(this);
-      i('=== MD3Music 诊断日志已启用 ${DateTime.now()} ===');
+      i('=== 星缘音乐诊断日志已启用 ${DateTime.now()} ===');
     } catch (e, stack) {
       // 初始化失败只走原始 debugPrint，绝不影响启动流程
       _originalDebugPrint?.call('[DiagnosticLogger] 初始化失败: $e\n$stack');

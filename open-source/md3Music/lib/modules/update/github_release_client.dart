@@ -46,7 +46,7 @@ class GithubReleaseClient implements ReleaseSource {
   static const String repo = 'md3Music';
 
   /// GitHub 要求 User-Agent 非空，显式声明产品标识避免被拒。
-  static const String userAgent = 'MD3Music';
+  static const String userAgent = '星缘音乐';
 
   static final Uri apiLatestUri = Uri.parse(
     'https://api.github.com/repos/$owner/$repo/releases/latest',

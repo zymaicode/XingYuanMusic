@@ -127,6 +127,7 @@ import 'player_zen_bridge.dart';
 import 'widgets/cover_switch_pager.dart';
 import 'widgets/title_switch_fade.dart';
 import 'widgets/song_danmaku_host.dart';
+import '../../services/xy_bridge/xy_diag.dart';
 
 /// 预加载封面图片到磁盘缓存，防止切换时白屏
 void _preloadArtwork(String? url) {
@@ -2121,9 +2122,7 @@ class _FullPlayerState extends State<FullPlayer>
           artist: (song is Song && song.artist != '未知艺术家') ? song.artist : '',
           // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
           kgHash: (song is Song && song.isOnline) ? song.id : null,
-          onLog: (s) {
-            if (kDebugMode) debugPrint(s);
-          },
+          onLog: XyDiag.onLog,
         );
         if (xyLrc != null && xyLrc.isNotEmpty) {
           lyricText2 = xyLrc;

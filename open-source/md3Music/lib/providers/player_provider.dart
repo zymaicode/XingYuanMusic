@@ -84,6 +84,7 @@ import '../services/kugou_api/kugou_api_client.dart';
 import '../services/kugou_api/kugou_models.dart';
 import '../services/lin/lyric_offset_calibration.dart';
 import '../services/lin/lyric_offset_learner.dart';
+import '../services/xy_bridge/xy_diag.dart';
 
 enum AppLoopMode { off, one, all }
 
@@ -4612,9 +4613,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         artist: song.artist,
         durationSec: song.duration?.inSeconds,
         quality: _audioQuality.value,
-        onLog: (s) {
-          if (kDebugMode) debugPrint(s);
-        },
+        onLog: XyDiag.onLog,
       );
       if (!_isPlaybackRequestCurrent(request)) return;
 
@@ -4910,9 +4909,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           artist: _currentSong!.artist,
           durationSec: _currentSong!.duration?.inSeconds,
           quality: _audioQuality.value,
-          onLog: (s) {
-            if (kDebugMode) debugPrint(s);
-          },
+          onLog: XyDiag.onLog,
         );
         final KugouPlayUrl? result = (xyResult != null && xyResult.ok)
             ? KugouPlayUrl(url: xyResult.url!, quality: xyResult.quality)
@@ -7941,11 +7938,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       artist: song.artist,
       durationSec: song.duration.inSeconds,
       quality: qualityOverride ?? _audioQuality.value,
-      onLog:
-          onLog ??
-          (s) {
-            if (kDebugMode) debugPrint(s);
-          },
+      onLog: onLog ?? XyDiag.onLog,
     );
     if (xyResult == null || !xyResult.ok) return null;
     // [XY] T-027 跨源切换检测：只有「新源 ≠ 当前源」才开校准窗口
@@ -8332,13 +8325,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
                   durationSec: song.duration.inSeconds,
                   // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频
                   kgHash: song.isOnline ? song.id : null,
-                  onLog: (s) {
-                    if (kDebugMode) debugPrint(s);
-                  },
+                  onLog: XyDiag.onLog,
                 );
               } catch (e) {
                 // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
-                if (kDebugMode) debugPrint('[XyLyric] 落雪取词失败: ' + e.toString());
+                XyDiag.warn('[XyLyric] 落雪取词失败: ' + e.toString());
               }
               // 酷狗兜底：落雪源无词时（很多取链源不提供歌词）
               if (lyricText == null || lyricText.isEmpty) {
@@ -8354,7 +8345,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
                   if (txt != null && txt.isNotEmpty) lyricText = txt;
                 } catch (e) {
                   // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
-                  if (kDebugMode) debugPrint('[XyLyric] 酷狗兜底取词失败: ' + e.toString());
+                  XyDiag.warn('[XyLyric] 酷狗兜底取词失败: ' + e.toString());
                 }
               }
               final xyLrc = lyricText;
@@ -8365,7 +8356,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
               if (token != _lyriconFetchToken) return;
             } catch (e) {
               // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
-              if (kDebugMode) debugPrint('[XyLyric] 歌词解析/装配失败: ' + e.toString());
+              XyDiag.warn('[XyLyric] 歌词解析/装配失败: ' + e.toString());
             }
           }
         }
@@ -8381,7 +8372,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       );
     } catch (e) {
       // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
-      if (kDebugMode) debugPrint('[XyLyric] 歌词推送整体失败: ' + e.toString());
+      XyDiag.warn('[XyLyric] 歌词推送整体失败: ' + e.toString());
     }
   }
 

@@ -915,7 +915,7 @@ class _AppViewState extends State<_AppView> {
     final predictiveBack = kPredictiveBackEnabled.value;
 
     return MaterialApp(
-      title: 'MD3Music',
+      title: '星缘音乐',
       debugShowCheckedModeBanner: false,
       // prism（液态玻璃）组件自带文案（搜索框 / 上下文菜单等）必须能取到
       // UiLocalizations，否则会 assert。Material / Widgets 默认本地化由

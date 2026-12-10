@@ -4481,7 +4481,7 @@ class _SettingsPageState extends State<SettingsPage>
         if (kTvBuild)
           AppSwitchTile(
             title: const Text('Apple Music 播放页'),
-            subtitle: const Text('关闭使用 MD3Music 播放页，开启使用 Apple Music 播放页'),
+            subtitle: const Text('关闭使用星缘音乐播放页，开启使用 Apple Music 播放页'),
             value: _useAmStylePlayer,
             onChanged: (v) {
               AppHaptics.lightImpact(HapticCategory.control);
@@ -8020,7 +8020,7 @@ class _SettingsPageState extends State<SettingsPage>
           onTap: () {
             showLicensePage(
               context: context,
-              applicationName: 'MD3Music',
+              applicationName: '星缘音乐',
               applicationVersion: _appVersion.isEmpty
                   ? kBuildAppVersion
                   : _appVersion,
@@ -8164,7 +8164,7 @@ class _SettingsPageState extends State<SettingsPage>
       children: [
         _buildStyleCard(
           colorScheme: colorScheme,
-          title: 'MD3Music',
+          title: '星缘音乐',
           subtitle: 'Material 3 风格',
           isSelected: !_useAmStylePlayer,
           onTap: () {
