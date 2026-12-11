@@ -688,7 +688,11 @@ class _SearchPageState extends State<SearchPage>
         _linSearching = false;
       });
       // [Luolin] T-056：只对首屏前 N 条做着色（预算内、后台、不阻塞）
-      unawaited(_prescreenLinResults(keywords));
+      // [XY] v0.1.3：默认关闭（见 kPrescreenColorEnabled 说明：冷启动首次搜索
+      // 时源未就绪 → 整屏误标「全源失联」）。
+      if (kPrescreenColorEnabled) {
+        unawaited(_prescreenLinResults(keywords));
+      }
     } catch (e) {
       debugPrint('[LinSearch] 并列搜索异常: $e');
       if (!mounted || _currentLinQuery != keywords)
@@ -731,6 +735,24 @@ class _SearchPageState extends State<SearchPage>
       if (mounted) showToast('重试失败，请稍后再试');
     }
   }
+
+  /// [XY] v0.1.3：搜索结果「可播性着色」总开关。
+  ///
+  /// ## 为什么默认关闭（真机证据）
+  ///
+  /// 冷启动后第一次搜索时，落雪源还在懒加载（`LuolinSourceBootstrap` 由首次
+  /// `ensureReady()` 触发）。此时 `_prescreenLinResults` 对首屏前 N 条逐个
+  /// `resolve(128k)` 必然全失败 —— 真机截图：**整屏 85 条全标红「全源失联」**。
+  ///
+  /// 用户看到 85 条全红，会以为整个曲库都播不了；而实际上点任何一条都能播
+  /// （那时源已就绪）。这是**误报**，比不标更糟：它让「可播性提示」失去可信度。
+  ///
+  /// 现在的做法：搜索阶段**不预判**，只做后验 —— `PlayerProvider._markLinFailed`
+  /// 在真正取链失败时标红，成功时清除（见 `_resolveUrlByXy`）。单一状态源，
+  /// 不再有两套互相打架的标记。
+  ///
+  /// 若将来要恢复：先修「预演前 await ensureReady()」，再打开这个开关。
+  static const bool kPrescreenColorEnabled = false;
 
   /// [Luolin] T-056 可播性着色：只探首屏前 N 条，总预算 6s，超出即停。
   /// 目的：让用户一眼看出哪几条点不动，而不是点一次等 10 秒才发现播不了。
