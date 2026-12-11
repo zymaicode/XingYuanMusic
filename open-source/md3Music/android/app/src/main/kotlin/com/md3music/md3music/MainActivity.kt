@@ -321,6 +321,8 @@ class MainActivity : FlutterActivity() {
         // 归为「跟随应用内设置」而锁在 60Hz。Flutter 引擎从不调用
         // Surface.setFrameRate()，系统无法得知 App 需要高刷，须在此显式声明。
         applyOptimalRefreshRate()
+        // [XY] v0.1.12：按偏好校正桌面图标 alias（跨安装保留的系统状态可能与偏好不一致）。
+        syncLauncherIconFromPrefs()
         // 退出缩小动画时露出系统桌面：FlutterView 背景透明，
         // 配合 NormalTheme 的透明 windowBackground，页面缩小后透出桌面（微信同款）。
         try {
@@ -498,6 +500,41 @@ class MainActivity : FlutterActivity() {
             // 个别 ROM 可能不支持，忽略即可（高刷非致命）
             // 用 Throwable 而非 Exception：NoSuchMethodError/LinkageError 是 Error，
             // 低版本设备调用高版本方法抛出的崩溃必须被吞掉而非上抛。
+        }
+    }
+
+    /// [XY] v0.1.12：启动时按用户偏好校正桌面图标 alias。
+    ///
+    /// ## 要解决的问题
+    ///
+    /// alias 的 enabled 状态由系统持久化，**覆盖安装不会重置**。于是存在两种不一致：
+    ///
+    /// 1. 用户在某台设备上切过旧图标 → 之后每次更新，桌面都还是旧图；
+    ///    （这是预期行为，但用户会以为是「更新没生效」）
+    /// 2. 偏好里是 false（没要旧图），系统里却残留 legacy 启用（例如清过应用数据、
+    ///    或早期版本切换逻辑留下的状态）→ 桌面显示旧图，而设置页开关显示「关」。
+    ///
+    /// 本方法只处理第 2 种：**以偏好为准**，状态不一致才写，一致时是 no-op
+    /// （避免每次启动都触发桌面刷新、图标闪一下）。
+    private fun syncLauncherIconFromPrefs() {
+        try {
+            val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            val useLegacy = prefs.getBoolean("flutter.settings_legacy_app_icon_enabled", false)
+            val classPrefix = MainActivity::class.java.name.substringBeforeLast('.')
+            val want = ComponentName(
+                this,
+                "$classPrefix." + if (useLegacy) "LauncherLegacyIcon" else "LauncherModernIcon",
+            )
+            val current = packageManager.getComponentEnabledSetting(want)
+            if (current != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                Log.i("LauncherIcon", "self-heal: useLegacy=$useLegacy currentState=$current")
+                setLegacyLauncherIcon(useLegacy)
+            } else {
+                Log.i("LauncherIcon", "ok: useLegacy=$useLegacy (no write)")
+            }
+        } catch (e: Throwable) {
+            // 读不到偏好就保持现状：启动不能因为图标问题失败
+            Log.w("LauncherIcon", "sync failed: " + e.message)
         }
     }
 
