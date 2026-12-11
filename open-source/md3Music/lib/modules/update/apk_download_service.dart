@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'apk_mirror.dart';
+import 'apk_route.dart';
+import 'route_scoreboard.dart';
 
 /// [XY] v0.1.2 应用内更新：APK 下载器。
 ///
@@ -29,14 +31,22 @@ class ApkDownloadService {
 
   /// 分段数。1MB 以下的包不分段。
   ///
-  /// v0.1.2 真机从 4 降到 2：移动网络下 4 路并发会互相抢带宽并加剧握手超时
-  /// （实测段 1/2 连续 3 次连接超时，而段 0 单流反而在推进）。
-  /// 桌面/宽带环境 4 路更快，但更新主要发生在手机网络。
-  static const int segmentCount = 2;
+  /// ## 为什么 v0.1.13 又改回 4 段（但限制并发 2）
+  ///
+  /// v0.1.2 从 4 降到 2，是因为**4 路并发**在移动网络下互相抢带宽、握手超时翻倍。
+  /// 但段数太少还有个副作用：段越长，线路决定就越「一锤定音」。
+  /// 真机实测（用户报告）：一次下载里前半截国内线路快、后半截国外线路快，
+  /// 2 段 × 27MB 意味着很可能整段都跑在一条已经变慢的线路上。
+  ///
+  /// 现在分开两件事：**段数 4**（更细的线路切换粒度）+ **并发 2**（不抢带宽）。
+  static const int segmentCount = 4;
   static const int minSegmentBytes = 1024 * 1024;
 
-  /// 单段最多换几个源重试（弱网下需要更多耐心）。
-  static const int maxMirrorAttempts = 5;
+  /// 同时进行的段数上限。段数多于它时，其余段排队。
+  static const int maxConcurrentSegments = 2;
+
+  /// 单段最多换几条线路重试（弱网下需要更多耐心）。
+  static const int maxRouteAttempts = 5;
 
   // 弱网参数：移动网络握手经常 20s+，低速流中间会有长时间无数据。
   // 真机实测（4G，直连 67 KB/s）：15s connect / 60s receive 会反复把「慢但能下」
@@ -75,21 +85,17 @@ class ApkDownloadService {
     // 换版本时清掉上一版的残留（否则缓存目录会越堆越大）。
     await _evictOtherVersions(dir, key, onLog);
 
-    final ranked = await ApkMirrorSelector.rank(githubUrl, onLog: onLog);
-    // 探测全失败也继续：直连仍可能在小请求上失败、大请求上可用（罕见但存在）
-    final sources = ranked.isNotEmpty
-        ? ranked
-        : <MirrorSpeed>[
-            MirrorSpeed(
-              mirror: const ApkMirror('直连 GitHub', ''),
-              url: githubUrl,
-              bytes: 0,
-              ms: 0,
-            )
-          ];
+    // [XY] v0.1.13：开局探测只用来给评分板一个**起点**，不再是全程顺序。
+    //
+    // 每条线路都会被探一次（拿到初始吞吐），之后每段下载都会把实测吞吐反馈回去，
+    // 于是「后半截网络变好」能在下一段立刻体现，而不是等下次更新。
+    final routes = kUpdateRoutes.where((r) => r.enabled).toList();
+    final scoreboard = RouteScoreboard();
+    final probed = await ApkMirrorSelector.probeRoutes(githubUrl, routes, onLog: onLog);
+    scoreboard.seed(probed);
 
-    onLog?.call('[XyUpdate] 开始下载 ' + totalBytes.toString() + 'B，' +
-        sources.length.toString() + ' 个可用源');
+    onLog?.call('[XyUpdate] 开始下载 ' + totalBytes.toString() + 'B，线路=' +
+        routes.length.toString() + ' 条，初始评分: ' + scoreboard.describe(routes));
 
     final segments = _planSegments(totalBytes);
     final parts = <File>[];
@@ -119,26 +125,29 @@ class ApkDownloadService {
     }
 
     try {
-      final futures = <Future<void>>[];
+      // 段任务：每段独立选线路，但同时最多跑 maxConcurrentSegments 个。
+      final tasks = <Future<void> Function()>[];
       for (var i = 0; i < segments.length; i++) {
         final seg = segments[i];
         final file = File(destPath + '.part' + i.toString());
         parts.add(file);
-        futures.add(_fetchSegment(
-          githubUrl: githubUrl,
-          sources: sources,
-          start: seg.$1,
-          end: seg.$2,
-          target: file,
-          startIndex: i,
-          onChunk: (int bytes) {
-            received += bytes;
-            onProgress(received, totalBytes);
-          },
-          onLog: onLog,
-        ));
+        tasks.add(() => _fetchSegment(
+              githubUrl: githubUrl,
+              routes: routes,
+              scoreboard: scoreboard,
+              start: seg.$1,
+              end: seg.$2,
+              target: file,
+              startIndex: i,
+              onChunk: (int bytes) {
+                received += bytes;
+                onProgress(received, totalBytes);
+              },
+              onLog: onLog,
+            ));
       }
-      await Future.wait(futures);
+      await _runWithConcurrency(tasks, maxConcurrentSegments);
+      onLog?.call('[XyUpdate] 下载完成，最终评分: ' + scoreboard.describe(routes));
       await _concat(parts, destPath);
       // [XY] v0.1.5：**只有拼接成功才删分段**。失败时保留 .partN，
       // 下次进入同一版本会从这里接着下（这就是断点续传的落点）。
@@ -227,10 +236,47 @@ class ApkDownloadService {
     return out;
   }
 
-  /// 拉取一段。失败按 [maxMirrorAttempts] 换源重试。
+  /// 并发调度：同时最多 [limit] 个任务，其余排队。
+  ///
+  /// 不用 `Future.wait` 一把梭：段数从 2 提到 4 后，4 路并发会在移动网络下抢带宽
+  /// （v0.1.2 真机实测过：段 1/2 连续 3 次连接超时，而单流在推进）。
+  Future<void> _runWithConcurrency(
+    List<Future<void> Function()> tasks,
+    int limit,
+  ) async {
+    if (tasks.isEmpty) return;
+    var next = 0;
+    Object? firstError;
+    StackTrace? firstStack;
+    Future<void> worker() async {
+      while (true) {
+        final i = next++;
+        if (i >= tasks.length) return;
+        try {
+          await tasks[i]();
+        } catch (e, st) {
+          // 记录第一个错误，但让其它段继续跑（失败段会在下一轮同一版本续传）
+          firstError ??= e;
+          firstStack ??= st;
+        }
+      }
+    }
+
+    final workers = <Future<void>>[];
+    for (var i = 0; i < limit && i < tasks.length; i++) {
+      workers.add(worker());
+    }
+    await Future.wait(workers);
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStack!);
+    }
+  }
+
+  /// 拉取一段。每次尝试按评分板选**当前最快**的线路，失败则排除该线重试。
   Future<void> _fetchSegment({
     required String githubUrl,
-    required List<MirrorSpeed> sources,
+    required List<UpdateRoute> routes,
+    required RouteScoreboard scoreboard,
     required int start,
     required int end,
     required File target,
@@ -259,13 +305,29 @@ class ApkDownloadService {
     }
 
     Object? lastError;
-    for (var attempt = 0; attempt < maxMirrorAttempts; attempt++) {
-      final source = sources[(startIndex + attempt) % sources.length];
+    final tried = <String>{};
+    for (var attempt = 0; attempt < maxRouteAttempts; attempt++) {
+      // [XY] v0.1.13：按评分选线路，而不是按下标轮转。
+      //
+      // 轮转的问题：第 1 次用 A、第 2 次用 B、第 3 次用 C，与你现在哪条快无关。
+      // 现在每次重试都取「当前评分最高且本轮没试过」的那条；全试过了就清空重来。
+      var route = scoreboard.best(routes, exclude: tried);
+      if (route == null) {
+        tried.clear();
+        route = scoreboard.best(routes);
+      }
+      if (route == null) {
+        throw StateError('没有可用的更新线路');
+      }
+      tried.add(route.id);
+      final source = route;
+      final url = route.build(githubUrl);
       final sw = Stopwatch()..start();
+      var attemptBytes = 0;
       try {
         final from = start + existing;
         final response = await _dio().get<ResponseBody>(
-          source.url,
+          url,
           options: Options(
             responseType: ResponseType.stream,
             headers: <String, Object?>{
@@ -292,23 +354,31 @@ class ApkDownloadService {
               ' != ' +
               length.toString());
         }
+        // [XY] v0.1.13：把本次实测吞吐反馈给评分板 —— 这是「后半截网络变好」
+        // 能被下一段立刻利用的关键。用**网络字节数**（written）而不是总写入量，
+        // 因为续传的 existing 那部分不是这次的功劳。
+        scoreboard.recordSuccess(source.id, written, sw.elapsedMilliseconds);
         onLog?.call('[XyUpdate] 段 ' +
             startIndex.toString() +
-            ' 完成，源=' +
-            source.mirror.label +
+            ' 完成，线路=' +
+            source.label +
             '，' +
             sw.elapsedMilliseconds.toString() +
-            'ms');
+            'ms/' +
+            (written / 1024).toStringAsFixed(0) +
+            'KB');
         return;
       } catch (e) {
         sw.stop();
         lastError = e;
+        // 线路失败要扣分（不是清零）：一次超时不代表这条线废了，但确实该让位
+        scoreboard.recordFailure(source.id);
         onLog?.call('[XyUpdate] 段 ' +
             startIndex.toString() +
             ' 第 ' +
             (attempt + 1).toString() +
-            ' 次失败（源=' +
-            source.mirror.label +
+            ' 次失败（线路=' +
+            source.label +
             '）：' +
             e.toString());
         // [XY] v0.1.5：失败重试要接着写，不能重头来。

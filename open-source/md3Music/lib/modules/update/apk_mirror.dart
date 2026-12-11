@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'apk_route.dart';
+
 /// [XY] v0.1.2 应用内更新的下载镜像。
 ///
 /// ## 为什么需要镜像
@@ -133,6 +135,58 @@ class ApkMirrorSelector {
           failed.map((e) => e.mirror.label).join(', '));
     }
     return [...ok, ...failed];
+  }
+
+  /// [XY] v0.1.13：给新线路体系（[UpdateRoute]）用的探测入口。
+  ///
+  /// 与旧的 [rank] 区别：只返回「实测到的吞吐」，不排序、不附加失败兜底 ——
+  /// 排序交给 `RouteScoreboard`（它会在下载过程中持续修正）。
+  /// 没探到（超时/非 2xx）的线路不出现在返回里，评分板会按「未测」给它一个中等初值。
+  static Future<List<({String id, double bps})>> probeRoutes(
+    String assetUrl,
+    List<UpdateRoute> routes, {
+    void Function(String)? onLog,
+  }) async {
+    final client = Dio(BaseOptions(
+      connectTimeout: probeTimeout,
+      receiveTimeout: probeTimeout,
+      sendTimeout: probeTimeout,
+    ));
+    final out = <({String id, double bps})>[];
+    final results = await Future.wait(routes.map((route) async {
+      final url = route.build(assetUrl);
+      final sw = Stopwatch()..start();
+      try {
+        final response = await client.get<List<int>>(
+          url,
+          options: Options(
+            responseType: ResponseType.bytes,
+            headers: <String, Object?>{
+              'Range': 'bytes=0-' + (probeBytes - 1).toString(),
+              'User-Agent': 'XingYuanMusic-Update',
+            },
+            validateStatus: (s) => s != null && s >= 200 && s < 300,
+          ),
+        );
+        sw.stop();
+        final data = response.data;
+        if (data == null || data.isEmpty) return null;
+        final bps = data.length / (sw.elapsedMilliseconds.clamp(1, 1 << 30) / 1000.0);
+        onLog?.call('[XyUpdate] 线路探测 ' +
+            route.label +
+            ': ' +
+            (bps / 1024).toStringAsFixed(0) +
+            ' KB/s');
+        return (id: route.id, bps: bps);
+      } catch (e) {
+        onLog?.call('[XyUpdate] 线路探测失败 ' + route.label + ': ' + e.toString());
+        return null;
+      }
+    }));
+    for (final r in results) {
+      if (r != null) out.add(r);
+    }
+    return out;
   }
 
   static Future<MirrorSpeed?> _probe(
