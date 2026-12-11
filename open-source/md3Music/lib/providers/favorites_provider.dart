@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/config/xy_cloud_playlist_policy.dart';
 import '../data/models/song.dart';
 import '../data/repositories/favorites_repository.dart';
 import '../services/kugou_api/kugou_api_client.dart';
@@ -28,13 +29,20 @@ class FavoritesProvider extends ChangeNotifier {
     notifyListeners();
     _favorites = await _repository.getFavorites();
     _favoriteIds = _favorites.map((s) => s.id).toSet();
-    await _syncFavoritesFromKugou();
+    // [XY] v0.1.17：星缘不与酷狗云端歌单互通 —— 不再把「我喜欢」整表拉进本地。
+    // 上游这一步的作用是「用酷狗的收藏覆盖 App 的红心状态」，与我们的产品口径冲突：
+    // 用户在酷狗那边红心过的歌，不该出现在星缘的收藏里。
+    if (kKugouCloudPlaylistSync) {
+      await _syncFavoritesFromKugou();
+    } else {
+      logKugouPlaylistBlocked('FavoritesProvider.loadFavorites → 跳过「我喜欢」整表同步');
+    }
     _isLoading = false;
     notifyListeners();
-    // MD3Music fork v65b：登录/退出/换账号后云端整表可能仍为空（attach 时未登录的
-    // 冷启动场景，loadCloudFavoriteSongs 返回 const [] 且不写缓存）。这里顺带拉一次
-    // ——收藏树（原子随身听）与「我喜欢」选择器共用同一份整表缓存，命中即零网络。
-    unawaited(loadCloudFavoriteSongs());
+    // [XY] v0.1.17：云端整表同样不再预拉（供原子随身听/选择器用的那份缓存）。
+    if (kKugouCloudPlaylistSync) {
+      unawaited(loadCloudFavoriteSongs());
+    }
   }
 
   bool isFavorite(String songId) => _favoriteIds.contains(songId);
@@ -100,6 +108,13 @@ class FavoritesProvider extends ChangeNotifier {
   /// 这里按需拉取云端整表（listid 分页接口，与收藏页同口径）并缓存，
   /// 会话内复用；红心增删后下次进入选择器前可置空缓存重新拉取。
   Future<List<Song>> loadCloudFavoriteSongs() {
+    // [XY] v0.1.17：不与酷狗云端互通 —— 这份「云端收藏整表」直接返回空。
+    // 调用方（原子随身听收藏树、一起听选歌器）会退化成「只有 App 内红心的歌」，
+    // 这正是我们要的语义：星缘的收藏就该只有用户在星缘里点过的。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('FavoritesProvider.loadCloudFavoriteSongs');
+      return Future<List<Song>>.value(const <Song>[]);
+    }
     final cached = _cloudFavoriteSongs;
     if (cached != null) return Future<List<Song>>.value(cached);
     final inFlight = _cloudLoadInFlight;
