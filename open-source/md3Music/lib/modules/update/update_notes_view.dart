@@ -193,6 +193,12 @@ class UpdateNotesView extends StatelessWidget {
         i++;
         continue;
       }
+      // [XY] v0.1.7：水平线（`---` / `***` / `___`）跳过。
+      // 不处理的话它会当成段落，面板上出现一条孤零零的「—」，像排版事故。
+      if (RegExp(r'^(-{3,}|\*{3,}|_{3,})$').hasMatch(trimmed)) {
+        i++;
+        continue;
+      }
       // 表格：连续的 | 开头行
       if (trimmed.startsWith('|')) {
         final rows = <List<String>>[];

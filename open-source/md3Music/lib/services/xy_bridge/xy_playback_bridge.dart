@@ -167,8 +167,19 @@ class XyPlaybackBridge {
     required String artist,
     int? durationSec,
 
-    /// 歌曲标识，用于歌曲×源负反馈（黑名单）
-    String songId = '',
+    /// 歌曲标识：直链缓存的 key + 歌曲×源负反馈（黑名单）。
+    ///
+    /// ## 为什么改成 required（v0.1.7）
+    ///
+    /// 这里是可选参数 `String songId = ''`，于是三个调用点全都「忘了传」也不报错，
+    /// 编译器和分析器都不会提示 —— 结果是：
+    ///
+    /// 1. 跨会话 25 分钟直链缓存**从来没生效过**（每次播放都重新取链）；
+    /// 2. 歌曲×源负反馈永远记不上（key 为空）；
+    /// 3. 「音源探测」的缓存统计恒为 0/0（用户报的那个现象）。
+    ///
+    /// 一个默认值静默关掉了三个功能。改成 required，让编译器替我们盯着。
+    required String songId,
 
     /// 观测性调用（诊断探针/批量体检）传 false，不污染源健康度。
     bool chargeFailure = true,
