@@ -112,27 +112,65 @@ jobs:
           sha256sum "$OUT" > "$OUT.sha256"
           cat "$OUT.sha256"
 
+      # [XY] v0.1.6：Release 正文改成「更新内容优先」。
+      # 之前正文只有安装包表格 —— 用户在应用内更新面板里看到的「本版改了什么」是空的，
+      # 只有一串版本号/大小/签名。现在从仓库根的 CHANGELOG.md 抽当前版本段落放最前面。
+      - name: 生成 Release 正文
+        env:
+          PUB: ${{ steps.ver.outputs.pub }}
+          APK_NAME: ${{ steps.apk.outputs.apk }}
+          APK_SIZE: ${{ steps.apk.outputs.size }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER="${TAG#v}"
+          : > changes.md
+          if [ -f CHANGELOG.md ]; then
+            awk -v ver="$VER" '
+              /^## / {
+                if (found) exit
+                head = $0
+                sub(/^## /, "", head)
+                sub(/[ \t]+$/, "", head)
+                if (head == ver) { found = 1; next }
+              }
+              found { print }
+            ' CHANGELOG.md > changes.md
+          fi
+          SIGN_LABEL='正式密钥'
+          if [ "$SIGNED" != 'true' ]; then SIGN_LABEL='debug（不可正式分发）'; fi
+          {
+            echo '## 更新内容'
+            echo
+            if [ -s changes.md ]; then cat changes.md; else echo '- 本版未在 CHANGELOG.md 登记，见提交记录'; fi
+            echo
+            echo '---'
+            echo
+            echo '## 安装包'
+            echo
+            printf '| 项 | 值 |\n| --- | --- |\n'
+            printf '| 版本 | `%s` |\n' "$PUB"
+            printf '| 渠道 | `%s` |\n' "${{ env.FLAVOR }}"
+            printf '| 大小 | %s |\n' "$APK_SIZE"
+            printf '| 签名 | %s |\n' "$SIGN_LABEL"
+            echo
+            printf '下载 `%s` 直接安装。\n' "$APK_NAME"
+            printf '校验：`cat %s.sha256`\n' "$APK_NAME"
+            echo
+            echo '应用内「设置 → 关于 → 更新最新版本」会自动检查本 Release。'
+          } > release_notes.md
+          echo '===== release_notes.md ====='
+          cat release_notes.md
+
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: ${{ steps.ver.outputs.tag }}
-          generate_release_notes: true
           fail_on_unmatched_files: true
-          body: |
-            ## 安装包
-
-            | 项 | 值 |
-            | --- | --- |
-            | 版本 | `${{ steps.ver.outputs.pub }}` |
-            | 渠道 | `${{ env.FLAVOR }}` |
-            | 大小 | ${{ steps.apk.outputs.size }} |
-            | 签名 | ${{ steps.sign.outputs.signed == 'true' && '正式密钥' || '⚠️ debug 密钥（不可正式分发）' }} |
-
-            下载 `${{ steps.apk.outputs.apk }}` 直接安装。
-            校验：`cat ${{ steps.apk.outputs.apk }}.sha256`
-
-            应用内「设置 → 关于 → 更新最新版本」会自动检查本 Release。
+          # 正文由上一步从 CHANGELOG.md 生成（更新内容在前，安装包信息在后）
+          body_path: release_notes.md
           files: |
             ${{ steps.apk.outputs.apk }}
             ${{ steps.apk.outputs.apk }}.sha256

@@ -4638,6 +4638,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         name: song.title,
         artist: song.artist,
         durationSec: song.duration?.inSeconds,
+        // [XY] v0.1.6：必须传 songId，否则直链缓存不写（见 resolveFor 里的空判）
+        songId: song.id,
         quality: _audioQuality.value,
         onLog: XyDiag.onLog,
       );
@@ -4934,6 +4936,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           name: _currentSong!.title,
           artist: _currentSong!.artist,
           durationSec: _currentSong!.duration?.inSeconds,
+          songId: _currentSong!.id,
           quality: _audioQuality.value,
           onLog: XyDiag.onLog,
         );
@@ -7981,6 +7984,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       name: song.title,
       artist: song.artist,
       durationSec: song.duration.inSeconds,
+      // [XY] v0.1.6：直链缓存的 key。漏传会让 25 分钟跨会话缓存彻底失效，
+      // 也让「音源探测」的缓存统计永远是 0/0（用户报的那个现象）。
+      songId: song.id,
       quality: qualityOverride ?? _audioQuality.value,
       onLog: onLog ?? XyDiag.onLog,
     );
