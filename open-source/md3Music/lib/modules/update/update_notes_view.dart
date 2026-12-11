@@ -175,6 +175,24 @@ class UpdateNotesView extends StatelessWidget {
         i++;
         continue;
       }
+      // [XY] v0.1.6：列表项续行。
+      //
+      // CHANGELOG 里一条改动常常写两行（第二行缩进两个空格续写）。
+      // 不合并的话，第二行会被当成独立段落顶格显示，真机上看是这样的：
+      //   · 修：直链缓存从来没生效过 —— 三处取链调
+      //   用都漏传 songId，缓存表永远为空，
+      // 中间断行又没缩进，读起来像两句不相干的话。
+      if (out.isNotEmpty &&
+          out.last.kind == _BlockKind.bullet &&
+          line.startsWith('  ')) {
+        final prev = out.removeLast();
+        out.add(_Block(
+          kind: _BlockKind.bullet,
+          text: prev.text + ' ' + trimmed,
+        ));
+        i++;
+        continue;
+      }
       // 表格：连续的 | 开头行
       if (trimmed.startsWith('|')) {
         final rows = <List<String>>[];
