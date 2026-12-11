@@ -85,6 +85,7 @@ import '../services/kugou_api/kugou_models.dart';
 import '../services/lin/lyric_offset_calibration.dart';
 import '../services/lin/lyric_offset_learner.dart';
 import '../services/xy_bridge/xy_diag.dart';
+import '../services/xy_governance/xy_unplayable_reason.dart'; // [XY] v0.1.3 灰化原因标签
 
 enum AppLoopMode { off, one, all }
 
@@ -1192,10 +1193,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _linFailedLabels[song.id] = label;
     _resolveError = '落雪源：' + label;
     debugPrint('[XyPlay] 灰化 ' + song.id + ': ' + label);
+    // 列表要立刻变色，否则用户看到的仍是旧状态
+    notifyListeners();
   }
 
-  /// 换歌/清队列时清除旧标签，避免灰化状态粘到下一首。
-  void _clearLinFailure(String songId) => _linFailedLabels.remove(songId);
+  /// 清除某首歌的灰化标签。
+  ///
+  /// [XY] v0.1.3：此前只有写入、**没有任何调用清除**，标记会永久粘住 ——
+  /// 真机复现：搜索列表某首标红「全源失联」，随后同一首实际播成功，红字仍在。
+  /// 现在取链成功即清（见 [_resolveUrlByXy]），搜索页点击播放时也会清。
+  void clearLinFailure(String songId) {
+    if (_linFailedLabels.remove(songId) != null) {
+      debugPrint('[XyPlay] 清除灰化 ' + songId);
+      notifyListeners();
+    }
+  }
 
   /// 登记当前歌曲的解析/装载失败。
   ///
@@ -7972,7 +7984,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       quality: qualityOverride ?? _audioQuality.value,
       onLog: onLog ?? XyDiag.onLog,
     );
-    if (xyResult == null || !xyResult.ok) return null;
+    if (xyResult == null || !xyResult.ok) {
+      // [XY] v0.1.3：取链真失败才标记（此前 _markLinFailed 是死代码，从未被调用）
+      _markLinFailed(song, XyUnplayableReason.allSourcesGone.label);
+      return null;
+    }
+    // [XY] v0.1.3：取链成功 → 清掉可能残留的灰化标签
+    clearLinFailure(song.id);
     // [XY] T-027 跨源切换检测：只有「新源 ≠ 当前源」才开校准窗口
     final resolvedSource = xyResult.source;
     if (_lastResolvedSource != null && _lastResolvedSource != resolvedSource) {

@@ -367,7 +367,7 @@ class _SearchPageState extends State<SearchPage>
                           color: colorScheme.onSurfaceVariant,
                         ),
                         onPressed: _clearSearchInput,
-                      ),
+                      ),
 
                     // [Luolin] T-056 用户主动「全源搜索」：只重试上次失败的平台，每会话 1 次。
                     // 用 IconButton + 条件可见，避免结果为空时给一个永远点不动的按钮。
@@ -981,8 +981,12 @@ class _SearchPageState extends State<SearchPage>
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
-          onTap: () =>
-              context.read<PlayerProvider>().playOnlinePlaylist(songs, index),
+          onTap: () {
+            // [XY] v0.1.3：用户点了就清掉这行的旧失败标记（预演失败 ≠ 真的播不了），
+            // 真的取链失败会由 PlayerProvider 重新标记。
+            if (_linUnavailable.remove(songs[index].id) != null) setState(() {});
+            context.read<PlayerProvider>().playOnlinePlaylist(songs, index);
+          },
         ),
       );
     }
