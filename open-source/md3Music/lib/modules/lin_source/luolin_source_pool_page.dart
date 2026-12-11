@@ -17,6 +17,7 @@ import '../../services/lin/lin_source_updater.dart'; // [Luolin] 内置源在线
 import '../../services/xy_bridge/xy_diag.dart'; // [XY] v0.1.9 更新过程可见
 import '../../widgets/scroll_aware_app_bar.dart';
 import '../../widgets/lin_source_visualization.dart'; // [Luolin] 音源页可视化组件
+import '../../services/lin/lin_metrics.dart'; // [XY] v0.1.10 取链耗时指标
 import '../../services/lin/lin_probe_all_service.dart'; // [Luolin] 一键探测
 import '../../services/lin/lin_source_validator.dart'; // [Luolin] T-045 导入校验
 import '../../services/lin/lin_source_verifier.dart'; // [Luolin] T-045 运行时验证
@@ -976,8 +977,50 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
                   ),
               ],
             ),
+            const SizedBox(height: 8),
+            _resolveMetricsLine(cs),
           ],
         ),
+      ),
+    );
+  }
+
+  /// [XY] v0.1.10：取链耗时与成功率一行摘要。
+  ///
+  /// 之前只有「可用/不可用」，用户体感里的「点了半天才响」完全不可量化，
+  /// 改优也就没有基线。这里给 P50/P90 与成功率，样本是最近 200 次真实播放取链
+  /// （不含搜索着色/体检这类观测性调用）。
+  Widget _resolveMetricsLine(ColorScheme cs) {
+    final m = LinMetrics.instance.snapshot();
+    if (m.isEmpty) {
+      return Text(
+        '取链耗时：暂无样本（播放一首歌后出现）',
+        style: TextStyle(
+          fontSize: 11,
+          color: cs.onTertiaryContainer.withValues(alpha: .8),
+        ),
+      );
+    }
+    String fmt(int ms) => ms >= 1000
+        ? (ms / 1000).toStringAsFixed(1) + 's'
+        : ms.toString() + 'ms';
+    final slowest = m.slowest.isEmpty
+        ? ''
+        : ' · 最慢 ' + m.slowest.first.key + ' ' + fmt(m.slowest.first.value);
+    return Text(
+      '取链 P50 ' +
+          fmt(m.p50) +
+          ' · P90 ' +
+          fmt(m.p90) +
+          ' · 成功率 ' +
+          m.okRateLabel +
+          '（近 ' +
+          m.sampleCount.toString() +
+          ' 次）' +
+          slowest,
+      style: TextStyle(
+        fontSize: 11,
+        color: cs.onTertiaryContainer.withValues(alpha: .9),
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../../data/models/song.dart';
 import '../lin/lin_runtime.dart';
 import '../lin/luolin_search_service.dart';
 import '../lin/luolin_source_bootstrap.dart';
+import '../lin/lin_metrics.dart'; // [XY] v0.1.10 取链耗时/成功率打点
 import '../lin/luolin_source_service.dart';
 import '../xy_governance/xy_governance_store.dart';
 import '../xy_governance/xy_platforms.dart';
@@ -319,6 +320,10 @@ class XyPlaybackBridge {
 
     // 3. 交给 ll music 的调度核心（逐级降级音质）
     for (final q in qualityChain) {
+      // [XY] v0.1.10：取链耗时/成功率打点（见 LinMetrics 的说明）。
+      // 注意只统计**真实播放请求**（chargeFailure=true）—— 搜索着色与批量体检
+      // 是观测性调用，混进来会把 P90 拉偏。
+      final metricSw = Stopwatch()..start();
       final r = await LuolinSourceService.instance.resolve(
         platform: platform,
         musicInfo: info,
@@ -327,6 +332,15 @@ class XyPlaybackBridge {
         chargeFailure: chargeFailure,
         chargeNegativeFeedback: chargeFailure,
       );
+      metricSw.stop();
+      if (chargeFailure) {
+        LinMetrics.instance.record(
+          source: r.scriptId,
+          platform: platform,
+          ok: (r.url ?? '').isNotEmpty,
+          elapsedMs: metricSw.elapsedMilliseconds,
+        );
+      }
       // [XY] 缓存取链元数据，供歌词请求直连复用（不再重新搜索）
       if (_musicInfoCache.length >= 100) _musicInfoCache.clear();
       _musicInfoCache[_cacheKey(name, artist)] = _MusicInfoEntry(
