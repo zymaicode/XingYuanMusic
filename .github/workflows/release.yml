@@ -133,6 +133,7 @@ jobs:
                 head = $0
                 sub(/^## /, "", head)
                 sub(/[ \t]+$/, "", head)
+                sub(/^v/, "", head)
                 if (head == ver) { found = 1; next }
               }
               found { print }
