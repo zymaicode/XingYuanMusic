@@ -8067,8 +8067,7 @@ class _SettingsPageState extends State<SettingsPage>
       setState(() => _pendingUpdateVersion = release.version);
       await showAndroidUpdateDialog(
         context,
-        release,
-        currentVersion: current,
+        release: release,
       );
     } catch (e) {
       if (mounted) showToast('检查更新失败：' + e.toString(), long: true);

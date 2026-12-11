@@ -91,6 +91,40 @@ class XyUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     result.error("probe_failed", t.message, null)
                 }
             }
+            // [XY] v0.1.15：下载期间的前台服务（保活 + 进度通知）
+            "startDownloadForeground" -> {
+                val title = call.argument<String>("title") ?: "正在下载更新"
+                try {
+                    UpdateDownloadService.start(ctx, title)
+                    result.success(true)
+                } catch (t: Throwable) {
+                    result.error("fg_start_failed", t.message, null)
+                }
+            }
+            "updateDownloadProgress" -> {
+                val percent = call.argument<Int>("percent") ?: 0
+                val text = call.argument<String>("text") ?: ""
+                try {
+                    // 通过静态单例拿不到实例，这里用 startService 传参最简单可靠
+                    val intent = Intent(ctx, UpdateDownloadService::class.java).apply {
+                        putExtra("title", "正在下载更新")
+                        putExtra("percent", percent)
+                        putExtra("text", text)
+                    }
+                    ctx.startService(intent)
+                    result.success(true)
+                } catch (t: Throwable) {
+                    result.error("fg_update_failed", t.message, null)
+                }
+            }
+            "stopDownloadForeground" -> {
+                try {
+                    UpdateDownloadService.stop(ctx)
+                    result.success(true)
+                } catch (t: Throwable) {
+                    result.error("fg_stop_failed", t.message, null)
+                }
+            }
             "install" -> {
                 val path = call.argument<String>("path")
                 if (path.isNullOrBlank()) {

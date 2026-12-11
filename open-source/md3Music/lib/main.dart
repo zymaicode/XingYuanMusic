@@ -34,6 +34,7 @@ import 'core/services/usb_audio_service.dart';
 import 'core/services/wakelock_service.dart';
 import 'data/repositories/settings_repository.dart';
 import 'providers/theme_provider.dart';
+import 'modules/update/android_update_dialog.dart';
 import 'modules/update/update_check_service.dart';
 import 'modules/onboarding/onboarding_content.dart'
     show kOnboardingCompletedKey;
@@ -356,9 +357,21 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   final needsUserAgreement = !(await isUserAgreementAccepted());
   markStartup('agreement_state_ready');
 
-  // 启动后静默检查 GitHub Release：发现新版本仅 toast 提醒。
+  // [XY] v0.1.15：启动检查**发现新版就弹更新面板**（之前只 toast 一句，
+  // 用户还得自己去设置里点「检查更新」）。
+  //
+  // 节流：成功 24 小时一次、失败 4 小时一次、同一版本每天最多自动弹一次。
   // 首次启动引导 / 用户协议未确认时抑制，避免与首启流程争夺注意力。
-  // 内部仅在 Android 生效、延迟 8s 后执行、12 小时内不重复请求；可在设置中关闭。
+  UpdateCheckService.onUpdateAvailable = (release, current) async {
+    final ctx = appNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    // 用户正处在输入/弹窗里时不在此时打断：交给下次启动或手动检查
+    if (ModalRoute.of(ctx)?.isCurrent == false) {
+      debugPrint('[UpdateCheck] 当前有页面/弹窗覆盖，跳过自动弹窗');
+      return;
+    }
+    await showAndroidUpdateDialog(ctx, release: release);
+  };
   UpdateCheckService.instance.scheduleStartupCheck(
     suppress: needsOnboarding || needsUserAgreement,
   );

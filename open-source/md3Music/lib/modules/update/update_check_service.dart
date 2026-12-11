@@ -49,8 +49,24 @@ class UpdateCheckService {
   /// 启动后延迟多久检查：避开冷启动首帧与首屏接口竞争。
   static const Duration startupDelay = Duration(seconds: 8);
 
-  /// 两次网络查询的最小间隔（跨启动持久化）。
-  static const Duration minCheckInterval = Duration(hours: 12);
+  /// 正常检查间隔（跨启动持久化）。
+  ///
+  /// [XY] v0.1.15：12 小时 → **24 小时**，与 dsh-Go 的 `interval` 对齐。
+  /// 语义是「每天自动探一次新版本」，而不是半天一次 —— 后者对用户没额外价值，
+  /// 只是多花流量与 API 配额。
+  static const Duration minCheckInterval = Duration(hours: 24);
+
+  /// 失败后的重试间隔。
+  ///
+  /// 失败（断网/被限流）后如果也等 24 小时，用户可能整天都收不到更新提示。
+  /// 4 小时是 dsh-Go 的选择：够频繁能看到恢复，又不至于断网时反复轰炸。
+  static const Duration retryAfterFailure = Duration(hours: 4);
+
+  /// 发现新版本时的回调。由宿主装配成「弹更新面板」。
+  ///
+  /// 之前这里只 `showToast` —— 用户看到一行字，还得自己去设置里点检查更新。
+  static Future<void> Function(ReleaseInfo release, String currentVersion)?
+      onUpdateAvailable;
 
   final ReleaseSource _source;
   final SettingsRepository _settings;
@@ -105,16 +121,28 @@ class UpdateCheckService {
 
     final now = DateTime.now().millisecondsSinceEpoch;
     final lastCheckMs = await _settings.getUpdateLastCheckMs();
-    if (lastCheckMs > 0 &&
+    final lastFailed = await _settings.getUpdateLastFailureMs();
+    // [XY] v0.1.15：成功与失败用不同间隔。
+    // 失败等 4 小时（网络恢复后能尽快看到），成功等 24 小时（每天一次就够）。
+    final sinceFailMs = lastFailed > 0 ? now - lastFailed : -1;
+    if (lastFailed > 0 && sinceFailMs < retryAfterFailure.inMilliseconds) {
+      debugPrint('[UpdateCheck] 上次失败不足 4 小时，跳过');
+      return UpdateCheckOutcome.skipped;
+    }
+    if (lastFailed == 0 &&
+        lastCheckMs > 0 &&
         now - lastCheckMs < minCheckInterval.inMilliseconds) {
-      debugPrint('[UpdateCheck] 距上次检查不足 12 小时，跳过');
+      debugPrint('[UpdateCheck] 距上次检查不足 24 小时，跳过');
       return UpdateCheckOutcome.skipped;
     }
 
     final release = await _source.fetchLatest();
-    // 无论成败都记录时间戳：失败时不重试轰炸，下个窗口再试
+    if (release == null) {
+      await _settings.setUpdateLastFailureMs(now);
+      return UpdateCheckOutcome.failed;
+    }
     await _settings.setUpdateLastCheckMs(now);
-    if (release == null) return UpdateCheckOutcome.failed;
+    await _settings.setUpdateLastFailureMs(0);
 
     final current = await _readCurrentVersion();
     if (!isNewerRelease(release.version, current)) {
@@ -124,20 +152,43 @@ class UpdateCheckService {
       return UpdateCheckOutcome.upToDate;
     }
 
-    // 同一版本只提醒一次：避免每次启动都弹同一个版本
-    if (await _settings.getUpdateLastNotifiedVersion() == release.version) {
-      debugPrint('[UpdateCheck] ${release.version} 已提醒过，跳过');
+    // [XY] v0.1.15：**同一版本每天最多自动弹一次**。
+    //
+    // 旧逻辑是「同版本只提醒一次」，于是用户点过「稍后」之后，
+    // 哪怕隔一个月、哪怕重启十次，都再也看不到提示 —— 这正是
+    // 「需要自己点检查更新」的观感来源。
+    //
+    // 现在的语义：每天可以自动提醒一次；同一天内不重复弹（否则每次冷启动都弹）。
+    final notifiedVersion = await _settings.getUpdateLastNotifiedVersion();
+    final notifiedDay = await _settings.getUpdateLastNotifiedDay();
+    final today = _dayKey(DateTime.now());
+    if (notifiedVersion == release.version && notifiedDay == today) {
+      debugPrint('[UpdateCheck] ${release.version} 今天已提醒过，跳过');
       return UpdateCheckOutcome.skipped;
     }
 
     await _settings.setUpdateLastNotifiedVersion(release.version);
-    _notify(release, current);
+    await _settings.setUpdateLastNotifiedDay(today);
+    await _notify(release, current);
     debugPrint('[UpdateCheck] 已提醒新版本 ${release.version}（本地 $current）');
     return UpdateCheckOutcome.notified;
   }
 
-  void _notify(ReleaseInfo release, String current) {
+  Future<void> _notify(ReleaseInfo release, String current) async {
+    final hook = onUpdateAvailable;
+    if (hook != null) {
+      try {
+        await hook(release, current);
+        return;
+      } catch (e) {
+        debugPrint('[UpdateCheck] 弹更新面板失败，退回 Toast: $e');
+      }
+    }
     final currentPart = current.isEmpty ? '' : '（当前 $current）';
     _notifier('发现新版本 ${release.tagName}$currentPart，可在「设置 → 关于」中更新');
   }
+
+  /// 自然日 key（本地时区），用于「同一天只自动弹一次」。
+  static String _dayKey(DateTime t) =>
+      '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
 }

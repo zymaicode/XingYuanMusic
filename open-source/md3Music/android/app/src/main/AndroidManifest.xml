@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- [XY] v0.1.15：应用内更新下载期间的前台服务（dataSync），
+         让用户切到后台/锁屏时下载不被系统挂起或回收。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- 悬浮窗识曲：Android 14+ 使用 MediaProjection 的前台服务必须声明此类型权限 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Android 15+（API 35+）：MediaProjection 前台服务还需 PROJECT_MEDIA 权限，
@@ -125,6 +128,14 @@
         <service
             android:name=".AudioPlaybackService"
             android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false"
+            android:exported="false" />
+        <!-- [XY] v0.1.15：更新下载的前台服务。
+             只做一件事：把进程钉在前台，避免用户切出去时下载被 Doze/后台限制挂起。
+             下载本身仍在 Flutter 侧跑，本服务不碰网络。 -->
+        <service
+            android:name=".UpdateDownloadService"
+            android:foregroundServiceType="dataSync"
             android:stopWithTask="false"
             android:exported="false" />
         <!-- 独立任务移除监听：系统划掉任务时直接停止该服务并销毁应用进程。

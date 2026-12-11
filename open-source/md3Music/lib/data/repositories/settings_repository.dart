@@ -168,6 +168,12 @@ class SettingsRepository {
   static const String _keyLegacyAppIconEnabled =
       'settings_legacy_app_icon_enabled';
 
+  /// [XY] v0.1.15：上次检查失败的时间戳（ms）。与成功时间分开，节流间隔不同。
+  static const String _keyUpdateLastFailureMs = 'update_last_failure_ms';
+
+  /// [XY] v0.1.15：上次自动提醒的自然日（yyyy-MM-dd），用于「同一天只弹一次」。
+  static const String _keyUpdateLastNotifiedDay = 'update_last_notified_day';
+
   /// 上次网络检查的时间戳（ms）。属于记账状态而非用户设置，故不加 settings_ 前缀。
   static const String _keyUpdateLastCheckMs = 'update_last_check_ms';
 
@@ -623,6 +629,29 @@ class SettingsRepository {
   Future<void> setLegacyAppIconEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyLegacyAppIconEnabled, enabled);
+  }
+
+  /// [XY] v0.1.15：上次**失败**的时间戳（ms）。与成功时间分开记，
+  /// 因为两者节流间隔不同（成功 24h / 失败 4h）。
+  Future<int> getUpdateLastFailureMs() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_keyUpdateLastFailureMs) ?? 0;
+  }
+
+  Future<void> setUpdateLastFailureMs(int milliseconds) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyUpdateLastFailureMs, milliseconds);
+  }
+
+  /// 上次自动提醒新版本时的自然日（yyyy-MM-dd），用于「同一天只弹一次」。
+  Future<String> getUpdateLastNotifiedDay() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyUpdateLastNotifiedDay) ?? '';
+  }
+
+  Future<void> setUpdateLastNotifiedDay(String day) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyUpdateLastNotifiedDay, day);
   }
 
   /// 上次成功发起 Release 检查的时间戳（ms）；未检查过返回 0。
