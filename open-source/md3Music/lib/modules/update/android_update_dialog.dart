@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'apk_download_service.dart';
 import 'apk_install_bridge.dart';
 import 'release_info.dart';
+import 'update_notes_view.dart';
 
 /// [XY] v0.1.2 应用内更新对话框（Android）。
 ///
@@ -156,9 +157,33 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
       if (!mounted) return;
       setState(() {
         _phase = _UpdatePhase.failed;
-        _error = e.toString();
+        _error = _classifyFailure(e.toString());
       });
     }
+  }
+
+  /// [XY] v0.1.3：失败原因分类。
+  ///
+  /// 之前所有失败都只给一句 `e.toString()`，用户分不清「网络断了」和「包被改了」。
+  /// 分类只影响文案与「重试」是否有意义，不改变重试行为本身。
+  String _classifyFailure(String raw) {
+    final t = raw.toLowerCase();
+    if (t.contains('sha256') || t.contains('校验') || t.contains('大小不符')) {
+      return '安装包校验未通过（可能下载不完整或被中间节点改动），已删除，可重试';
+    }
+    if (t.contains('包名') || t.contains('签名') || t.contains('不是本应用')) {
+      return '安装包与本机不一致，已拒绝安装：' + raw;
+    }
+    if (t.contains('timeout') ||
+        t.contains('socket') ||
+        t.contains('connect') ||
+        t.contains('network')) {
+      return '网络中断或镜像无响应，可换个网络后重试：' + raw;
+    }
+    if (t.contains('no space') || t.contains('磁盘') || t.contains('存储')) {
+      return '存储空间不足，清理后重试';
+    }
+    return raw;
   }
 
   /// 返回 null 表示可以装；否则返回给用户看的原因。
@@ -230,12 +255,9 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
             ),
             if (body.isNotEmpty) ...[
               const SizedBox(height: 12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
-                child: SingleChildScrollView(
-                  child: Text(body, style: tt.bodySmall),
-                ),
-              ),
+              // [XY] v0.1.3：Release 正文是 Markdown，原来原样显示（`## 安装包`、
+              // `| 项 | 值 |` 全都裸奔）。改用轻量渲染，不引第三方解析器。
+              UpdateNotesView(markdown: body, maxHeight: 240),
             ],
             if (_busy) ...[
               const SizedBox(height: 16),
