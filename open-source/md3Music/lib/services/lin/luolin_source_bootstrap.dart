@@ -37,6 +37,10 @@ class LuolinSourceBootstrap {
   // 「首次取链」的就绪时间。默认关掉后用户仍可在「音源管理」页手动启用。
   static const List<String> kDefaultDisabledSources = <String>[
     'builtin:helloworld',
+    // [XY] v0.1.9：`xinghai2.js`(21572B) 与仓库 `xinghai/3.2.18.js` 字节数完全一致，
+    // 是 `xinghai` 的旧版快照。同时加载会让同一个源被跑两遍（健康度分散、
+    // 更新时还会把最新版写成旧文件名）。默认禁用，不删文件（红线 R-3）。
+    'builtin:xinghai2',
   ];
 
   /// [XY] v0.1.1：统一的「禁用源」解析入口。

@@ -14,6 +14,7 @@ import '../../core/utils/app_text_context_menu.dart';
 import '../../services/lin/luolin_source_service.dart';
 import '../../services/lin/luolin_source_bootstrap.dart'; // [XY] v0.1.1 默认禁用源解析
 import '../../services/lin/lin_source_updater.dart'; // [Luolin] 内置源在线更新
+import '../../services/xy_bridge/xy_diag.dart'; // [XY] v0.1.9 更新过程可见
 import '../../widgets/scroll_aware_app_bar.dart';
 import '../../widgets/lin_source_visualization.dart'; // [Luolin] 音源页可视化组件
 import '../../services/lin/lin_probe_all_service.dart'; // [Luolin] 一键探测
@@ -94,6 +95,13 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   final List<_SourceEntry> _entries = [];
   bool _loading = true;
   bool _busy = false;
+
+  /// [XY] v0.1.9：脚本在线更新用**独立**标志。
+  ///
+  /// 之前复用 `_busy`，而冷启动后巡检会长时间占用它（34 个源×平台逐个探活，
+  /// 真机实测要几分钟）。结果就是用户点「在线更新脚本」毫无反应 —— 连 toast 都没有。
+  /// 更新脚本与巡检互不冲突，不该共用一把锁。
+  bool _updatingScripts = false;
   String? _pageError;
   // [Luolin] 一键探测状态
   bool _probingAll = false;
@@ -628,13 +636,56 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
     // [Luolin] 内置源：先强制拉最新脚本缓存，再重载（asset快照→在线最新版）
     if (e.isBuiltin &&
         LinSourceUpdater.urls.containsKey(e.fileName.replaceAll('.js', ''))) {
-      final n = await LinSourceUpdater.instance.refreshAll(force: true);
+      // [XY] v0.1.9：更新过程与结果都要可见 —— 之前只有 debugPrint，
+      // 通道断了也看不出来（真机上等于「点了没反应」）。
+      _toast('正在拉取最新音源脚本…');
+      final n = await LinSourceUpdater.instance.refreshAll(
+        force: true,
+        onLog: XyDiag.log,
+      );
       if (!mounted) return;
-      _toast(n > 0 ? '已更新 $n 个源，重启生效' : '已是最新或网络不可用');
+      final total = LinSourceUpdater.urls.length;
+      if (n > 0) {
+        _toast('已更新 $n/$total 个源，重启生效');
+      } else {
+        _toast('更新失败：所有镜像入口都不可用（详见诊断日志）');
+      }
     }
     await _probe(e);
     if (!mounted) return;
     _toast(e.error == null ? '已更新：${e.displayName}' : '更新失败：${e.error}');
+  }
+
+  /// [XY] v0.1.9：一键拉取全部内置源的最新脚本。
+  ///
+  /// 与「导入音源文件」的区别：这条路不需要用户离开 App，
+  /// 而且覆盖的是我们随包内置的 9 个源（走镜像，失败会明确告知）。
+  Future<void> _updateBuiltinScripts() async {
+    if (_updatingScripts) return;
+    setState(() => _updatingScripts = true);
+    _toast('正在拉取最新音源脚本…');
+    try {
+      final n = await LinSourceUpdater.instance.refreshAll(
+        force: true,
+        // 双写：logcat 便于现场排查（与 [LinBoot]/[LinScript] 一致），
+        // 诊断日志文件供用户导出。XyDiag.log 在 release 下只写文件，
+        // 而「更新通道到底通不通」是必须能当场看见的结论。
+        onLog: (m) {
+          debugPrint(m);
+          XyDiag.log(m);
+        },
+      );
+      if (!mounted) return;
+      final total = LinSourceUpdater.urls.length;
+      if (n > 0) {
+        _toast('已更新 $n/$total 个源，重启生效');
+      } else {
+        _toast('更新失败：所有镜像入口都不可用（详见诊断日志）');
+      }
+      await _reload();
+    } finally {
+      if (mounted) setState(() => _updatingScripts = false);
+    }
   }
 
   void _toast(String msg) {
@@ -884,8 +935,12 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
               style: TextStyle(fontSize: 11, color: cs.onTertiaryContainer),
             ),
             const SizedBox(height: 4),
+            // [XY] v0.1.9：先给「能自动恢复」的动作，再给手动导入。
+            // 之前的文案只讲「可以导入」，而多数失效其实是上游更新了脚本 ——
+            // 拉一次最新版就能好，不必让用户自己去外面找。
             Text(
-              '社区音源会随服务下线而失效，属正常现象。可以导入新的音源脚本，或先重新探测一次。',
+              '社区音源会随服务下线而失效，属正常现象。多数情况拉一次最新脚本即可恢复；'
+              '仍不可用时再导入新的音源文件。',
               style: TextStyle(
                 fontSize: 11,
                 color: cs.onTertiaryContainer.withValues(alpha: .85),
@@ -897,6 +952,13 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
               runSpacing: 8,
               children: [
                 FilledButton.icon(
+                  onPressed: _updatingScripts
+                      ? null
+                      : () => unawaited(_updateBuiltinScripts()),
+                  icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                  label: const Text('在线更新脚本'),
+                ),
+                OutlinedButton.icon(
                   onPressed: _busy ? null : () => unawaited(_importFromFile()),
                   icon: const Icon(Icons.file_open_outlined, size: 18),
                   label: const Text('导入音源文件'),
