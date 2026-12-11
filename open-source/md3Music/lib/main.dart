@@ -48,6 +48,7 @@ import 'services/kugou_server.dart';
 import 'utils/landscape_immersive.dart';
 import 'widgets/apple_lyrics/layout/lyric_preferences.dart';
 import 'widgets/md3_lyric_preferences.dart';
+import 'core/config/xy_cloud_playlist_policy.dart';
 
 /// 顶级 Navigator 的 GlobalKey，预留供后续扩展使用。
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -373,9 +374,10 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   // ② 登录成功后把游客歌单并入当前账号（自动，不弹窗）。
   KugouApiClient.onLoginSuccess = () async {
     final uid = KugouApiClient().userid;
-    // ① 先把酷狗云端歌单**只读一次**导入本地（每账号只做一次）。
-    //    不导入就切数据源 = 用户看到「歌单全没了」，那是变相删数据（红线 R-3）。
-    if (uid != null && uid.isNotEmpty) {
+    // ① 酷狗云端歌单导入：**默认关闭**（v0.1.19 起）。
+    //    星缘的歌单从零开始，只装用户自己在星缘建的，一条云端歌单都不读。
+    //    开关见 kImportKugouPlaylistsOnce：留它是为了以后真有存量用户时能平滑过渡。
+    if (kImportKugouPlaylistsOnce && uid != null && uid.isNotEmpty) {
       await LocalPlaylistRepository.instance.importFromKugou(
         uid,
         onLog: debugPrint,

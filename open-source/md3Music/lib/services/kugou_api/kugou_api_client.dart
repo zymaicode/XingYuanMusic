@@ -18,6 +18,7 @@ import 'comment_send_result.dart';
 import 'favorite_list_paging.dart';
 import 'playlist_track_order.dart' as track_order;
 import '../local_server_lifecycle.dart';
+import '../../core/config/xy_cloud_playlist_policy.dart';
 
 /// 一次广告领取（/youth/vip → /youth/v1/ad/play_report）的判定结果。
 enum AdClaimOutcome {
@@ -4337,6 +4338,11 @@ class KugouApiClient {
     int? type, // 0=歌单, 1=专辑
     bool noCache = false,
   }) async {
+    // [XY] v0.1.19：星缘与酷狗云端歌单**双向不通** —— 这类请求直接不发。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('getUserPlaylist（我的歌单列表）');
+      return null;
+    }
     final params = <String, dynamic>{
       'page': page,
       'pagesize': pagesize,
@@ -4823,6 +4829,11 @@ class KugouApiClient {
     String? listCreateListid,
     String? globalCollectionId,
   }) async {
+    // [XY] v0.1.19：星缘与酷狗云端歌单双向不通 —— 不新建酷狗歌单。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('createPlaylist（新建歌单）');
+      return null;
+    }
     String userid = listCreateUserid ?? _userid ?? '0';
     // 默认 '0'：新建自有歌单时上游自分配 listid。注意 gid 兜底解析出来的
     // 序号只在**收藏他人歌单**（type=1）时才是有效 list_create_listid，
@@ -4885,9 +4896,16 @@ class KugouApiClient {
   /// / [setPlaylistCover] 的 0 = 自建、1 = 收藏**相反**，
   /// 见 `module/playlist_del.js` 与 `module/playlist_update.js`)。
   Future<Map<String, dynamic>?> deletePlaylist(
+    // [XY] v0.1.19：星缘与酷狗云端歌单**双向不通** —— 这类请求直接不发。
+    //
     String listid, {
     int type = 1,
   }) async {
+    // [XY] v0.1.19：星缘与酷狗云端歌单双向不通 —— 不删酷狗歌单。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('deletePlaylist（删除歌单）');
+      return null;
+    }
     return await _get(
       KugouEndpoints.playlistDel,
       queryParameters: {'listid': listid, 'type': type},
@@ -4899,6 +4917,11 @@ class KugouApiClient {
     String listid,
     String data,
   ) async {
+    // [XY] v0.1.19：星缘与酷狗云端歌单双向不通 —— 不往酷狗歌单加歌。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('addPlaylistTracks（往歌单加歌）');
+      return null;
+    }
     return await _get(
       KugouEndpoints.playlistTracksAdd,
       queryParameters: {'listid': listid, 'data': data},
@@ -4910,6 +4933,11 @@ class KugouApiClient {
     String listid,
     String fileids,
   ) async {
+    // [XY] v0.1.19：星缘与酷狗云端歌单双向不通 —— 不从酷狗歌单删歌。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('deletePlaylistTracks（从歌单删歌）');
+      return null;
+    }
     return await _get(
       KugouEndpoints.playlistTracksDel,
       queryParameters: {'listid': listid, 'fileids': fileids},
