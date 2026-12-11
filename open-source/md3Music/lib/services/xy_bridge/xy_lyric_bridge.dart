@@ -96,7 +96,48 @@ class XyLyricBridge {
     // ```
     //
     // 所以单独请求 lyric 永远是 null —— 必须**先用同一脚本取链**填充缓存。
-    final primed = await _primeForLyric(name, artist, onLog);
+    // [XY] v0.1.8：取词先走「已知元数据」，最后才做昂贵的预热。
+    //
+    // ## 之前的顺序是错的
+    //
+    // 原实现第一步就 `await _primeForLyric(...)` —— 它内部是
+    // `searchAll(全量搜索) → 逐个候选 resolve(完整取链)`。也就是说：**每次取歌词
+    // 都会先跑一次全网搜索 + 一次取链**，即使播放时早就把元数据存进了
+    // `_musicInfoCache`（那行注释写着「供歌词请求直连复用（不再重新搜索）」）。
+    //
+    // 缓存建好了、没人先用它 —— 和 v0.1.6 那个「songId 默认空值让缓存永不写」是
+    // 同一类问题：接线断了，功能在、但不生效。
+    //
+    // 现在的顺序（从快到慢）：
+    //   1. 调用方显式传入 platform+scriptId+musicInfo   → 零搜索
+    //   2. bridge 里上次取链留下的元数据                → 零搜索
+    //   3. _primeForLyric（搜索 + 取链预热）            → 最慢，只在前两步都拿不到时跑
+    //   4. 各源搜索兜底
+    _LyricPrime? primed;
+    if (scriptId != null &&
+        scriptId.isNotEmpty &&
+        platform != null &&
+        platform.isNotEmpty &&
+        musicInfo != null &&
+        musicInfo.isNotEmpty) {
+      primed = _LyricPrime(
+        scriptId: scriptId,
+        platform: platform,
+        musicInfo: musicInfo,
+      );
+    } else {
+      final cachedInfo = bridge.musicInfoOf(name, artist);
+      if (cachedInfo != null) {
+        primed = _LyricPrime(
+          scriptId: cachedInfo.scriptId,
+          platform: cachedInfo.platform,
+          musicInfo: cachedInfo.musicInfo,
+        );
+        onLog?.call('[XyLyric] 复用取链元数据（零搜索）');
+      }
+    }
+    primed ??= await _primeForLyric(name, artist, onLog);
+
     if (primed != null) {
       // ===== 优先 A：落雪内置 musicSdk（lx-music 原生路径）=====
       //
@@ -123,33 +164,6 @@ class XyLyricBridge {
         onLog,
       );
       if (scriptLyric != null) return scriptLyric;
-    }
-
-    // [XY] 优先从 bridge 缓存取（播放时搜索已拿到，零搜索）
-    if (scriptId == null || scriptId.isEmpty) {
-      final cachedInfo = bridge.musicInfoOf(name, artist);
-      if (cachedInfo != null) {
-        final cachedLyric = await _dispatchLyric(
-          rt,
-          cachedInfo.scriptId,
-          cachedInfo.platform,
-          cachedInfo.musicInfo,
-          onLog,
-        );
-        if (cachedLyric != null) return cachedLyric;
-      }
-    }
-
-    // ===== 路径 A：有 musicInfo 直连（零搜索）=====
-    if (musicInfo != null &&
-        musicInfo.isNotEmpty &&
-        platform != null &&
-        platform.isNotEmpty &&
-        scriptId != null &&
-        scriptId.isNotEmpty) {
-      final r = await _dispatchLyric(rt, scriptId, platform, musicInfo, onLog);
-      if (r != null) return r;
-      onLog?.call('[XyLyric] 直连失败，回退到搜索路径');
     }
 
     // ===== 路径 B：搜索兜底 =====
