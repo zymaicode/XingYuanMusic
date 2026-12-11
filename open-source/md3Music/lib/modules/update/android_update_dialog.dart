@@ -84,7 +84,20 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
     final speed = _speedBytesPerSec > 0
         ? ' · ' + (_speedBytesPerSec / 1024 / 1024).toStringAsFixed(2) + ' MB/s'
         : '';
-    return got + ' / ' + all + ' MB' + speed;
+    return got + ' / ' + all + ' MB' + speed + _etaLabel;
+  }
+
+  /// [XY] v0.1.5：剩余时间。弱网下 55MB 要十几分钟，只有百分比用户没法判断
+  /// 「要不要等」还是「换个网络」。速度是 500ms 采样的瞬时值，会跳，所以
+  /// 只在速度稳定下来（>0）时才显示，且上限 1 小时（再久显示出来也没意义）。
+  String get _etaLabel {
+    if (_total <= 0 || _received <= 0 || _speedBytesPerSec <= 0) return '';
+    final remainSec = (_total - _received) / _speedBytesPerSec;
+    if (remainSec <= 0 || remainSec > 3600) return '';
+    final m = remainSec ~/ 60;
+    final s = (remainSec % 60).round();
+    if (m <= 0) return ' · 剩余 ' + s.toString() + ' 秒';
+    return ' · 剩余 ' + m.toString() + ' 分 ' + s.toString() + ' 秒';
   }
 
   Future<void> _start() async {

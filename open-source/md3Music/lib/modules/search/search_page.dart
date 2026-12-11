@@ -37,6 +37,7 @@ import '../../services/lin/luolin_search_service.dart';
 import '../../services/lin/luolin_source_service.dart';
 import '../../services/lin/search_interaction_policy.dart'; // [Luolin] T-056
 import '../../services/lin/unplayable_reason.dart'; // [Luolin] T-056 原因标签 // [Luolin] 双源并列搜索
+import '../../services/xy_bridge/xy_playback_bridge.dart'; // [XY] v0.1.5 预演前等源就绪
 import '../../services/lin/lin_runtime.dart'; // [Luolin] 搜索结果封面补取
 import '../../data/repositories/settings_repository.dart'; // [Luolin] F-008 双源开关
 
@@ -752,12 +753,27 @@ class _SearchPageState extends State<SearchPage>
   /// 不再有两套互相打架的标记。
   ///
   /// 若将来要恢复：先修「预演前 await ensureReady()」，再打开这个开关。
-  static const bool kPrescreenColorEnabled = false;
+  /// v0.1.5：已修好根因（预演前等源就绪），重新打开。
+  ///
+  /// 关掉它的那一版（v0.1.4）是因为冷启动首次搜索会把整屏标红；现在
+  /// `_prescreenLinResults` 开头会 `await ensureReady()`，拿不到源就直接放弃预演。
+  static const bool kPrescreenColorEnabled = true;
 
   /// [Luolin] T-056 可播性着色：只探首屏前 N 条，总预算 6s，超出即停。
   /// 目的：让用户一眼看出哪几条点不动，而不是点一次等 10 秒才发现播不了。
   /// 约束：不得写源健康度（搜索阶段的失败不代表源故障），只做本地标注。
   Future<void> _prescreenLinResults(String keywords) async {
+    // [XY] v0.1.5：先等落雪源就绪。
+    //
+    // v0.1.3/v0.1.4 的真机事故：冷启动后首次搜索时源还在懒加载，
+    // 预演对首屏前 N 条逐个 resolve 必然全失败 → 整屏 85 条全标红「全源失联」。
+    // 现在拿不到源就直接放弃预演：宁可不标，也不给用户「全都不能播」的错觉。
+    final ready = await XyPlaybackBridge.instance.ensureReady();
+    if (!ready) {
+      debugPrint('[LinSearch] 源未就绪，跳过可播性预演（避免误标）');
+      return;
+    }
+    if (!mounted || _currentLinQuery != keywords) return;
     final sw = Stopwatch()..start();
     final idx = SearchInteractionPolicy.prescreenIndexes(_linResults.length);
     for (final i in idx) {

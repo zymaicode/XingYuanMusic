@@ -60,11 +60,20 @@ class ApkDownloadService {
     void Function(String)? onLog,
   }) async {
     final dir = await _updateDir();
-    final destPath = dir.path +
-        Platform.pathSeparator +
-        'xingyuan-update-' +
-        DateTime.now().millisecondsSinceEpoch.toString() +
-        '.apk';
+
+    // [XY] v0.1.5 断点续传：目标文件名由**内容摘要**决定，而不是时间戳。
+    //
+    // 旧实现每次下载都新建 `xingyuan-update-<毫秒时间戳>.apk`，于是应用被杀 /
+    // 用户放弃后重来一次，55MB 全白下。现在同一 Release 的同一份 APK 永远对应
+    // 同一个文件名，分段文件原地复用，下次从断点继续。
+    final key = (sha256Hex != null && sha256Hex.length >= 12)
+        ? sha256Hex.substring(0, 12)
+        : 'nosha';
+    final destPath =
+        dir.path + Platform.pathSeparator + 'xingyuan-update-' + key + '.apk';
+
+    // 换版本时清掉上一版的残留（否则缓存目录会越堆越大）。
+    await _evictOtherVersions(dir, key, onLog);
 
     final ranked = await ApkMirrorSelector.rank(githubUrl, onLog: onLog);
     // 探测全失败也继续：直连仍可能在小请求上失败、大请求上可用（罕见但存在）
@@ -85,6 +94,29 @@ class ApkDownloadService {
     final segments = _planSegments(totalBytes);
     final parts = <File>[];
     var received = 0;
+
+    // [XY] v0.1.5：先把「上次已经下好的部分」算进进度，进度条才不会从 0 开始跳。
+    for (var i = 0; i < segments.length; i++) {
+      final part = File(destPath + '.part' + i.toString());
+      if (await part.exists()) {
+        final len = await part.length();
+        final segLen = segments[i].$2 - segments[i].$1 + 1;
+        if (len > segLen) {
+          // 长度异常（上次写坏了）：当作没有，删掉重下这一段
+          await part.delete();
+        } else {
+          received += len;
+        }
+      }
+    }
+    if (received > 0) {
+      onLog?.call('[XyUpdate] 断点续传：已有 ' +
+          received.toString() +
+          'B / ' +
+          totalBytes.toString() +
+          'B');
+      onProgress(received, totalBytes);
+    }
 
     try {
       final futures = <Future<void>>[];
@@ -108,7 +140,8 @@ class ApkDownloadService {
       }
       await Future.wait(futures);
       await _concat(parts, destPath);
-    } finally {
+      // [XY] v0.1.5：**只有拼接成功才删分段**。失败时保留 .partN，
+      // 下次进入同一版本会从这里接着下（这就是断点续传的落点）。
       for (final p in parts) {
         if (await p.exists()) {
           try {
@@ -116,6 +149,9 @@ class ApkDownloadService {
           } catch (_) {}
         }
       }
+    } on Exception {
+      onLog?.call('[XyUpdate] 下载中断，已保留分段供下次续传');
+      rethrow;
     }
 
     final file = File(destPath);
@@ -142,6 +178,29 @@ class ApkDownloadService {
     }
 
     return file;
+  }
+
+  /// 清掉不属于当前版本的文件（上一版的 apk 与 .part*）。
+  ///
+  /// 断点续传要求分段文件稳定保留，所以清理必须**按版本隔离**：
+  /// 只删前缀不匹配的文件，当前版本的分段一个都不动。
+  Future<void> _evictOtherVersions(
+      Directory dir, String keepKey, void Function(String)? onLog) async {
+    try {
+      final keepPrefix = 'xingyuan-update-' + keepKey;
+      await for (final e in dir.list()) {
+        if (e is! File) continue;
+        final name = e.uri.pathSegments.last;
+        if (!name.startsWith('xingyuan-update-')) continue;
+        if (name.startsWith(keepPrefix)) continue;
+        try {
+          await e.delete();
+          onLog?.call('[XyUpdate] 清理旧版本残留: ' + name);
+        } catch (_) {}
+      }
+    } catch (e) {
+      onLog?.call('[XyUpdate] 清理残留失败(忽略): ' + e.toString());
+    }
   }
 
   /// 更新包目录：`<cache>/xy_updates/`（与 Android 侧 FileProvider 的 `cache-path` 对齐）。
@@ -184,22 +243,40 @@ class ApkDownloadService {
       await target.writeAsBytes(const <int>[]);
       return;
     }
+
+    // [XY] v0.1.5 断点续传：这一段已经下过多少字节。
+    //
+    // 判定「完整」用 size >= length：拼接前每段文件大小应恰好等于段长，
+    // 大于只可能是上次写到一半被打断留下的脏数据，直接删掉重下。
+    var existing = await target.exists() ? await target.length() : 0;
+    if (existing == length) {
+      onLog?.call('[XyUpdate] 段 ' + startIndex.toString() + ' 已完整，跳过');
+      return;
+    }
+    if (existing > length) {
+      await target.delete();
+      existing = 0;
+    }
+
     Object? lastError;
     for (var attempt = 0; attempt < maxMirrorAttempts; attempt++) {
       final source = sources[(startIndex + attempt) % sources.length];
       final sw = Stopwatch()..start();
       try {
+        final from = start + existing;
         final response = await _dio().get<ResponseBody>(
           source.url,
           options: Options(
             responseType: ResponseType.stream,
             headers: <String, Object?>{
-              'Range': 'bytes=' + start.toString() + '-' + end.toString(),
+              'Range': 'bytes=' + from.toString() + '-' + end.toString(),
             },
             validateStatus: (s) => s != null && s >= 200 && s < 300,
           ),
         );
-        final sink = target.openWrite();
+        // 续传时用 append，不能覆盖已有字节
+        final sink = target.openWrite(
+            mode: existing > 0 ? FileMode.append : FileMode.write);
         var written = 0;
         await for (final chunk in response.data!.stream) {
           sink.add(chunk);
@@ -208,9 +285,10 @@ class ApkDownloadService {
         }
         await sink.close();
         sw.stop();
-        if (written != length) {
+        final totalWritten = existing + written;
+        if (totalWritten != length) {
           throw StateError('分段长度不符: ' +
-              written.toString() +
+              totalWritten.toString() +
               ' != ' +
               length.toString());
         }
@@ -233,11 +311,20 @@ class ApkDownloadService {
             source.mirror.label +
             '）：' +
             e.toString());
-        // 失败重来会重复计数，先把已报的进度扣掉，避免进度条超过 100%
+        // [XY] v0.1.5：失败重试要接着写，不能重头来。
+        //
+        // 旧实现只是把进度回退，但 `existing` 没更新 —— 下次重试仍从老位置
+        // `Range` 请求，然后把新数据 append 到已写内容后面，文件直接写坏。
         try {
           if (await target.exists()) {
             final already = await target.length();
-            if (already > 0) onChunk(-already);
+            final newly = already - existing;
+            if (newly > 0) onChunk(-newly);
+            existing = already;
+            if (existing >= length) {
+              onLog?.call('[XyUpdate] 段 ' + startIndex.toString() + ' 补齐，跳过重试');
+              return;
+            }
           }
         } catch (_) {}
       }
