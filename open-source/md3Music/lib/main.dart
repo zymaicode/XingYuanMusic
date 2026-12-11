@@ -372,6 +372,16 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   //
   // ② 登录成功后把游客歌单并入当前账号（自动，不弹窗）。
   KugouApiClient.onLoginSuccess = () async {
+    final uid = KugouApiClient().userid;
+    // ① 先把酷狗云端歌单**只读一次**导入本地（每账号只做一次）。
+    //    不导入就切数据源 = 用户看到「歌单全没了」，那是变相删数据（红线 R-3）。
+    if (uid != null && uid.isNotEmpty) {
+      await LocalPlaylistRepository.instance.importFromKugou(
+        uid,
+        onLog: debugPrint,
+      );
+    }
+    // ② 再把游客期建的歌单并入当前账号（导入之后做，避免把刚导入的又算成游客）
     final claimed = await LocalPlaylistRepository.instance.claimGuestPlaylists();
     if (claimed > 0) {
       debugPrint('[XY] 已把 $claimed 个游客歌单并入当前账号');

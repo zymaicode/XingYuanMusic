@@ -45,6 +45,9 @@ import 'playlist_cover_morph.dart';
 import 'widgets/offline_banner.dart';
 import '../../widgets/scroll_aware_app_bar.dart';
 import '../login/login_required_sheet.dart';
+import '../../core/config/xy_cloud_playlist_policy.dart';
+import '../../data/repositories/local_playlist_repository.dart';
+import '../../data/models/song.dart';
 
 class FavoritesPage extends StatefulWidget {
   const FavoritesPage({super.key});
@@ -608,6 +611,22 @@ class _FavoritesPageState extends State<FavoritesPage>
     if (!mounted) return;
     if (showLoading) setState(() => _isLoadingPlaylists = true);
 
+    // [XY] v0.1.18：星缘的歌单**来自本地**，不再拉酷狗 `/user/playlist`。
+    //
+    // 云端那批数据在用户第一次登录时已由 `importFromKugou()` 只读导入过一次，
+    // 之后所有增删改都只作用于本地 —— 与酷狗互不影响。
+    if (!kKugouCloudPlaylistSync) {
+      final briefs = await LocalPlaylistRepository.instance.asBriefs();
+      if (!mounted) return;
+      setState(() {
+        _playlists = briefs;
+        _isLoadingPlaylists = false;
+        _hasMorePlaylists = false;
+        _lastSyncTime = DateTime.now();
+      });
+      return;
+    }
+
     try {
       final result = await _fetchCollections(noCache: forceNoCache);
       if (!mounted) return;
@@ -888,6 +907,42 @@ class _FavoritesPageState extends State<FavoritesPage>
     }
   }
 
+  /// [XY] v0.1.18：本地歌单的名称输入（轻量版）。
+  ///
+  /// 没有复用 `_CreatePlaylistDialog`：那个对话框绑定了「是否隐私」等酷狗云字段，
+  /// 本地歌单没有这些概念，硬塞进去只会让 UI 表达不准确。
+  Future<String?> _askPlaylistName() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('新建歌单'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(
+            hintText: '歌单名称',
+            counterText: '',
+          ),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('创建'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
   /// 新建歌单对话框（名称 + 是否隐私）。
   ///
   /// `is_pri` 只在**创建**歌单时生效（参考 `module/playlist_add.js:21-23`：只有
@@ -899,6 +954,18 @@ class _FavoritesPageState extends State<FavoritesPage>
     if (!api.isLoggedIn) {
       // [XY] v0.1.16：统一登录引导
       await showLoginRequiredSheet(context, feature: '歌单');
+      return;
+    }
+    // [XY] v0.1.18：星缘歌单建在本地，不再写酷狗云。
+    //
+    // 对话流程保持不变（这里仍先弹名称输入框），只是落库目标从 `/playlist/add`
+    // 换成了 `LocalPlaylistRepository.create()`，id 形如 `local:<微秒>`。
+    if (!kKugouCloudPlaylistSync) {
+      final name = await _askPlaylistName();
+      if (name == null || name.trim().isEmpty) return;
+      await LocalPlaylistRepository.instance.create(name.trim());
+      if (!mounted) return;
+      await _loadPlaylists(forceNoCache: true, showLoading: false);
       return;
     }
 
@@ -1642,6 +1709,15 @@ class _FavoritesPageState extends State<FavoritesPage>
         : () async {
             await _recordPlaylistAccess(playlist);
             if (!mounted) return;
+            // [XY] v0.1.18：本地歌单直接把曲目传进详情页，
+            // `PlaylistPage` 有 `localSongs` 分支会完全跳过云端加载（T-093 现成的路）。
+            // 这样详情页、播放、下载全走本地数据，一次也不碰酷狗歌单接口。
+            List<Song>? localSongs;
+            if (LocalPlaylistRepository.isLocalId(playlist.listId)) {
+              final p = await LocalPlaylistRepository.instance.byId(playlist.listId);
+              localSongs = p?.songs;
+              if (!mounted) return;
+            }
             AdaptiveNav.openDetail(
               context,
               (_) => PlaylistPage(
@@ -1649,6 +1725,7 @@ class _FavoritesPageState extends State<FavoritesPage>
                 isInMyFavorites: true,
                 isUserCreated: _isCreated(playlist),
                 isDefaultFavorite: playlist.name == '我喜欢',
+                localSongs: localSongs,
               ),
             );
           };

@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/playlist.dart';
 import '../models/song.dart';
+import '../../services/kugou_api/kugou_api_client.dart';
+import '../../services/kugou_api/kugou_models.dart';
 
 class LocalPlaylistRepository {
   LocalPlaylistRepository._();
@@ -253,4 +255,163 @@ class LocalPlaylistRepository {
   }
 
   void invalidateCache() => _cache = null;
+
+  // ===== [XY] v0.1.18 适配层：把本地歌单投影成 UI 认识的形状 =====
+
+  /// 把本地歌单映射成 [KugouPlaylistBrief]。
+  ///
+  /// ## 为什么要「冒充」成酷狗模型
+  ///
+  /// UI（我的-收藏页、歌单详情页）是围着 `KugouPlaylistBrief` 写的，
+  /// 直接把它改成 `Playlist` 要动 1000+ 行。按铁律 8「差异由适配层承担」，
+  /// 这里把本地数据投影成 UI 认识的形状，UI 一行不用改。
+  ///
+  /// ## 关键约定
+  ///
+  /// `listId` 填本地 id（形如 `local:<微秒>`）。详情页据此判断走本地还是走云：
+  /// 以 `local:` 开头 → 本地；其余 → 老数据（酷狗云，只在导入完成前可能见到）。
+  Future<List<KugouPlaylistBrief>> asBriefs() async {
+    final all = await loadAll();
+    return List<KugouPlaylistBrief>.unmodifiable(
+      all.map(_toBrief),
+    );
+  }
+
+  static KugouPlaylistBrief _toBrief(Playlist p) {
+    return KugouPlaylistBrief(
+      id: p.id,
+      name: p.name,
+      songCount: p.songCount,
+      listId: p.id,
+      description: p.description,
+      sort: p.sort,
+      type: 0,
+      source: 0,
+      isPri: false,
+    );
+  }
+
+  /// 按 id 取单个歌单（详情页用）。
+  Future<Playlist?> byId(String id) async {
+    final all = await _fullList();
+    for (final p in all) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// 该 id 是否是本地歌单（详情页据此决定数据源）。
+  static bool isLocalId(String id) => id.startsWith('local:');
+
+  // ===== [XY] v0.1.18 从酷狗云端一次性导入 =====
+
+  static String _importKey(String uid) => 'xy_kugou_playlist_import_2_$uid';
+
+  /// 是否已经为 [uid] 做过导入（每账号只导一次）。
+  Future<bool> hasImportedFromKugou(String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_importKey(uid)) ?? false;
+  }
+
+  /// 把酷狗云端的歌单**只读一次**导入本地。
+  ///
+  /// ## 为什么要导入，而不是「切换后直接用空的本地库」
+  ///
+  /// 用户现在有真实歌单躺在酷狗云上。如果直接切数据源，他会看到「歌单全没了」——
+  /// 那是变相删除用户数据（红线 R-3）。所以要先把云端那批**复制**过来。
+  ///
+  /// ## 安全边界
+  ///
+  /// - **只读**：全程只调 `getUserPlaylist` / `getPlaylistSongsByListid`，不写、不删云端；
+  /// - **幂等**：导入完写标记，之后不再执行（老用户升级只导一次）；
+  /// - **不覆盖**：本地已有同名歌单也照常新建一条（宁可重复，不可丢歌）。
+  ///
+  /// 返回导入的歌单数；失败返回 -1（调用方保留标记，下次还能重试）。
+  Future<int> importFromKugou(String uid, {void Function(String)? onLog}) async {
+    if (uid.isEmpty) return 0;
+    if (await hasImportedFromKugou(uid)) {
+      onLog?.call('[XY] 账号 $uid 的歌单已导入过，跳过');
+      return 0;
+    }
+    final api = KugouApiClient();
+    final existing = await _fullList();
+    var imported = 0;
+    try {
+      // 分页拉「我的歌单」：第一页 100 条封顶足够（超出的极罕见）
+      final raw = await api.getUserPlaylist(page: 1, pagesize: 100);
+      if (raw == null) {
+        onLog?.call('[XY] 云端歌单拉取失败，保留未导入状态以便下次重试');
+        return -1;
+      }
+      final data = raw['data'];
+      List<dynamic>? list;
+      if (data is List) {
+        list = data;
+      } else if (data is Map<String, dynamic>) {
+        list = (data['info'] ?? data['list']) as List<dynamic>?;
+      }
+      if (list == null) {
+        await _markImported(uid);
+        return 0;
+      }
+      final account = 'kg:$uid';
+      for (final e in list) {
+        if (e is! Map<String, dynamic>) continue;
+        // 跳过收藏的专辑（source=2），它们不是用户建的歌单
+        final source = (e['source'] as int?) ?? 0;
+        if (source == 2) continue;
+        final brief = KugouPlaylistBrief.fromJson(e);
+        if (brief.listId.isEmpty) continue;
+        final songs = await _fetchKugouSongs(api, brief.listId);
+        final p = Playlist(
+          id: 'local:${DateTime.now().microsecondsSinceEpoch}',
+          name: brief.name,
+          description: brief.description,
+          songCount: songs.length,
+          songs: songs,
+          isLocal: true,
+          sort: existing.length + imported,
+          ownerAccount: account,
+        );
+        _cache = [...(_cache ?? existing), p];
+        imported++;
+        onLog?.call('[XY] 导入歌单「${brief.name}」${songs.length} 首');
+      }
+      if (imported > 0) {
+        _cache ??= existing;
+        await _persist();
+      }
+      await _markImported(uid);
+      onLog?.call('[XY] 云端歌单导入完成，共 $imported 个');
+      return imported;
+    } catch (e) {
+      onLog?.call('[XY] 云端歌单导入失败: $e');
+      return -1;
+    }
+  }
+
+  Future<void> _markImported(String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_importKey(uid), true);
+  }
+
+  /// 拉一个云端歌单的全部曲目（只读）。
+  Future<List<Song>> _fetchKugouSongs(
+    KugouApiClient api,
+    String listId,
+  ) async {
+    final out = <Song>[];
+    const pageSize = 200;
+    for (var page = 1; page <= 25; page++) {
+      final r = await api.getPlaylistSongsByListid(
+        listid: listId,
+        page: page,
+        pagesize: pageSize,
+      );
+      if (r == null || r.songs.isEmpty) break;
+      out.addAll(r.songs.map((s) => s.toSong()));
+      if (r.songs.length < pageSize) break;
+    }
+    return out;
+  }
 }
