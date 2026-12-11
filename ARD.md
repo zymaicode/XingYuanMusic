@@ -73,6 +73,7 @@
 | M48 | **v0.1.9 音源生命周期**（更新覆盖 9 源 / 镜像回退 / 一键更新 / 结果可见） | ✅ **已完成**（2026-12-11） |
 | M49 | **v0.1.10 取链指标**（P50/P90/成功率/最慢源） | ✅ **已完成**（2026-12-11） |
 | M50 | **v0.1.11 自有应用图标**（替换上游 md3Music 图标） | ✅ **已完成**（2026-12-11） |
+| M51 | **v0.1.12 图标定稿 + alias 自愈** | ✅ **已完成**（2026-12-11） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -209,6 +210,8 @@
 | T-127 | 源更新覆盖 9 个内置源 | M48 | ✅ 完成 | 原表只有 fish + xinghai2，且 xinghai2 是 xinghai/3.2.18 旧快照 → 真正在用的 xinghai 从不更新 |
 | T-128 | `GithubRawFetcher` 镜像回退 | M48 | ✅ 完成 | 直连 → gh-proxy → ghfast → ghproxy.net；与应用内更新策略对齐 |
 | T-129 | 一键在线更新 + 结果可见 | M48 | ✅ 完成 | 音源页第一动作；独立 `_updatingScripts` 标志（不被巡检 `_busy` 拦） |
+| T-133 | 图标白底改浅蓝满铺 | M51 | ✅ 完成 | `tool/fix_icon.dart`（image 包 + flood fill）；圆盘内白色星空不受影响 |
+| T-134 | launcher alias 启动自愈 | M51 | ✅ 完成 | 状态由系统持久化、覆盖安装不重置；按偏好校正，一致则 no-op。真机日志 `LauncherIcon ok useLegacy=false no write` |
 | T-132 | 换成自有应用图标 | M50 | ✅ 完成 | `mipmap-nodpi/ic_launcher.png`（768px）替换上游 webp；真机桌面已确认生效 |
 | T-131 | 取链耗时与成功率指标 | M49 | ✅ 完成 | 新增 `LinMetrics`（环形 200 条，纯内存）；音源页展示 P50/P90/成功率/最慢源 |
 | T-130 | xinghai2 默认禁用 | M48 | ✅ 完成 | 只禁用不删（R-3）；⚠️ 仅对首次运行生效，老用户需手动关（见备忘 15） |
@@ -286,6 +289,7 @@
 | 2026-12-10 | **M36 P0 审计与单源收敛**：搜索页双源标签移除、失败分类脱离酷狗登录态（否则未登录时任何落雪失败都被判鉴权失败）、4 个取词入口补 kgHash、124 处「洛林」→「落雪」、新增 `verify-lin-bundle.mjs` 10/10 |
 | 2026-12-10 | **M37 性能与可复现构建**：搜索结果缓存（10min，单次切歌重复搜索归零）、musicInfoCache 30min TTL、bundle 构建流程补回（vendor 93 文件 + esbuild，300.8KB）—— 这条补掉了歌词 P0 的另一半成因 |
 | 2026-12-10 | **M38 发布工程**：46 处品牌文案 + 用户协议按真实实现修正 + `XyDiag`（release 写轮转日志，终结「线上无痕迹」）；GitHub 更新通道指向本仓库 + `release.yml`；CI 20m53s→10m0s；版本基线改 v0.1.0 并修 `storeFile` 解析 |
+| 2026-12-11 | **M51 v0.1.12**：图标白底改浅蓝满铺（flood fill）；修「换了图标却不生效」—— alias 启用状态由系统持久化，覆盖安装不重置，启动时按偏好自愈（一致则 no-op，不触发桌面刷新） |
 | 2026-12-11 | **M50 v0.1.11 自有图标**：换成浅蓝唱片 + 星座心形（768px PNG 替换上游 webp）；「还原旧版本 App 图标」仍保留上游旧图作对照 |
 | 2026-12-11 | **M49 v0.1.10 取链指标**：新增 `LinMetrics`（P50/P90/成功率/最慢源×平台，最近 200 次真实播放取链），音源页可见。让「点了半天才响」第一次可量化 |
 | 2026-12-11 | **M48 v0.1.9 音源生命周期**：修「源更新只覆盖 2 个源、其中一个是旧快照」；更新走镜像；音源页加「在线更新脚本」。真机：更新 **9/9 成功**，重启后巡检可用组合 **4 → 13**（xinghai/xinglan 从全平台失败恢复到各 3 平台可用） |
@@ -303,8 +307,8 @@
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.11**：自有应用图标（浅蓝唱片），不再用上游图标。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.11+16`）与根 `VERSION`（`0.1.11`）已同源。
+- 已发布 **v0.1.12**：图标定稿（浅蓝满铺）+ launcher alias 启动自愈。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.12+18`）与根 `VERSION`（`0.1.12`）已同源。
 - **图标体系**：现代图标 = `mipmap-nodpi/ic_launcher.png`（无 adaptive xml，系统按 legacy 遮罩处理）；旧版图标 = `drawable*/ic_launcher_legacy_cropped`（`.LauncherLegacyIcon` alias，供「还原旧版本 App 图标」）。
 - **ABCE 进度**：A（音源生命周期）✅ v0.1.9 ｜ B（可观测化）✅ v0.1.10 ｜ C（PRD/TRD 同步）、E（关键路径 catch）**待做**。
 - 发版流程新增一步：先在 `CHANGELOG.md` 写本版改动，再改版本号打 tag（CI 会读它生成 Release 正文）。
@@ -333,6 +337,7 @@
 | 6 | 签名私钥只在本地两处（`backup/private-sensitive/` 与 `open-source/md3Music/android/` 副本），均已被 gitignore、git 历史无记录；**仍需离线备份**：丢失将导致已安装用户永久无法升级 | `127ee05` 记录；`git log --all -- '*.jks'` 为空；`git check-ignore` 命中 |
 | 9 | ~~更新说明按纯文本显示~~ → **v0.1.3 已修**：轻量 Markdown 渲染（标题/表格/行内代码） | `UpdateNotesView` |
 | 10 | 应用内更新尚未覆盖：`PackageInstaller` 会话安装（少一次系统弹窗）、极端弱网（<10KB/s） | `UPDATE-PORT-REPORT.md` §6.4 |
+| 17 | **桌面图标 alias 状态跨安装保留**：`LauncherModernIcon`/`LauncherLegacyIcon` 的 enabled 由系统持久化，覆盖安装不重置。v0.1.12 加了启动自愈（以偏好为准）；但若用户**主动切过**旧图标，更新后仍是旧图 —— 那是预期行为，需自己关掉开关 | `MainActivity.syncLauncherIconFromPrefs` |
 | 15 | **`kDefaultDisabledSources` 只在首次运行生效**：`resolveDisabled` 见已有 key 就直接返回用户值，所以后加的默认禁用项对老用户无效（v0.1.9 新增的 `xinghai2` 在老设备上仍会加载）。修法二选一：① 对 `retired` 集合每次强制禁用 ② 在加载层按脚本 `@name` 去重（后者更根本） | `luolin_source_bootstrap.dart:47` |
 | 16 | **两套源更新器并存**：`lin_source_updater`（bootstrap 用，v0.1.9 已修）与 `xy_source_updater`（`xy_source_manager`/自检页用，走 ghproxy、7 源、`sixyin` 路径漏了 `archive/`）。应当合并成一套 | `xy_source_updater.dart:36-48` |
 | 14 | **小米（HyperOS）装第三方 APK 有多层系统确认**：本轮实测依次遇到「安装未知应用」授权 → 「正尝试安装应用」确认 → **未查询到 ICP 备案信息**（继续安装）→ **未通过安全检测勾选框 + 继续更新**。这些是 OEM 行为，应用层绕不过；也说明 `PackageInstaller` 会话安装的收益有限（装自己时进程会被杀，还拿不到结果） | 2026-12-11 真机 |
