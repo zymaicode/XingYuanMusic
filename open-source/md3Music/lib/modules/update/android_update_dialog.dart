@@ -68,6 +68,13 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
   int _lastSampleBytes = 0;
   double _speedBytesPerSec = 0;
 
+  /// [XY] v0.1.14：最近一条与线路相关的日志（让用户看见「正在用哪条线」）。
+  ///
+  /// v0.1.13 起下载会在段之间按实测吞吐换线，但换线过程只有日志 ——
+  /// 用户体感是「速度忽然变了却不知道为什么」。这里把最近一条线路事件显示出来，
+  /// 也让「智能选线」这件事可被验证。
+  String? _routeHint;
+
   bool get _busy =>
       _phase == _UpdatePhase.downloading || _phase == _UpdatePhase.verifying;
 
@@ -142,8 +149,12 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
           });
         },
         onLog: (m) {
-          // 下载细节走诊断日志（XyDiag 的下一层）；这里只留 debug 输出
           debugPrint(m);
+          // 只把「线路级别」的事件抬到 UI（段完成/失败、初始评分），逐字节日志不抬
+          if (m.contains('线路') || m.contains('评分')) {
+            if (!mounted) return;
+            setState(() => _routeHint = m.replaceFirst('[XyUpdate] ', ''));
+          }
         },
       );
       if (!mounted) return;
@@ -280,6 +291,19 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
                 _phase == _UpdatePhase.verifying ? '校验安装包完整性…' : _progressLabel,
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
+              // [XY] v0.1.14：让「正在用哪条线」可见 —— 换线是自动的，
+              // 但用户体感是「速度忽然变了」，不给线索会以为卡了。
+              if (_routeHint != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _routeHint!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.75),
+                  ),
+                ),
+              ],
             ],
             if (_phase == _UpdatePhase.needPermission) ...[
               const SizedBox(height: 16),
