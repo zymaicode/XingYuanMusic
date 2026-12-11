@@ -40,6 +40,7 @@ import '../../widgets/keyboard_expand_sheet.dart';
 import '../player/secondary_mini_player.dart';
 import 'playlist_songs_loader.dart';
 import '../../services/kugou_api/playlist_track_order.dart';
+import '../login/login_required_sheet.dart';
 
 class PlaylistPage extends StatefulWidget {
   /// 可选扩展：对显示列表应用变换（默认关闭，由宿主注入，用于筛选等）。
@@ -1117,9 +1118,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
   Future<void> _collectPlaylist() async {
     final api = KugouApiClient();
     if (!api.isLoggedIn) {
-      if (mounted) {
-        showToast('请先登录', long: true);
-      }
+      // [XY] v0.1.16：歌单功能需要登录，用统一引导而不是一句 Toast
+      if (mounted) await showLoginRequiredSheet(context, feature: '歌单');
       return;
     }
     try {

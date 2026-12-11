@@ -78,6 +78,45 @@ class LocalPlaylistRepository {
   /// 显式包含其他账号的歌单（设置项开启时用）。
   Future<List<Playlist>> loadAllIncludingOthers() => _fullList();
 
+  // ===== [XY] v0.1.16 游客歌单认领 =====
+
+  /// 登录成功后，把「游客资产」整体并入当前账号。
+  ///
+  /// ## 为什么是自动认领，而不是弹窗问
+  ///
+  /// 未登录用户极少（主页有登录引导），而游客期的歌单都是**这台设备上自己建的**，
+  /// 归属本来就该是「第一个在本机登录的人」。弹窗反而多一步打扰。
+  ///
+  /// ## 幂等性
+  ///
+  /// 认领后 `ownerAccount` 变成 `kg:<uid>`，下次再调用时已经找不到 guest 资产 →
+  /// 返回 0，不会把别的账号的歌单再认领一遍。
+  ///
+  /// ## 可逆性（铁律 10）
+  ///
+  /// 只改 `ownerAccount` 字段，歌单内容与成员一字不动；若判断认领错了，
+  /// 把字段改回 `Playlist.guestAccount` 即可恢复。
+  Future<int> claimGuestPlaylists() async {
+    final account = currentAccount;
+    if (account == Playlist.guestAccount) return 0;
+    final list = await _fullList();
+    var claimed = 0;
+    final updated = <Playlist>[];
+    for (final p in list) {
+      if (p.ownerAccount == Playlist.guestAccount) {
+        claimed++;
+        updated.add(p.copyWith(ownerAccount: account));
+      } else {
+        updated.add(p);
+      }
+    }
+    if (claimed > 0) {
+      _cache = updated;
+      await _persist();
+    }
+    return claimed;
+  }
+
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = (_cache ?? const <Playlist>[]).map((p) => jsonEncode(p.toJson())).toList();

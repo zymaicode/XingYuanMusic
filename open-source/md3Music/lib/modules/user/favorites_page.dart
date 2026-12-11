@@ -44,6 +44,7 @@ import 'import_playlist_page.dart';
 import 'playlist_cover_morph.dart';
 import 'widgets/offline_banner.dart';
 import '../../widgets/scroll_aware_app_bar.dart';
+import '../login/login_required_sheet.dart';
 
 class FavoritesPage extends StatefulWidget {
   const FavoritesPage({super.key});
@@ -896,7 +897,8 @@ class _FavoritesPageState extends State<FavoritesPage>
     final api = KugouApiClient();
     // 未登录时上游必然失败，提前拦下比发一次注定失败的请求更清楚
     if (!api.isLoggedIn) {
-      showToast('请先登录', long: true);
+      // [XY] v0.1.16：统一登录引导
+      await showLoginRequiredSheet(context, feature: '歌单');
       return;
     }
 

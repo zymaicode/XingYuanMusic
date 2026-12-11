@@ -684,7 +684,25 @@ class KugouApiClient {
       debugPrint('❌ [Auth] 保存登录状态失败: $e');
       throw StateError('登录凭证保存失败，请重试');
     }
+    // [XY] v0.1.16：登录成功统一出口通知宿主。
+    //
+    // 放在 setLoginCookies 而不是各个登录方式里，是为了覆盖全部入口
+    // （手机号 / 扫码 / 微信 / QQ / token 刷新），漏一个就会有一批用户
+    // 的歌单不认领。钩子内部异常必须吞掉：认领失败不能反过来让登录失败。
+    final afterLogin = onLoginSuccess;
+    if (afterLogin != null) {
+      try {
+        await afterLogin();
+      } catch (e) {
+        debugPrint('[Auth] 登录后处理失败（不影响登录）: $e');
+      }
+    }
   }
+
+  /// 登录成功后的回调（宿主装配：认领游客歌单、刷新歌单列表等）。
+  ///
+  /// 在 [setLoginCookies] 末尾触发，覆盖手机号/扫码/微信/QQ 全部登录方式。
+  static Future<void> Function()? onLoginSuccess;
 
   /// 切换到指定账号（读取其按 userid 隔离的凭证写入内存 + 更新当前账号）。
   /// 返回是否切换成功（凭证不完整时返回 false）。
@@ -779,6 +797,24 @@ class KugouApiClient {
       }
     } catch (e) {
       debugPrint('❌ [Auth] 删除账号失败: $e');
+    }
+    _notifyAccountChanged();
+  }
+
+  /// [XY] v0.1.16：账号变化（登录/登出/切换/删号）后让宿主刷新依赖账号的缓存。
+  ///
+  /// 歌单仓储的 `_cache` 里存的是完整列表，可见性靠 `currentAccount` 现算，
+  /// 所以缓存本身不用重写，但**界面要重新拉一次** `loadAll()` 才会按新账号过滤。
+  /// 这里用回调让 UI 层订阅，避免底层直接依赖 Flutter 的 Provider。
+  static void Function()? onAccountChanged;
+
+  void _notifyAccountChanged() {
+    final hook = onAccountChanged;
+    if (hook == null) return;
+    try {
+      hook();
+    } catch (e) {
+      debugPrint('[Auth] 账号变化通知失败: $e');
     }
   }
 

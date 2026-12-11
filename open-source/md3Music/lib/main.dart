@@ -39,6 +39,11 @@ import 'modules/update/update_check_service.dart';
 import 'modules/onboarding/onboarding_content.dart'
     show kOnboardingCompletedKey;
 import 'modules/onboarding/user_agreement_page.dart';
+import 'data/repositories/local_playlist_repository.dart';
+import 'modules/login/login_required_sheet.dart';
+import 'providers/favorites_provider.dart';
+import 'services/cloud/cloud_outbox_runner.dart';
+import 'services/kugou_api/kugou_api_client.dart';
 import 'services/kugou_server.dart';
 import 'utils/landscape_immersive.dart';
 import 'widgets/apple_lyrics/layout/lyric_preferences.dart';
@@ -356,6 +361,35 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   // 检测是否需要展示用户协议（首次启动）
   final needsUserAgreement = !(await isUserAgreementAccepted());
   markStartup('agreement_state_ready');
+
+  // [XY] v0.1.16：账号体系接线。
+  //
+  // ① 歌单仓储的「当前账号」口径接到酷狗账号上 —— v0.1.15 之前它永远返回
+  //    'local:guest'，导致登录后新建的歌单仍算游客的、换账号也不隔离。
+  //    CloudOutboxRunner.currentAccountId() 本来就是同一口径（kg:<uid> / local:guest），
+  //    设计时留好了，只是没接。
+  LocalPlaylistRepository.accountResolver = CloudOutboxRunner.currentAccountId;
+  //
+  // ② 登录成功后把游客歌单并入当前账号（自动，不弹窗）。
+  KugouApiClient.onLoginSuccess = () async {
+    final claimed = await LocalPlaylistRepository.instance.claimGuestPlaylists();
+    if (claimed > 0) {
+      debugPrint('[XY] 已把 $claimed 个游客歌单并入当前账号');
+    }
+    LocalPlaylistRepository.instance.invalidateCache();
+  };
+  //
+  // ③ 登出 / 切换 / 删号也要让歌单缓存失效，否则界面还显示上一个账号的歌单。
+  KugouApiClient.onAccountChanged = () {
+    LocalPlaylistRepository.instance.invalidateCache();
+  };
+
+  // [XY] v0.1.16：③ 未登录点收藏 → 引导登录（收藏单曲属歌单功能，需登录）。
+  FavoritesProvider.onLoginRequired = () {
+    final ctx = appNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    showLoginRequiredSheet(ctx);
+  };
 
   // [XY] v0.1.15：启动检查**发现新版就弹更新面板**（之前只 toast 一句，
   // 用户还得自己去设置里点「检查更新」）。

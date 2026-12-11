@@ -324,9 +324,23 @@ class FavoritesProvider extends ChangeNotifier {
     return null;
   }
 
+  /// [XY] v0.1.16：未登录时点「收藏」的回调（宿主装配成「弹登录引导」）。
+  ///
+  /// ## 为什么用静态回调，而不是改 14 个调用点
+  ///
+  /// 「我喜欢」本质是一个系统歌单，产品上归到「歌单功能」—— 需要登录。
+  /// 但 `toggleFavorite` 有 14 处调用（歌曲列表、播放页、FM、桌面歌词、车机…），
+  /// 逐个加判断既啰嗦又容易漏。这里在唯一入口拦一次，UI 层不用改。
+  static void Function()? onLoginRequired;
+
   Future<void> toggleFavorite(Song song) async {
     final api = KugouApiClient();
     final isLoggedIn = api.isLoggedIn;
+    // [XY] v0.1.16：收藏单曲属于歌单功能，未登录直接拦下并引导登录
+    if (!isLoggedIn) {
+      onLoginRequired?.call();
+      return;
+    }
 
     // 动态获取"我喜欢"歌单的 listId
     final playlist = await _getMyFavoritePlaylist();
