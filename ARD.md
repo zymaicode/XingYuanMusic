@@ -80,7 +80,8 @@
 | M55 | **v0.1.16 账号启用**（歌单按账号归属 / 游客歌单认领 / 歌单收藏需登录） | ✅ **已完成**（2026-12-11） |
 | M56 | **v0.1.17 切断酷狗云端「我喜欢」同步** | ✅ **已完成**（2026-12-11） |
 | M57 | **v0.1.18 歌单切本地**（列表/新建/详情 + 云端一次性只读导入） | ✅ **已完成**（2026-12-11） |
-| M58 | **歌单加歌/删歌落本地**（选歌器换源） | ⏳ 待做（v0.1.19） |
+| M58 | **v0.1.19 与酷狗云端歌单双向不通**（5 个 API 门 + 关闭导入） | ✅ **已完成**（2026-12-11） |
+| M59 | **歌单加歌/删歌落本地**（选歌器换源） | ⏳ 待做（v0.1.20） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -227,7 +228,8 @@
 | T-143 | 游客歌单自动认领 | M55 | ✅ 完成 | `claimGuestPlaylists()`；幂等、只改 ownerAccount、覆盖全部登录入口（`setLoginCookies` 末尾钩子） |
 | T-145 | 切断云端「我喜欢」同步 | M56 | ✅ 完成 | `kKugouCloudPlaylistSync = false`；`loadFavorites` 跳过 `_syncFavoritesFromKugou`、`loadCloudFavoriteSongs` 返回空。真机日志已确认两条阻断 |
 | T-146 | 歌单切本地 + 云端只读导入 | M57 | ✅ 完成 | `asBriefs()` 投影适配（UI 零改动）+ `importFromKugou()` 每账号一次只读导入；列表/新建/详情全本地 |
-| T-147 | 加歌/删歌落本地 | M58 | ⏳ 待做 | 现在往本地歌单加歌会调酷狗接口失败（不会写坏云端，但体验断） |
+| T-148 | 酷狗歌单双向切断 | M58 | ✅ 完成 | 5 个方法在客户端层拦截（`getUserPlaylist`/`createPlaylist`/`deletePlaylist`/`addPlaylistTracks`/`deletePlaylistTracks`），请求不发出去；同时关闭首登导入 |
+| T-147 | 加歌/删歌落本地 | M59 | ⏳ 待做 | 现在往本地歌单加歌会调酷狗接口失败（不会写坏云端，但体验断） |
 | T-144 | 歌单/收藏登录门 | M55 | ✅ 完成 | `FavoritesProvider.onLoginRequired` 静态回调（14 处调用零改动）+ 统一引导 `login_required_sheet` |
 | T-141 | 面板内容精简 | M54 | ✅ 完成 | 只留正文改动条目，安装包元数据不进面板 |
 | T-136 | 线路可见 | M53 | ✅ 完成 | dialog 只把「线路级」事件抬到 UI，逐字节日志仍走 debugPrint |
@@ -309,6 +311,7 @@
 | 2026-12-10 | **M36 P0 审计与单源收敛**：搜索页双源标签移除、失败分类脱离酷狗登录态（否则未登录时任何落雪失败都被判鉴权失败）、4 个取词入口补 kgHash、124 处「洛林」→「落雪」、新增 `verify-lin-bundle.mjs` 10/10 |
 | 2026-12-10 | **M37 性能与可复现构建**：搜索结果缓存（10min，单次切歌重复搜索归零）、musicInfoCache 30min TTL、bundle 构建流程补回（vendor 93 文件 + esbuild，300.8KB）—— 这条补掉了歌词 P0 的另一半成因 |
 | 2026-12-10 | **M38 发布工程**：46 处品牌文案 + 用户协议按真实实现修正 + `XyDiag`（release 写轮转日志，终结「线上无痕迹」）；GitHub 更新通道指向本仓库 + `release.yml`；CI 20m53s→10m0s；版本基线改 v0.1.0 并修 `storeFile` 解析 |
+| 2026-12-11 | **M58 v0.1.19 双向切断**：用户澄清「酷狗只解决账号，星缘的歌单歌曲与酷狗无关，不读也不写」。v0.1.17 只切了读、v0.1.18 还做了一次导入，均不到位。本版在 API 层拦断 5 个歌单方法 + 关闭导入（`kImportKugouPlaylistsOnce=false`）。`getPlaylistSongsByListid` 保留 —— 还要服务公开歌单解析 |
 | 2026-12-11 | **M57 v0.1.18 歌单切本地**：`LocalPlaylistRepository.asBriefs()` 把本地 Playlist 投影成 `KugouPlaylistBrief`（listId=本地 id），按铁律 8 用适配层替代 UI 改造；`importFromKugou()` 每账号只读导入一次（prefs 标记幂等）；列表/新建/详情全走本地，详情复用 T-093 的 `localSongs` 分支跳过云端加载 |
 | 2026-12-11 | **M56 v0.1.17 切断云端收藏**：真机发现登录后自动拉取酷狗「我喜欢」整表（上游 md3Music 固有行为，酷狗概念版外壳）。新增 `kKugouCloudPlaylistSync=false` 集中开关，`loadFavorites` 跳过整表同步、`loadCloudFavoriteSongs` 返回空。歌单列表仍走 `/user/playlist`，待 v0.1.18 连导入一起做 |
 | 2026-12-11 | **M55 v0.1.16 账号启用**：用酷狗账号作为星缘账号（不读酷狗云端歌单）。接线歌单账号归属；游客歌单首次登录自动并入；歌单与收藏需登录（统一引导）。关键发现：登录/多账号/收藏隔离/成员灰化/outbox 早已实现，断点只有 `accountResolver` 没接 |
@@ -332,8 +335,9 @@
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.18**：歌单切本地（列表/新建/详情 + 云端一次性只读导入）。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.18+24`）与根 `VERSION`（`0.1.18`）已同源。
+- 已发布 **v0.1.19**：与酷狗云端歌单彻底双向不通（5 个 API 门 + 关闭首登导入）。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.19+25`）与根 `VERSION`（`0.1.19`）已同源。
+- ⚠️ **未完成**：往本地歌单加歌/删歌尚未接上（v0.1.20）。
 - **账号口径**：`kg:<userid>` / `local:guest`；歌单本地 id 形如 `local:<微秒>`。
 - ⚠️ **未完成**：歌单列表/新建/改名/加歌仍写酷狗云。切本地前必须先做一次性导入（否则违反红线 R-3）。
 - **账号口径**：`kg:<userid>`（已登录）/ `local:guest`（游客），与 `CloudOutboxRunner.currentAccountId()` 同源。
