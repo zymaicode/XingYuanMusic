@@ -86,6 +86,7 @@
 | M61 | **v0.1.22 加歌 / 关注歌手 / 收藏专辑本地化** | ✅ **已完成**（2026-12-12） |
 | M62 | **v0.1.23 删歌/改名/一起听选歌本地化** | ✅ **已完成**（2026-12-12） |
 | M63 | 歌单封面本地化（边缘） | ⏳ 待定 |
+| M64 | **v0.1.24 结构化日志 + 自动上报** | ✅ **已完成**（2026-12-12） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -241,6 +242,9 @@
 | T-154 | 收藏专辑本地化 | M61 | ✅ 完成 | `LocalFavStore`（通用，键 `xy_local_fav_<kind>_<account>`） |
 | T-155 | 删歌落本地 | M62 | ✅ 完成 | `playlist_page` 批量删除分支走 `removeSong`，保留撤销窗口与乐观更新 |
 | T-156 | 改名落本地 | M62 | ✅ 完成 | `playlist_edit_dialog` 走 `rename()`；tags/封面/隐私位忽略 |
+| T-158 | 日志接收服务端 | M64 | ✅ 完成 | 腾讯云 `/opt/xy-logs/server.py`（Python3 零依赖）+ Caddy 路径反代 `https://chuanyunyunzang.art/xy-logs/ingest` |
+| T-159 | 结构化事件层 | M64 | ✅ 完成 | `XyEvent`（JSONL）+ `DiagnosticReporter`（64KB 触发、gzip、断点续传、指数退避） |
+| T-160 | 埋点覆盖 | M64 | ✅ 完成 | 网络（`_get`）、取链（逐次尝试）、播放（`_logPlaybackEvent` 收口）、error（`DiagnosticLogger.error`） |
 | T-157 | 一起听选歌器本地化 | M62 | ✅ 完成 | 我的歌单走 `asBriefs()`、我喜欢走 `favorites` | 现在往本地歌单加歌会调酷狗接口失败（不会写坏云端，但体验断） |
 | T-144 | 歌单/收藏登录门 | M55 | ✅ 完成 | `FavoritesProvider.onLoginRequired` 静态回调（14 处调用零改动）+ 统一引导 `login_required_sheet` |
 | T-141 | 面板内容精简 | M54 | ✅ 完成 | 只留正文改动条目，安装包元数据不进面板 |
@@ -323,6 +327,7 @@
 | 2026-12-10 | **M36 P0 审计与单源收敛**：搜索页双源标签移除、失败分类脱离酷狗登录态（否则未登录时任何落雪失败都被判鉴权失败）、4 个取词入口补 kgHash、124 处「洛林」→「落雪」、新增 `verify-lin-bundle.mjs` 10/10 |
 | 2026-12-10 | **M37 性能与可复现构建**：搜索结果缓存（10min，单次切歌重复搜索归零）、musicInfoCache 30min TTL、bundle 构建流程补回（vendor 93 文件 + esbuild，300.8KB）—— 这条补掉了歌词 P0 的另一半成因 |
 | 2026-12-10 | **M38 发布工程**：46 处品牌文案 + 用户协议按真实实现修正 + `XyDiag`（release 写轮转日志，终结「线上无痕迹」）；GitHub 更新通道指向本仓库 + `release.yml`；CI 20m53s→10m0s；版本基线改 v0.1.0 并修 `storeFile` 解析 |
+| 2026-12-12 | **M64 v0.1.24 日志上报**：用户要求「上报完整运行日志、事无巨细」。服务端部署在腾讯云 43.134.40.182（Python3 零依赖 + Caddy 路径反代，复用 chuanyunyunzang.art 免备案免 DNS 改动）。客户端 `XyEvent` 写 JSONL、`DiagnosticReporter` 攒 64KB gzip 上报（断点续传 + 退避）。埋点四处收口覆盖全 App。踩坑：Dio `post<List<int>>` 未设 `responseType: bytes` 导致强转崩溃，报错仅显示 `[unknown]: null` |
 | 2026-12-12 | **M62 v0.1.23 歌单全链路本地化收尾**：删歌（`removeSong`）、改名（`rename`）、一起听选歌器（`asBriefs`/`favorites`）。至此歌单读/写/增/删/改全部本地，不再调用任何酷狗歌单接口 |
 | 2026-12-12 | **M61 v0.1.22 本地化补齐**：v0.1.21 置空后失效的功能在本地重建 —— 加歌（`add_to_playlist_dialog` 走 `asBriefs`/`addSong`）、关注歌手（`LocalFollowRepository`）、收藏专辑（`LocalFavStore`）。三个仓储的 `accountResolver` 统一接 `CloudOutboxRunner.currentAccountId` |
 | 2026-12-12 | **M60 v0.1.21 隐私修复**：审计发现 `uploadPlayHistory`/`reportListenEvent`/`reportPersonalFmAction` 默认开启、登录即上报（违反 R-5）。连同 9 个写用户酷狗数据的接口一起置空，累计 21 个。全部「置空不删」，`kKugouCloudPlaylistSync=true` 可恢复。保留云盘/评论/一起听/已购/视频收藏（功能本身基于酷狗） |
@@ -351,8 +356,10 @@
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.23**：歌单全链路本地化收尾（删歌/改名/一起听选歌）。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.23+29`）与根 `VERSION`（`0.1.23`）已同源。
+- 已发布 **v0.1.24**：结构化日志 + 自动上报（端到端已验证）。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.24+30`）与根 `VERSION`（`0.1.24`）已同源。
+- **日志端点**：`https://chuanyunyunzang.art/xy-logs/ingest`（Token 见服务器 `/opt/xy-logs/env`）。
+- **日志落盘**：`/opt/xy-logs/data/<日期>/<设备哈希>/<时间戳>-<版本>.jsonl.gz`，保留 7 天后由客户端删除本地副本。
 - ✅ **歌单相关已零酷狗接口**：读列表、新建、删除、加歌、删歌、改名、排序、封面（本地不提供封面功能）。
 - **本地存储清单**：`LocalPlaylistRepository`（歌单）、`FavoritesRepository`（红心）、`LocalFollowRepository`（关注歌手）、`LocalFavStore`（专辑等通用收藏），键全部带账号后缀。
 - **总开关**：`lib/core/config/xy_cloud_playlist_policy.dart` 的 `kKugouCloudPlaylistSync`（false = 与酷狗云端数据隔离）。
