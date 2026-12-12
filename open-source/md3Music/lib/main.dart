@@ -39,6 +39,8 @@ import 'modules/update/update_check_service.dart';
 import 'modules/onboarding/onboarding_content.dart'
     show kOnboardingCompletedKey;
 import 'modules/onboarding/user_agreement_page.dart';
+import 'data/repositories/local_fav_store.dart';
+import 'data/repositories/local_follow_repository.dart';
 import 'data/repositories/local_playlist_repository.dart';
 import 'modules/login/login_required_sheet.dart';
 import 'providers/favorites_provider.dart';
@@ -370,6 +372,10 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   //    CloudOutboxRunner.currentAccountId() 本来就是同一口径（kg:<uid> / local:guest），
   //    设计时留好了，只是没接。
   LocalPlaylistRepository.accountResolver = CloudOutboxRunner.currentAccountId;
+  // 关注歌手同样按账号隔离（v0.1.22）
+  LocalFollowRepository.accountResolver = CloudOutboxRunner.currentAccountId;
+  // 专辑收藏等通用本地收藏同样按账号隔离
+  LocalFavStore.accountResolver = CloudOutboxRunner.currentAccountId;
   //
   // ② 登录成功后把游客歌单并入当前账号（自动，不弹窗）。
   KugouApiClient.onLoginSuccess = () async {

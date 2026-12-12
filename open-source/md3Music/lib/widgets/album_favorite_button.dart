@@ -6,6 +6,8 @@ import '../data/models/album.dart';
 import '../data/repositories/collected_playlist_store.dart';
 import '../providers/playlist_collection_notifier.dart';
 import '../services/kugou_api/kugou_api_client.dart';
+import '../core/config/xy_cloud_playlist_policy.dart';
+import '../data/repositories/local_fav_store.dart';
 
 /// 专辑行尾「收藏」按钮（与歌曲行的红心同一套视觉规格）。
 ///
@@ -61,6 +63,17 @@ class _AlbumFavoriteButtonState extends State<AlbumFavoriteButton> {
   }
 
   Future<void> _loadState() async {
+    // [XY] v0.1.22：本地模式下收藏状态以本机为准。
+    if (!kKugouCloudPlaylistSync) {
+      final on = await LocalFavStore.instance.contains('album', widget.album.id);
+      if (!mounted) return;
+      setState(() {
+        // _collected 是 _listId != null 的派生值，这里用哨兵值表达「已收藏」
+        _listId = on ? 'local:album' : null;
+        _loaded = true;
+      });
+      return;
+    }
     final id = await CollectedPlaylistStore.getListId(widget.album.id);
     if (!mounted) return;
     setState(() {
@@ -97,6 +110,21 @@ class _AlbumFavoriteButtonState extends State<AlbumFavoriteButton> {
     final api = KugouApiClient();
     if (!api.isLoggedIn) {
       showToast('请先登录', long: true);
+      return;
+    }
+    // [XY] v0.1.22：专辑收藏存本机（酷狗侧已置空）。
+    if (!kKugouCloudPlaylistSync) {
+      setState(() => _busy = true);
+      try {
+        final nowOn = await LocalFavStore.instance.toggle('album', widget.album.id);
+        if (!mounted) return;
+        setState(() => _listId = nowOn ? 'local:album' : null);
+        showToast(nowOn ? '已收藏专辑' : '已取消收藏');
+      } catch (e) {
+        if (mounted) showToast('操作失败: $e', long: true);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
 

@@ -37,6 +37,8 @@ import 'artist_photo_header.dart';
 import 'artist_scroll_gate.dart';
 import 'artist_song_list_builder.dart';
 import '../../widgets/scroll_aware_app_bar.dart';
+import '../../core/config/xy_cloud_playlist_policy.dart';
+import '../../data/repositories/local_follow_repository.dart';
 
 class ArtistDetailPage extends StatefulWidget {
   final String artistId;
@@ -810,6 +812,24 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
     final wasFollowing = _isFollowing;
     // 乐观更新：先切换 UI 状态
     setState(() => _isFollowing = !wasFollowing);
+
+    // [XY] v0.1.22：关注歌手存在本机（酷狗侧已置空，不再写入）。
+    if (!kKugouCloudPlaylistSync) {
+      try {
+        final nowFollowing =
+            await LocalFollowRepository.instance.toggle(widget.artistId);
+        if (!mounted) return;
+        setState(() => _isFollowing = nowFollowing);
+        showToast(nowFollowing ? '已关注' : '已取消关注');
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isFollowing = wasFollowing);
+        showToast('操作失败: $e', long: true);
+      } finally {
+        if (mounted) setState(() => _isFollowLoading = false);
+      }
+      return;
+    }
 
     try {
       final result = wasFollowing

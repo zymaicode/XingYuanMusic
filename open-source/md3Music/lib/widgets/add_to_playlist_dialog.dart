@@ -7,6 +7,9 @@ import '../services/kugou_api/kugou_models.dart';
 import '../utils/playlist_order_utils.dart';
 import '../utils/playlist_write_payload.dart';
 import 'smart_artwork_image.dart';
+import '../core/config/xy_cloud_playlist_policy.dart';
+import '../data/models/song.dart';
+import '../data/repositories/local_playlist_repository.dart';
 
 /// 「添加到歌单」共享对话框：歌曲列表项菜单与播放页更多菜单共用。
 ///
@@ -138,6 +141,24 @@ Future<void> showAddToPlaylistDialog(
 Future<List<Map<String, dynamic>>?> loadUserPlaylistsSorted(
   KugouApiClient api,
 ) async {
+  // [XY] v0.1.22：歌单来自本地，不再拉酷狗 `/user/playlist`。
+  // 「我喜欢」不在这里出现 —— 收藏走红心机制，不走「添加到歌单」。
+  if (!kKugouCloudPlaylistSync) {
+    final briefs = await LocalPlaylistRepository.instance.asBriefs();
+    final out = <Map<String, dynamic>>[];
+    for (final b in briefs) {
+      if (b.listId == LocalPlaylistRepository.sysFavoriteId) continue;
+      out.add({
+        'name': b.name,
+        'songCount': b.songCount,
+        'coverUrl': b.coverUrl,
+        'listid': b.listId,
+        'specialid': b.id,
+        'type': 0,
+      });
+    }
+    return out;
+  }
   final resp = await api.getUserPlaylist(pagesize: 50);
   if (resp == null) return null;
   final data = resp['data'];
@@ -196,6 +217,21 @@ Future<void> addSongToPlaylist(
 
   if (listid.isEmpty) {
     showToast('歌单ID无效', long: true);
+    return;
+  }
+  // [XY] v0.1.22：本地歌单直接落库，不碰酷狗。
+  if (LocalPlaylistRepository.isLocalId(listid)) {
+    if (song is! Song) {
+      showToast('这首歌暂时无法加入歌单', long: true);
+      return;
+    }
+    final p = await LocalPlaylistRepository.instance.byId(listid);
+    if (p == null) {
+      showToast('歌单不存在（可能已被删除）', long: true);
+      return;
+    }
+    await LocalPlaylistRepository.instance.addSong(listid, song);
+    showToast('已添加到「${p.name}」', long: true);
     return;
   }
 
