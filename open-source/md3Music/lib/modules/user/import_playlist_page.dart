@@ -229,31 +229,67 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     });
   }
 
-  /// 链接导入：add_task(task_type=0, url) → 轮询状态 → 查询结果。
+  /// 链接导入。
+  ///
+  /// ## [XY] v0.1.30：**改走星缘本地，不再调酷狗云端导入**
+  ///
+  /// 原来这里调 `_api.importPlaylistByUrl(url)` —— 那是**酷狗自己的云端导入任务**
+  /// （`operation=add_task, task_type=0`），歌单会进用户的**酷狗账号**。
+  /// 星缘只读本地 `LocalPlaylistRepository`，所以用户看到「导入成功」却在列表里找不到。
+  ///
+  /// 这违反 v0.1.19 定的双向切断口径。现在改成和「智能导入」同一条链路：
+  /// 落雪 `songList` 解析 → `LocalPlaylistRepository.create()` + `addSong()`，全在本地。
   Future<void> _startLinkImport() async {
     final url = _urlController.text.trim();
     if (url.isEmpty) {
       showToast('请输入歌单链接');
       return;
     }
-    if (!_api.isLoggedIn) {
-      showToast('请先登录后再导入');
-      return;
-    }
     setState(() {
       _phase = _ImportPhase.submitting;
-      _statusText = '正在创建导入任务…';
+      _statusText = '正在解析歌单…';
       _errorMsg = null;
     });
 
-    final resp = await _api.importPlaylistByUrl(url);
+    final res = await LinPlaylistImportService.instance.parse(url);
     if (!mounted) return;
-    final taskId = _extractTaskId(resp);
-    if (taskId == null) {
-      _fail(_describeError(resp, '创建导入任务失败'));
+    if (!res.ok || res.playlist == null) {
+      _fail(res.error ?? '解析失败');
       return;
     }
-    await _pollUntilDone(taskId);
+
+    setState(() => _statusText = '正在探测可用音源…');
+    final candidates =
+        await LinPlaylistImportService.instance.probeKugou(res.playlist!.songs);
+    if (!mounted) return;
+    if (candidates.isEmpty) {
+      _fail('解析到 0 首歌曲，无法导入（该歌单可能需要登录原平台）');
+      return;
+    }
+
+    setState(() => _statusText = '正在写入本地歌单…');
+    try {
+      final repo = LocalPlaylistRepository.instance;
+      final pl = await repo.create(
+        res.playlist!.name,
+        description: '从 ${res.playlist!.platform} 歌单「${res.playlist!.name}」导入',
+      );
+      for (final c in candidates) {
+        final song = c.selectedSource == 'kugou'
+            ? c.song.copyWith(sourceTag: null)
+            : c.song;
+        await repo.addSong(pl.id, song);
+      }
+      if (!mounted) return;
+      setState(() {
+        _phase = _ImportPhase.success;
+        _statusText = '已导入 ${candidates.length} 首到「${res.playlist!.name}」';
+      });
+      context.read<PlaylistCollectionNotifier>().notifyChanged();
+      showToast('已导入 ${candidates.length} 首到「${res.playlist!.name}」', long: true);
+    } catch (e) {
+      _fail('写入本地歌单失败: $e');
+    }
   }
 
   /// 选择歌单截图（可多次追加）。
@@ -273,8 +309,17 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     }
   }
 
-  /// 截图导入：逐张 submit_img → add_task(task_type=1) → 轮询状态。
+  /// 截图导入。
+  ///
+  /// ## [XY] v0.1.30：暂停使用
+  ///
+  /// 它和链接导入一样，调的是酷狗云端 `add_task(task_type=1)` —— 结果进酷狗账号，
+  /// 星缘本地看不到。等做到「截图识别后本地建歌单」再开放。
+  /// 代码保留未删（铁律 10），改回来只需去掉这段 return。
   Future<void> _startImageImport() async {
+    showToast('截图导入暂不可用（会写入酷狗账号，星缘看不到）。请用「智能导入」或粘贴链接。', long: true);
+    return;
+    // ignore: dead_code
     if (_images.isEmpty) {
       showToast('请先添加歌单截图');
       return;
