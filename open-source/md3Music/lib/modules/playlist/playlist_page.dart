@@ -325,6 +325,17 @@ class _PlaylistPageState extends State<PlaylistPage> {
           _songs = widget.localSongs!;
           _isLoading = false;
           _error = null;
+          // [XY] v0.1.28：**必须失效显示缓存**。
+          //
+          // ## 这就是「显示 3 首、点进去暂无歌曲」的真正原因
+          //
+          // `_displaySongs` 是带缓存的 getter：首次 build 时 `_songs` 还是空，
+          // 它算出空列表并存进 `_cachedDisplaySongs`。之后这里把 `_songs` 赋成
+          // 3 条，但缓存没失效 —— UI 一直读那份空的旧缓存。
+          //
+          // 埋点能看到 `songsInMemory=3`（数据确实传进来了），
+          // 但页面是空的，正是因为数据到了、缓存没刷。
+          _invalidateDisplaySongs();
         });
       return;
     }
@@ -349,6 +360,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
           // 兜底：清掉之前网络失败留下的错误文案（dio 失败通常比
           // SharedPreferences 快，会先写 _error 覆盖 UI）
           _error = null;
+          // [XY] v0.1.28：同 localSongs 分支，赋完 _songs 必须失效显示缓存
+          _invalidateDisplaySongs();
         });
       }
     } catch (_) {

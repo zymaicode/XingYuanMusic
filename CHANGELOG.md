@@ -7,6 +7,27 @@
 
 ---
 
+## v0.1.28
+
+- 修：**歌单显示 N 首、点进去「暂无歌曲」**（v0.1.27 没修对，这次是真正的根因）。
+
+  埋点证明数据是通的：`playlist.open` 记到 `listCount=3, songsInMemory=3`，
+  说明 3 首歌确实传进了详情页。问题在**渲染层**：
+
+  ```dart
+  // 页面首次 build 时 _songs 还是空 → _displaySongs 算出空列表并缓存
+  // 之后 localSongs 赋了 3 条，但缓存没失效 → UI 一直读旧的空列表
+  setState(() {
+    _songs = widget.localSongs!;
+    _isLoading = false;
+    _error = null;
+    // 缺了 _invalidateDisplaySongs()
+  });
+  ```
+
+  已给 `localSongs` 分支和 `_loadCachedSongs` 分支补上失效调用。
+  现在文件里全部 4 处 `_songs =` 赋值（169 / 325 / 358 / 1333）都紧跟失效。
+
 ## v0.1.27
 
 ### 修
