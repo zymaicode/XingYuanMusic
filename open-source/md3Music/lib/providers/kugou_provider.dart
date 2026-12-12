@@ -1446,19 +1446,31 @@ class KugouProvider extends ChangeNotifier {
     }
     if (albumIdsToFetch.isEmpty) return;
 
-    // 并发获取专辑信息（限制并发数避免请求过多）
+    // [XY] v0.1.26：**真的**限制并发（之前注释这么写、代码却是全量并发）。
+    //
+    // ## 为什么必须限流
+    //
+    // 诊断日志实测：私人 FM 场景一分钟内打了 50 次 `/album/detail`。
+    // 原因就是这个 `Future.wait(futures)` —— 列表里每首没有 albumName 的歌
+    // 都会发起一个专辑详情请求，50 首歌 = 50 个并发请求同时出去。
+    //
+    // 后果：占满连接池、拖慢同期所有请求、上游限流风险，而收益只是补一个专辑名。
+    const maxConcurrent = 3;
     final albumNameCache = <String, String>{};
-    final futures = albumIdsToFetch.map((albumId) async {
-      try {
-        final detail = await _apiClient.getAlbumDetail(albumId);
-        if (detail != null && detail.name.isNotEmpty) {
-          albumNameCache[albumId] = detail.name;
+    final ids = albumIdsToFetch.toList();
+    for (var i = 0; i < ids.length; i += maxConcurrent) {
+      final batch = ids.skip(i).take(maxConcurrent);
+      await Future.wait(batch.map((albumId) async {
+        try {
+          final detail = await _apiClient.getAlbumDetail(albumId);
+          if (detail != null && detail.name.isNotEmpty) {
+            albumNameCache[albumId] = detail.name;
+          }
+        } catch (_) {
+          // 获取失败不影响其他歌曲
         }
-      } catch (_) {
-        // 获取失败不影响其他歌曲
-      }
-    });
-    await Future.wait(futures);
+      }));
+    }
 
     if (albumNameCache.isEmpty) return;
 

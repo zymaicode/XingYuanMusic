@@ -9,6 +9,7 @@ import '../utils/playlist_write_payload.dart';
 import 'smart_artwork_image.dart';
 import '../core/config/xy_cloud_playlist_policy.dart';
 import '../data/models/song.dart';
+import '../core/services/xy_event.dart';
 import '../data/repositories/local_playlist_repository.dart';
 
 /// 「添加到歌单」共享对话框：歌曲列表项菜单与播放页更多菜单共用。
@@ -222,15 +223,39 @@ Future<void> addSongToPlaylist(
   // [XY] v0.1.22：本地歌单直接落库，不碰酷狗。
   if (LocalPlaylistRepository.isLocalId(listid)) {
     if (song is! Song) {
+      // [XY] v0.1.26：埋点 —— 类型不符是最容易静默失败的路径
+      XyEvent.log('playlist.add', {
+        'listid': listid,
+        'ok': false,
+        'reason': 'not-song:' + song.runtimeType.toString(),
+      });
       showToast('这首歌暂时无法加入歌单', long: true);
       return;
     }
     final p = await LocalPlaylistRepository.instance.byId(listid);
     if (p == null) {
+      XyEvent.log('playlist.add', {
+        'listid': listid,
+        'song': song.id.length > 8 ? song.id.substring(0, 8) : song.id,
+        'ok': false,
+        'reason': 'playlist-not-found',
+      });
       showToast('歌单不存在（可能已被删除）', long: true);
       return;
     }
+    final before = p.songs.length;
     await LocalPlaylistRepository.instance.addSong(listid, song);
+    // 回读一次确认真的落库了（addSong 内部有去重，可能没变）
+    final after = await LocalPlaylistRepository.instance.byId(listid);
+    XyEvent.log('playlist.add', {
+      'listid': listid,
+      'song': song.id.length > 8 ? song.id.substring(0, 8) : song.id,
+      'src': song.sourceTag ?? 'kugou',
+      'ok': true,
+      'before': before,
+      'after': after?.songs.length ?? -1,
+      'count': after?.songCount ?? -1,
+    });
     showToast('已添加到「${p.name}」', long: true);
     return;
   }

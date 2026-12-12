@@ -46,6 +46,7 @@ import 'widgets/offline_banner.dart';
 import '../../widgets/scroll_aware_app_bar.dart';
 import '../login/login_required_sheet.dart';
 import '../../core/config/xy_cloud_playlist_policy.dart';
+import '../../core/services/xy_event.dart';
 import '../../data/repositories/local_playlist_repository.dart';
 import '../../data/models/song.dart';
 
@@ -220,6 +221,30 @@ class _FavoritesPageState extends State<FavoritesPage>
   /// 从本地缓存读取上次同步的歌单/专辑/歌手与同步时间，立即渲染。
   /// 不抛异常；任何失败都视为无缓存。
   Future<void> _loadCachedData() async {
+    // [XY] v0.1.26：本地模式下**不加载云端歌单缓存**。
+    //
+    // ## 为什么（真机症状：列表显示 N 首、点进去是空）
+    //
+    // `FavoriteListsCache` 缓存的是**酷狗云端歌单**（id 是酷狗 listid）。
+    // 本地模式下 `_loadPlaylists()` 会用本地歌单覆盖它 —— 但如果本地加载慢一步、
+    // 或失败，界面就会停留在缓存上：数量是真的（云端快照），点进去 `isLocalId`
+    // 为 false → 走云端加载 → 被 API 门拦断 → 空列表。
+    //
+    // 专辑/歌手缓存仍然加载（它们还没本地化）。
+    if (!kKugouCloudPlaylistSync) {
+      try {
+        final cachedAlbums = await FavoriteListsCache.readAlbums();
+        final cachedArtists = await FavoriteListsCache.readArtists();
+        if (!mounted) return;
+        if (cachedAlbums.isNotEmpty || cachedArtists.isNotEmpty) {
+          setState(() {
+            _albums = cachedAlbums;
+            _artists = cachedArtists;
+          });
+        }
+      } catch (_) {}
+      return;
+    }
     try {
       final cachedPlaylists = await FavoriteListsCache.readPlaylists();
       final cachedAlbums = await FavoriteListsCache.readAlbums();
@@ -1736,6 +1761,15 @@ class _FavoritesPageState extends State<FavoritesPage>
               localSongs = p?.songs;
               if (!mounted) return;
             }
+            // [XY] v0.1.26：埋点 —— 定位「列表显示 N 首、点进去是空」的问题。
+            // listCount 是列表上显示的数量，songsInMemory 是真正传给详情页的数组长度，
+            // 两者不一致就说明数据源不是同一个（缓存污染 / 序列化丢失）。
+            XyEvent.log('playlist.open', {
+              'listid': playlist.listId,
+              'isLocal': LocalPlaylistRepository.isLocalId(playlist.listId),
+              'listCount': playlist.songCount,
+              'songsInMemory': localSongs?.length ?? -1,
+            });
             AdaptiveNav.openDetail(
               context,
               (_) => PlaylistPage(
