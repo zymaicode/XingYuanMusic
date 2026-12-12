@@ -18,6 +18,7 @@ import '../../services/kugou_api/kugou_models.dart';
 // [Luolin] 智能导入（T-030/T-031）：第三方歌单链接 → WebView解析 → 本地混合歌单
 import '../../data/models/song.dart';
 import '../../data/repositories/local_playlist_repository.dart';
+import '../../core/services/xy_event.dart';
 import '../../services/lin/lin_playlist_import_service.dart';
 import '../../providers/playlist_collection_notifier.dart';
 
@@ -507,7 +508,19 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
   /// 导入到新的本地混合歌单。
   Future<void> _importLin() async {
     final imported = _imported;
-    if (imported == null || _importCandidates.isEmpty) return;
+    // [XY] v0.1.29：**不能静默 return**。
+    //
+    // 原来这里直接 return，用户点了「导入」什么反馈都没有，
+    // 而解析阶段已经显示过「成功」（有歌单名/封面），于是用户以为导入成功了。
+    if (imported == null) {
+      showToast('还没有解析结果，请先粘贴分享链接并解析', long: true);
+      return;
+    }
+    if (_importCandidates.isEmpty) {
+      showToast('该歌单解析到 0 首歌曲，无法导入（可能需要登录该平台）', long: true);
+      XyEvent.log('import.empty', {'plat': imported.platform, 'name': imported.name});
+      return;
+    }
     final name = _linListNameController.text.trim().isEmpty ? imported.name : _linListNameController.text.trim();
     setState(() => _linImporting = true);
     try {

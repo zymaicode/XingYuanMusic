@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/services/xy_event.dart';
 import '../../data/models/song.dart';
 import '../kugou_api/kugou_api_client.dart';
 import 'lin_runtime.dart';
@@ -93,6 +94,25 @@ class LinPlaylistImportService {
       final data = res['data'];
       if (data is! Map) return const LinPlaylistImportResult.fail('返回数据格式异常');
       final rawList = (data['list'] as List?) ?? const [];
+      // [XY] v0.1.29：埋点 —— 记录落雪返回的真实结构。
+      //
+      // ## 为什么需要
+      //
+      // 用户报「导入 QQ 音乐歌单显示成功，但列表里没有」。实测链路是：
+      // `data['info']` 有歌单名（所以判定解析成功）→ `data['list']` 为空
+      // → 候选空 → 导入静默返回。日志里完全没有迹象。
+      //
+      // 这里把 data 的 key 与 list 长度都记下来，下次就能判断是
+      // 「落雪返回了空 list」还是「字段名变了（比如 songs 而不是 list）」。
+      XyEvent.log('import.parse', {
+        'plat': platform,
+        'ok': true,
+        'keys': (data.keys.map((k) => k.toString()).join(',')).length > 120
+            ? '${data.keys.map((k) => k.toString()).join(',').substring(0, 120)}…'
+            : data.keys.map((k) => k.toString()).join(','),
+        'raw': rawList.length,
+        'hasInfo': data['info'] is Map,
+      });
       final songs = <Song>[];
       for (final item in rawList) {
         if (item is! Map) continue;
@@ -111,6 +131,15 @@ class LinPlaylistImportService {
       final info = data['info'];
       final name = (info is Map ? (info['name'] ?? info['title']) : null)?.toString() ?? '导入歌单';
       debugPrint('[LinImport] $platform/$id => $name ${songs.length} 首');
+      // [XY] v0.1.29：解析到 0 首就是**失败**，不能返回 ok。
+      //
+      // 原来不管列表空不空都返回 ok（因为 info 有歌单名），于是 UI 显示
+      // 「解析成功」、点导入又静默 return —— 用户看到的就是「成功了但没歌单」。
+      if (songs.isEmpty) {
+        return LinPlaylistImportResult.fail(
+          '解析到 0 首歌曲（该平台歌单可能需要登录，或接口返回结构变化）',
+        );
+      }
       return LinPlaylistImportResult.ok(ImportedPlaylist(
         platform: platform, id: id, name: name,
         author: info is Map ? info['author']?.toString() : null,
@@ -123,33 +152,71 @@ class LinPlaylistImportService {
     }
   }
 
+  /// 逐首探测酷狗有无同源。
+  ///
+  /// ## v0.1.29：从「串行 + 150ms 延迟」改成「限流并发」
+  ///
+  /// 原实现是 `for` 循环里 `await search` 再 `Future.delayed(150ms)`：
+  /// 50 首的歌单至少要 7.5 秒纯等待，加上每首搜索本身约 250ms，
+  /// 实测一次导入让播放请求的 totalMs 涨到 48 秒（日志实证）。
+  ///
+  /// 现在 4 路并发 + 全程只保留一次性的小间隔，50 首约 4~5 秒。
+  /// 并发上限定 4：与候选池抢答一致，再多容易触发源站限流。
   Future<List<ImportCandidate>> probeKugou(List<Song> songs) async {
-    final out = <ImportCandidate>[];
+    if (songs.isEmpty) return const [];
     final api = KugouApiClient();
-    for (final song in songs) {
+    final out = List<ImportCandidate?>.filled(songs.length, null);
+    final sw = Stopwatch()..start();
+    const concurrency = 4;
+
+    Future<void> probeOne(int i) async {
+      final song = songs[i];
       var hasKugou = false;
       try {
         final keyword = '${song.title} ${song.artist}'.trim();
-        final res = await api.search(keyword, page: 1, pagesize: 5).timeout(_timeout);
+        final res =
+            await api.search(keyword, page: 1, pagesize: 5).timeout(_timeout);
         final list = res?.songs ?? const [];
-        String norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[\s\p{P}\p{S}]', unicode: true), '');
+        String norm(String s) => s
+            .toLowerCase()
+            .replaceAll(RegExp(r'[\s\p{P}\p{S}]', unicode: true), '');
         final tt = norm(song.displayName);
         final ta = norm(song.artist);
         for (final k in list) {
           final kt = norm(k.songName ?? '');
           final ka = norm(k.artistName ?? '');
-          final titleClose = kt == tt || (tt.isNotEmpty && kt.contains(tt)) || (kt.isNotEmpty && tt.contains(kt));
-          final artistClose = ta.isEmpty || ka.isEmpty || ka.contains(ta) || ta.contains(ka);
-          if (titleClose && artistClose) { hasKugou = true; break; }
+          final titleClose = kt == tt ||
+              (tt.isNotEmpty && kt.contains(tt)) ||
+              (kt.isNotEmpty && tt.contains(kt));
+          final artistClose =
+              ta.isEmpty || ka.isEmpty || ka.contains(ta) || ta.contains(ka);
+          if (titleClose && artistClose) {
+            hasKugou = true;
+            break;
+          }
         }
       } catch (e) {
         debugPrint('[LinImport] 酷狗探测失败 ${song.id}: $e');
       }
-      out.add(ImportCandidate(song, hasKugou));
-      await Future.delayed(const Duration(milliseconds: 150));
+      out[i] = ImportCandidate(song, hasKugou);
     }
-    debugPrint('[LinImport] 酷狗探测 ${out.length} 首，有源 ${out.where((c) => c.hasKugou).length} 首');
-    return out;
+
+    for (var i = 0; i < songs.length; i += concurrency) {
+      final batch = <Future<void>>[];
+      for (var j = i; j < i + concurrency && j < songs.length; j++) {
+        batch.add(probeOne(j));
+      }
+      await Future.wait(batch);
+    }
+    sw.stop();
+    final result = out.whereType<ImportCandidate>().toList();
+    debugPrint('[LinImport] 酷狗探测 ${result.length} 首，有源 ${result.where((c) => c.hasKugou).length} 首，耗时 ${sw.elapsedMilliseconds}ms');
+    XyEvent.log('import.probe', {
+      'n': result.length,
+      'hit': result.where((c) => c.hasKugou).length,
+      'ms': sw.elapsedMilliseconds,
+    });
+    return result;
   }
 
   static Duration _parseInterval(dynamic v) {
