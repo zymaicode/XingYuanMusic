@@ -176,6 +176,10 @@ class _FavoritesPageState extends State<FavoritesPage>
       final notifier = context.read<PlaylistCollectionNotifier>();
       _playlistCollectionNotifier = notifier;
       notifier.addListener(_onCollectionChanged);
+      // [XY] v0.1.20：「我喜欢」的曲目数来自收藏，红心一变列表要跟着更新。
+      final favorites = context.read<FavoritesProvider>();
+      _favoritesProvider = favorites;
+      favorites.addListener(_onFavoritesChanged);
     });
   }
 
@@ -205,6 +209,8 @@ class _FavoritesPageState extends State<FavoritesPage>
     _previewTimer?.cancel();
     _playlistCollectionNotifier?.removeListener(_onCollectionChanged);
     _playlistCollectionNotifier = null;
+    _favoritesProvider?.removeListener(_onFavoritesChanged);
+    _favoritesProvider = null;
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _scrollController.dispose();
@@ -250,6 +256,15 @@ class _FavoritesPageState extends State<FavoritesPage>
     } catch (_) {
       // 缓存读取失败，忽略
     }
+  }
+
+  FavoritesProvider? _favoritesProvider;
+
+  /// 红心增删后刷新歌单列表（「我喜欢」的曲目数变了）。
+  void _onFavoritesChanged() {
+    if (!mounted || _reorderingGroup != 0) return;
+    // ignore: discarded_futures
+    _loadPlaylists(forceNoCache: true, showLoading: false);
   }
 
   void _onCollectionChanged() {
@@ -1713,7 +1728,10 @@ class _FavoritesPageState extends State<FavoritesPage>
             // `PlaylistPage` 有 `localSongs` 分支会完全跳过云端加载（T-093 现成的路）。
             // 这样详情页、播放、下载全走本地数据，一次也不碰酷狗歌单接口。
             List<Song>? localSongs;
-            if (LocalPlaylistRepository.isLocalId(playlist.listId)) {
+            if (playlist.listId == LocalPlaylistRepository.sysFavoriteId) {
+              // [XY] v0.1.20：「我喜欢」是虚拟歌单，歌在 FavoritesProvider 里
+              localSongs = context.read<FavoritesProvider>().favorites;
+            } else if (LocalPlaylistRepository.isLocalId(playlist.listId)) {
               final p = await LocalPlaylistRepository.instance.byId(playlist.listId);
               localSongs = p?.songs;
               if (!mounted) return;

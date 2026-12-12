@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/playlist.dart';
+import 'favorites_repository.dart';
 import '../models/song.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
 import '../../services/kugou_api/kugou_models.dart';
@@ -272,9 +273,24 @@ class LocalPlaylistRepository {
   /// 以 `local:` 开头 → 本地；其余 → 老数据（酷狗云，只在导入完成前可能见到）。
   Future<List<KugouPlaylistBrief>> asBriefs() async {
     final all = await loadAll();
-    return List<KugouPlaylistBrief>.unmodifiable(
-      all.map(_toBrief),
+    final briefs = all.map(_toBrief).toList();
+    // [XY] v0.1.20：「我喜欢」是**虚拟歌单** —— 列表里给个入口，
+    // 但歌不在本地歌单库，而是由 `FavoritesRepository`（按账号隔离的收藏键）当唯一真值。
+    //
+    // 为什么不把红心同时写进本地歌单：那会变成两处存同一批歌，删一边另一边不动，
+    // 早晚不一致。这里只借「歌单」这个壳做入口，内容在打开时现取。
+    final favorites = await FavoritesRepository().getFavorites();
+    briefs.insert(
+      0,
+      KugouPlaylistBrief(
+        id: sysFavoriteId,
+        name: '我喜欢',
+        songCount: favorites.length,
+        listId: sysFavoriteId,
+        sort: -1,
+      ),
     );
+    return List<KugouPlaylistBrief>.unmodifiable(briefs);
   }
 
   static KugouPlaylistBrief _toBrief(Playlist p) {
@@ -301,7 +317,8 @@ class LocalPlaylistRepository {
   }
 
   /// 该 id 是否是本地歌单（详情页据此决定数据源）。
-  static bool isLocalId(String id) => id.startsWith('local:');
+  static bool isLocalId(String id) =>
+      id.startsWith('local:') || id == sysFavoriteId;
 
   // ===== [XY] v0.1.18 从酷狗云端一次性导入 =====
 

@@ -3045,6 +3045,11 @@ class KugouApiClient {
     int? playtime,
     bool isOverplay = false,
   }) {
+    // [XY] v0.1.21：FM 行为属用户行为数据，置空不外发（保留代码）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('reportPersonalFmAction（FM 行为上报）');
+      return Future<List<KugouSongDetail>?>.value(null);
+    }
     return getPersonalFm(
       mode: mode,
       songPoolId: songPoolId,
@@ -3361,6 +3366,11 @@ class KugouApiClient {
   }
 
   Future<Map<String, dynamic>?> followArtist(String artistId) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— followArtist（关注歌手） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('followArtist（关注歌手）');
+      return null;
+    }
     return await _post(
       KugouEndpoints.artistFollow,
       queryParameters: {'id': artistId},
@@ -3369,6 +3379,11 @@ class KugouApiClient {
   }
 
   Future<Map<String, dynamic>?> unfollowArtist(String artistId) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— unfollowArtist（取消关注歌手） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('unfollowArtist（取消关注歌手）');
+      return null;
+    }
     return await _post(
       KugouEndpoints.artistUnfollow,
       queryParameters: {'id': artistId},
@@ -4228,6 +4243,11 @@ class KugouApiClient {
     String? memo,
     String? tags,
   }) {
+    // [XY] v0.1.21：不改用户酷狗账号资料（保留代码，将来需要时再放开）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('updateUserProfile（改酷狗资料）');
+      return Future<Map<String, dynamic>?>.value(null);
+    }
     final data = <String, dynamic>{
       'nickname': ?nickname,
       'sex': ?sex,
@@ -4260,6 +4280,11 @@ class KugouApiClient {
   /// 未登录 / 业务失败（error_code!=0，如 20010 未登录）返回 null。
   /// noCache：偏好按账号隔离，避免 apicache 命中上一账号（缓存 key 不含 token）。
   Future<KugouUserPreference?> getUserPreference() async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— updateUserAvatar（改酷狗头像） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('updateUserAvatar（改酷狗头像）');
+      return null;
+    }
     final json = await _getAllowNonOk(
       KugouEndpoints.userPreference,
       noCache: true,
@@ -4287,6 +4312,11 @@ class KugouApiClient {
     String? style,
     String? songLang,
   }) {
+    // [XY] v0.1.21：不改用户酷狗偏好（保留代码）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('updateUserPreference（改酷狗偏好）');
+      return Future<Map<String, dynamic>?>.value(null);
+    }
     final data = <String, dynamic>{
       'mode': ?mode,
       'gender': ?gender,
@@ -4739,6 +4769,11 @@ class KugouApiClient {
     int? playCount,
     int? ot,
   }) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— uploadPlayHistory（播放历史上传） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('uploadPlayHistory（播放历史上传）');
+      return null;
+    }
     final params = <String, dynamic>{
       'mxid': mxid,
       'time': ot ?? DateTime.now().millisecondsSinceEpoch ~/ 1000, // 秒级时间戳
@@ -4772,6 +4807,11 @@ class KugouApiClient {
     int? screenWidth,
     int? screenHeight,
   }) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— reportListenEvent（听歌事件上报） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('reportListenEvent（听歌事件上报）');
+      return null;
+    }
     final params = <String, dynamic>{
       'event': event,
       'mixsongid': mixsongid,
@@ -4875,6 +4915,11 @@ class KugouApiClient {
     required String artistId,
     required String albumId,
   }) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— collectAlbum（收藏专辑） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('collectAlbum（收藏专辑）');
+      return null;
+    }
     final params = <String, dynamic>{
       'name': name,
       'type': 1,
@@ -4985,6 +5030,14 @@ class KugouApiClient {
     track_order.PlaylistTrackOrder original,
     List<Song> reordered,
   ) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— savePlaylistTrackOrder（改歌单排序） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('savePlaylistTrackOrder（改歌单排序）');
+      // 返回类型非空，用异常告知调用方「本机不写云端顺序」；调用方均已 catch。
+      return Future<track_order.PlaylistTrackOrder>.error(
+        StateError('歌单顺序只存本地，不上传酷狗'),
+      );
+    }
     final payload = track_order.buildPlaylistTrackOrder(
       original.songs,
       reordered,
@@ -5029,6 +5082,11 @@ class KugouApiClient {
     String data, {
     int totalVer = 0,
   }) async {
+    // [XY] v0.1.21：歌单排序是星缘自己的事，不写酷狗（保留代码）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('sortPlaylists（改歌单排序）');
+      return null;
+    }
     final result = await _get(
       KugouEndpoints.playlistSort,
       queryParameters: {'total_ver': totalVer, 'data': data},
@@ -5052,6 +5110,11 @@ class KugouApiClient {
     int totalVer = 0,
     int type = 0,
   }) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— setPlaylistCover（改歌单封面） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('setPlaylistCover（改歌单封面）');
+      return null;
+    }
     return await _get(
       KugouEndpoints.playlistPic,
       queryParameters: {'total_ver': totalVer, 'type': type, 'data': data},
@@ -5069,6 +5132,11 @@ class KugouApiClient {
     String type = 'custom',
     String extendName = '.jpg',
   }) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— uploadPlaylistCover（上传封面） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('uploadPlaylistCover（上传封面）');
+      return null;
+    }
     return await _post(
       KugouEndpoints.playlistPicUpload,
       data: {'file': filePath, 'type': type, 'extendName': extendName},
@@ -5095,6 +5163,11 @@ class KugouApiClient {
     String? pic,
     bool? isPri,
   }) async {
+    // [XY] v0.1.21：星缘的数据不出本机 —— updatePlaylistInfo（改歌单信息） 置空（保留代码，将来可复用）。
+    if (!kKugouCloudPlaylistSync) {
+      logKugouPlaylistBlocked('updatePlaylistInfo（改歌单信息）');
+      return null;
+    }
     final params = <String, dynamic>{
       'listid': listid,
       'total_ver': totalVer,
