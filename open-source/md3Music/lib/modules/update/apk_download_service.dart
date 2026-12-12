@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'apk_mirror.dart';
+import '../../core/services/xy_event.dart';
 import 'apk_route.dart';
 import 'update_route_mode.dart';
 import 'route_scoreboard.dart';
@@ -118,6 +119,18 @@ class ApkDownloadService {
     onLog?.call('[XyUpdate] 开始下载 ' + totalBytes.toString() + 'B，模式=' +
         (mode == UpdateRouteMode.direct ? '直链' : '镜像加速') +
         '，候选线路=' + routes.map((r) => r.label).join('/'));
+    // [XY] v0.1.27：下载全链路埋点（用户点名要的）
+    XyEvent.log('update.start', {
+      'mode': mode == UpdateRouteMode.direct ? 'direct' : 'mirror',
+      'bytes': totalBytes,
+      'routes': routes.length,
+      'segments': segmentCount,
+      'concurrency': maxConcurrentSegments,
+      'smart': kSmartRouteSelection,
+    });
+
+    // 全链路计时（给 update.done 算总吞吐）
+    final totalSw = Stopwatch()..start();
 
     final segments = _planSegments(totalBytes);
     final parts = <File>[];
@@ -176,6 +189,11 @@ class ApkDownloadService {
         // 单流只发一个请求，不依赖 Range，对代理/反代最友好。
         // 代价是不能并发，但只要线路本身够快，比「分段反复失败重下整包」快得多。
         onLog?.call('[XyUpdate] ' + e.toString() + '，降级为单流下载');
+        XyEvent.log('update.degrade', {
+          'reason': 'range-unsupported',
+          'route': e.routeLabel,
+          'bytes': totalBytes,
+        });
         for (final p in parts) {
           try {
             if (await p.exists()) await p.delete();
@@ -203,6 +221,13 @@ class ApkDownloadService {
         );
       }
       onLog?.call('[XyUpdate] 下载完成，最终评分: ' + scoreboard.describe(routes));
+      XyEvent.log('update.done', {
+        'bytes': totalBytes,
+        'ms': totalSw.elapsedMilliseconds,
+        'kbps': totalSw.elapsedMilliseconds > 0
+            ? ((totalBytes / 1024) / (totalSw.elapsedMilliseconds / 1000)).round()
+            : 0,
+      });
       await _concat(parts, destPath);
       // [XY] v0.1.5：**只有拼接成功才删分段**。失败时保留 .partN，
       // 下次进入同一版本会从这里接着下（这就是断点续传的落点）。
@@ -440,6 +465,19 @@ class ApkDownloadService {
         // 能被下一段立刻利用的关键。用**网络字节数**（written）而不是总写入量，
         // 因为续传的 existing 那部分不是这次的功劳。
         scoreboard.recordSuccess(source.id, written, sw.elapsedMilliseconds);
+        // 吞吐是判断「线路到底多快」的唯一硬指标（KB/s）
+        final kbps = sw.elapsedMilliseconds > 0
+            ? (written / 1024) / (sw.elapsedMilliseconds / 1000)
+            : 0.0;
+        XyEvent.log('update.segment', {
+          'idx': startIndex,
+          'route': source.label,
+          'kb': (written / 1024).round(),
+          'ms': sw.elapsedMilliseconds,
+          'kbps': kbps.round(),
+          'single': allowSingleStream,
+          'attempt': attempt + 1,
+        });
         onLog?.call('[XyUpdate] 段 ' +
             startIndex.toString() +
             ' 完成，线路=' +
@@ -455,6 +493,15 @@ class ApkDownloadService {
         lastError = e;
         // 线路失败要扣分（不是清零）：一次超时不代表这条线废了，但确实该让位
         scoreboard.recordFailure(source.id);
+        XyEvent.log('update.segmentFail', {
+          'idx': startIndex,
+          'route': source.label,
+          'attempt': attempt + 1,
+          'errType': e.runtimeType.toString(),
+          'err': e.toString().length > 160
+              ? '${e.toString().substring(0, 160)}…'
+              : e.toString(),
+        });
         onLog?.call('[XyUpdate] 段 ' +
             startIndex.toString() +
             ' 第 ' +

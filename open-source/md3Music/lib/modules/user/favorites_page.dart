@@ -47,6 +47,7 @@ import '../../widgets/scroll_aware_app_bar.dart';
 import '../login/login_required_sheet.dart';
 import '../../core/config/xy_cloud_playlist_policy.dart';
 import '../../core/services/xy_event.dart';
+import '../../data/repositories/favorites_repository.dart';
 import '../../data/repositories/local_playlist_repository.dart';
 import '../../data/models/song.dart';
 
@@ -1754,8 +1755,22 @@ class _FavoritesPageState extends State<FavoritesPage>
             // 这样详情页、播放、下载全走本地数据，一次也不碰酷狗歌单接口。
             List<Song>? localSongs;
             if (playlist.listId == LocalPlaylistRepository.sysFavoriteId) {
-              // [XY] v0.1.20：「我喜欢」是虚拟歌单，歌在 FavoritesProvider 里
-              localSongs = context.read<FavoritesProvider>().favorites;
+              // [XY] v0.1.27：**用磁盘真值，不用内存列表**。
+              //
+              // ## 真机症状（日志实证）
+              //
+              // ```
+              // listCount=1, songsInMemory=0   ← 显示 1 首、点进去 0 首
+              // listCount=2, songsInMemory=1
+              // ```
+              //
+              // 列表页的 `songCount` 来自 `FavoritesRepository.getFavorites()`（读盘），
+              // 详情页原来读 `FavoritesProvider.favorites`（内存），两者差一条 ——
+              // 内存列表在某些时序下会比磁盘慢一步（收藏写入与 notify 的竞态）。
+              //
+              // 既然列表用的是磁盘，详情也用磁盘，两边必然一致。
+              // 内存那份仍用于红心状态（`isFavorite`），不影响这里。
+              localSongs = await FavoritesRepository().getFavorites();
             } else if (LocalPlaylistRepository.isLocalId(playlist.listId)) {
               final p = await LocalPlaylistRepository.instance.byId(playlist.listId);
               localSongs = p?.songs;

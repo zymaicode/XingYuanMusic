@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/services/xy_event.dart';
 import '../models/playlist.dart';
 import 'favorites_repository.dart';
 import '../models/song.dart';
@@ -128,6 +129,17 @@ class LocalPlaylistRepository {
 
   /// 新建本地混合歌单。id 用时间戳保证唯一。
   Future<Playlist> create(String name, {String? description}) async {
+    final sw = Stopwatch()..start();
+    final p = await _create(name, description: description);
+    XyEvent.log('playlist.create', {
+      'id': p.id,
+      'ms': sw.elapsedMilliseconds,
+      'total': p.songCount,
+    });
+    return p;
+  }
+
+  Future<Playlist> _create(String name, {String? description}) async {
     final list = await _fullList();
     final p = Playlist(
       id: 'local:${DateTime.now().microsecondsSinceEpoch}',
@@ -142,12 +154,14 @@ class LocalPlaylistRepository {
   }
 
   Future<void> rename(String id, String newName) async {
+    XyEvent.log('playlist.rename', {'id': id});
     final list = await _fullList();
     _cache = list.map((p) => p.id == id ? p.copyWith(name: newName) : p).toList();
     await _persist();
   }
 
   Future<void> delete(String id) async {
+    XyEvent.log('playlist.delete', {'id': id});
     final list = await _fullList();
     _cache = list.where((p) => p.id != id).toList();
     await _persist();
@@ -169,6 +183,10 @@ class LocalPlaylistRepository {
   }
 
   Future<void> removeSong(String playlistId, Song song) async {
+    XyEvent.log('playlist.remove', {
+      'id': playlistId,
+      'song': song.id.length > 8 ? song.id.substring(0, 8) : song.id,
+    });
     final list = await _fullList();
     _cache = list.map((p) {
       if (p.id != playlistId) return p;

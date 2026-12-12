@@ -13,6 +13,7 @@ import '../core/services/listening_grade_service.dart';
 import '../services/kugou_api/kugou_api_client.dart';
 import '../services/xy_bridge/xy_diag.dart'; // [XY] v0.1.1 关键静默失败留痕
 import '../services/xy_bridge/xy_search_bridge.dart';
+import '../core/services/xy_event.dart';
 import '../services/xy_bridge/xy_search_cache.dart'; // [XY] 落雪搜索桥
 import '../services/kugou_api/lyric_lookup_result.dart';
 import '../services/kugou_api/kugou_models.dart';
@@ -786,6 +787,11 @@ class KugouProvider extends ChangeNotifier {
         // [XY] 歌曲搜索走落雪源（多源聚合 + 去重）；失败回落酷狗
         // [XY] 先查磁盘缓存（跨会话，7 天有效）
         final diskCached = await XySearchCache.instance.get(keywords, type);
+        XyEvent.log('search.cache', {
+          'hit': diskCached != null && diskCached.isNotEmpty,
+          'n': diskCached?.length ?? 0,
+          'type': type,
+        });
         if (diskCached != null && diskCached.isNotEmpty) {
           if (kDebugMode) {
             debugPrint(

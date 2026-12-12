@@ -7,6 +7,47 @@
 
 ---
 
+## v0.1.27
+
+### 修
+
+- **「我喜欢」显示 N 首、点进去 N-1 首**。
+
+  日志实证（`playlist.open` 事件）：
+  ```
+  listCount=1, songsInMemory=0    ← 显示 1 首、点进去 0 首
+  listCount=2, songsInMemory=1
+  listCount=3, songsInMemory=2
+  ```
+  列表页的数量来自 `FavoritesRepository`（读盘），详情页原来读 `FavoritesProvider.favorites`（内存），
+  两者差一条。现在详情页也用磁盘真值，两边必然一致。
+
+### 埋点（一次性铺开，不等出问题再补）
+
+- **更新下载全链路**：`update.start` / `update.probe` / `update.segment` / `update.segmentFail` /
+  `update.degrade` / `update.done`。每条都带**吞吐 KB/s** —— 这是判断线路快慢的唯一硬指标。
+  降级单流会单独记 `update.degrade`，下次你测代理就能确认是不是触发了。
+
+- **歌单 CRUD**：`playlist.create` / `rename` / `delete` / `remove` / `add` / `open`。
+  `add` 与 `open` 都记数量，两者对比即可发现「数量与内容不一致」。
+
+- **首屏加载**：`home.load`，带**分项耗时**（`playlistMs` / `rankMs` / `dailyMs`）——
+  能直接看出是哪个接口拖慢首屏，而不是只知道「首屏慢」。
+
+- **搜索缓存**：`search.cache`（命中与否 + 条数）。
+
+- **网络**：搜索类接口额外记关键词摘要（`长度:hash前6位`，**不记原文**，符合 R-5），
+  用于区分「同一个词被反复搜」和「不同词各搜一次」。
+
+### 构建提速
+
+- `org.gradle.parallel` / `caching` / `configureondemand` 打开。
+  实测 Gradle 任务 **245.5s → 185.9s（快 24%）**。
+  之前 16 核机器上 Gradle 是单线程跑的。
+
+- Kotlin 增量编译**保持关闭**：实测在 Windows + 含空格路径下会失败
+  （`AssertionError: Could not close incremental caches`），清缓存重试仍失败，属已知文件锁问题。
+
 ## v0.1.26
 
 - 修：**歌单显示数量、点进去却是空的**。

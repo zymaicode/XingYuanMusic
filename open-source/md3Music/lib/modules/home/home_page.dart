@@ -11,6 +11,7 @@ import '../../core/theme/app_dimens.dart';
 import '../../data/models/album.dart';
 import '../../data/models/playlist.dart';
 import '../../data/models/song.dart';
+import '../../core/services/xy_event.dart';
 import '../../providers/kugou_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../services/kugou_api/kugou_models.dart';
@@ -49,13 +50,23 @@ class _HomePageState extends State<HomePage> {
       _error = null;
     });
 
+    // [XY] v0.1.27：首屏加载埋点（用户感知最强的一段）。
+    // 分别记三个接口各自的耗时，才能判断是「哪个接口慢」而不是「首屏慢」。
+    final sw = Stopwatch()..start();
     final kugouProvider = context.read<KugouProvider>();
     try {
+      final timings = <String, int>{};
       await Future.wait([
-        kugouProvider.getPlaylist(),
-        kugouProvider.getRankList(),
-        kugouProvider.getRecommendDaily(),
+        _timed('playlist', timings, kugouProvider.getPlaylist),
+        _timed('rank', timings, kugouProvider.getRankList),
+        _timed('daily', timings, kugouProvider.getRecommendDaily),
       ]);
+      sw.stop();
+      XyEvent.log('home.load', {
+        'ms': sw.elapsedMilliseconds,
+        'ok': true,
+        ...timings,
+      });
 
       if (mounted) {
         setState(() {
@@ -66,12 +77,33 @@ class _HomePageState extends State<HomePage> {
         });
       }
     } catch (e) {
+      sw.stop();
+      XyEvent.log('home.load', {
+        'ms': sw.elapsedMilliseconds,
+        'ok': false,
+        'errType': e.runtimeType.toString(),
+      });
       if (mounted) {
         setState(() {
           _error = e.toString();
           _isLoading = false;
         });
       }
+    }
+  }
+
+  /// 给单个首屏请求计时（结果写进 [out]，键为 [name]）。
+  Future<void> _timed(
+    String name,
+    Map<String, int> out,
+    Future<void> Function() task,
+  ) async {
+    final t = Stopwatch()..start();
+    try {
+      await task();
+    } finally {
+      t.stop();
+      out['${name}Ms'] = t.elapsedMilliseconds;
     }
   }
 

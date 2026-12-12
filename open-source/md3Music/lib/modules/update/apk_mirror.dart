@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../core/services/xy_event.dart';
 import 'apk_route.dart';
 
 /// [XY] v0.1.2 应用内更新的下载镜像。
@@ -177,9 +178,21 @@ class ApkMirrorSelector {
             ': ' +
             (bps / 1024).toStringAsFixed(0) +
             ' KB/s');
+        XyEvent.log('update.probe', {
+          'route': route.label,
+          'kb': (data.length / 1024).round(),
+          'ms': sw.elapsedMilliseconds,
+          'kbps': (bps / 1024).round(),
+          'ok': true,
+        });
         return (id: route.id, bps: bps);
       } catch (e) {
         onLog?.call('[XyUpdate] 线路探测失败 ' + route.label + ': ' + e.toString());
+        XyEvent.log('update.probe', {
+          'route': route.label,
+          'ok': false,
+          'errType': e.runtimeType.toString(),
+        });
         return null;
       }
     }));

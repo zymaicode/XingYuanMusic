@@ -275,6 +275,21 @@ class KugouApiClient {
     registerDevice();
   }
 
+  /// [XY] v0.1.27：搜索关键词摘要 —— `长度:hash前6位`。
+  ///
+  /// 不记原文（产品红线 R-5：搜索词不得上报），但能区分「同一个词被反复搜」
+  /// 和「不同词各搜一次」—— 这正是判断 `/search` 异常高频所需的信息。
+  static String _kwDigest(Map<String, dynamic>? q) {
+    final raw = q?['keyword'] ?? q?['key'] ?? q?['words'] ?? q?['q'];
+    final s = raw?.toString() ?? '';
+    if (s.isEmpty) return '';
+    var h = 0;
+    for (final c in s.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return '${s.length}:${h.toRadixString(16).padLeft(6, '0').substring(0, 6)}';
+  }
+
   Future<Map<String, dynamic>?> _get(
     String path, {
     Map<String, dynamic>? queryParameters,
@@ -298,6 +313,9 @@ class KugouApiClient {
         'status': response.statusCode ?? 0,
         'ms': netSw.elapsedMilliseconds,
         'ok': response.statusCode == 200,
+        // 搜索类接口额外记关键词摘要（长度 + 哈希前 6 位，不记原文 —— R-5）
+        if (path.contains('search') && queryParameters != null)
+          'kw': _kwDigest(queryParameters),
       });
       if (response.statusCode == 200) {
         if (response.data is Map<String, dynamic>) {
