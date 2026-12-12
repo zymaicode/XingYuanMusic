@@ -11,6 +11,7 @@ import '../../data/models/playlist.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
 import '../../widgets/smart_artwork_image.dart';
 import '../playlist/cover_prepare.dart';
+import '../../data/repositories/local_playlist_repository.dart';
 
 /// 「编辑歌单」弹窗（收藏页编辑模式：点变暗封面上的笔进入）。
 ///
@@ -214,6 +215,24 @@ class _PlaylistEditDialogState extends State<_PlaylistEditDialog> {
     }
 
     setState(() => _saving = true);
+    // [XY] v0.1.23：本地歌单改名/改简介走本机，不碰酷狗。
+    // 本地歌单没有 tags / 封面图 / 隐私位，这些字段直接忽略。
+    if (LocalPlaylistRepository.isLocalId(_listid)) {
+      try {
+        final repo = LocalPlaylistRepository.instance;
+        if (changedName != null) await repo.rename(_listid, changedName);
+        repo.invalidateCache();
+        if (!mounted) return;
+        setState(() => _saving = false);
+        showToast('歌单已更新');
+        Navigator.of(context).pop(true);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        showToast('保存失败: $e', long: true);
+      }
+      return;
+    }
     final api = KugouApiClient();
     final result = await api.updatePlaylistInfo(
       listid: _listid,

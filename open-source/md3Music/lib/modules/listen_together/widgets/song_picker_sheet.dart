@@ -13,6 +13,8 @@ import '../../../services/kugou_api/kugou_api_client.dart';
 import '../../../services/kugou_api/kugou_models.dart';
 import '../../../services/kugou_api/listen_together_models.dart';
 import 'room_cover_image.dart';
+import '../../../core/config/xy_cloud_playlist_policy.dart';
+import '../../../data/repositories/local_playlist_repository.dart';
 
 /// 点歌来源。
 enum _PickerSource { recent, mine, created, favorites, search }
@@ -88,9 +90,11 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
   Future<void> _loadMine() async {
     setState(() => _loading = true);
     try {
-      final songs = await context
-          .read<FavoritesProvider>()
-          .loadCloudFavoriteSongs();
+      // [XY] v0.1.23：云端整表已断，直接用本机收藏（与收藏页同源）。
+      final favorites = context.read<FavoritesProvider>();
+      final songs = kKugouCloudPlaylistSync
+          ? await favorites.loadCloudFavoriteSongs()
+          : favorites.favorites;
       if (!mounted) return;
       setState(() => _mine = songs.where(_eligible).toList());
     } catch (_) {
@@ -102,6 +106,18 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
 
   Future<void> _loadPlaylists() async {
     setState(() => _loading = true);
+    // [XY] v0.1.23：歌单来自本地（一起听的选歌器同样不与酷狗云端共通）。
+    if (!kKugouCloudPlaylistSync) {
+      final briefs = await LocalPlaylistRepository.instance.asBriefs();
+      if (!mounted) return;
+      setState(() {
+        _playlists = briefs
+            .where((p) => p.listId != LocalPlaylistRepository.sysFavoriteId)
+            .toList();
+        _loading = false;
+      });
+      return;
+    }
     try {
       final result = await KugouApiClient().getUserPlaylist(
         page: 1,

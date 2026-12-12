@@ -695,6 +695,23 @@ class _PlaylistPageState extends State<PlaylistPage> {
     void commitDelete() {
       // 通知「我的收藏」刷新歌曲数
       collectionNotifier.notifyChanged();
+      // [XY] v0.1.23：本地歌单直接删本地库，不碰酷狗。
+      if (LocalPlaylistRepository.isLocalId(listid)) {
+        // ignore: discarded_futures
+        () async {
+          try {
+            final repo = LocalPlaylistRepository.instance;
+            final removed = entries.map((e) => e.song).toList();
+            for (final song in removed) {
+              await repo.removeSong(listid, song);
+            }
+            repo.invalidateCache();
+          } catch (e) {
+            showToast('删除失败: $e', long: true);
+          }
+        }();
+        return;
+      }
       // ignore: discarded_futures
       () async {
         try {
