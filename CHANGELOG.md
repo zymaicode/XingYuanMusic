@@ -7,6 +7,30 @@
 
 ---
 
+## v0.1.24
+
+- 新：**诊断日志自动上报**。App 运行时的结构化事件会攒够 64KB 后 gzip 上报到开发服务器，
+  用于定位问题与分析各模块实际运行情况。WiFi 与移动网络都会传（数据量很小）。
+
+  设置 → 关于 → 「上报诊断日志」（开关，默认开）+「立即上报诊断日志」（手动触发，显示上次结果）。
+
+- 新：**结构化事件层**（JSONL）。与原来的文本日志并行，一条一行，可直接用 jq 聚合：
+  ```
+  {"ts":...,"evt":"net","path":"/top/album","status":200,"ms":419,"ok":true}
+  {"ts":...,"evt":"fetch.attempt","song":"7f3a2c91","src":"xinghai","plat":"kg","q":"320k","ms":1830,"ok":true}
+  {"ts":...,"evt":"player","event":"engine.ready","outcome":"initialized"}
+  ```
+
+- 埋点覆盖：
+  · **网络**：所有酷狗 API 请求（路径模板、状态码、耗时、成败）
+  · **取链**：每次尝试的源/平台/音质/耗时/成败/是否降级
+  · **播放**：全部播放事件（复用已有的 `_logPlaybackEvent` 收口，一处接线全覆盖）
+  · **错误**：所有 `DiagnosticLogger.error` 自动转结构化事件（覆盖被 catch 吞掉的异常）
+
+- 技术说明：上报用 `responseType: ResponseType.bytes`。之前漏设导致 Dio 按 JSON 解析响应、
+  把 Map 强转 `List<int>` 崩掉，表现是「上报失败: DioException [unknown]: null」——
+  这个报错信息本身也是坑，现在会把 `type` / `inner` / `uri` 全打出来。
+
 ## v0.1.23
 
 - 新：**歌单删歌、歌单改名、一起听选歌**全部改到本地**。

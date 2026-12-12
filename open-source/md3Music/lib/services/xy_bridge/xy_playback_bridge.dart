@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'dart:async';
 
+import '../../core/services/xy_event.dart';
 import '../../data/db/lin_governance_db.dart';
 import '../../data/models/song.dart';
 import '../lin/lin_runtime.dart';
@@ -187,8 +188,18 @@ class XyPlaybackBridge {
     required String quality,
     void Function(String)? onLog,
   }) async {
+    // [XY] v0.1.24：取链埋点（核心体验指标）。songId 只记前 8 位哈希，不泄露曲名。
+    final evtSw = Stopwatch()..start();
+    final song8 = songId.length <= 8
+        ? songId
+        : songId.substring(0, 8);
     if (!await ensureReady()) {
       onLog?.call('[XyBridge] 无可用源');
+      XyEvent.log('fetch.noSource', {
+        'song': song8,
+        'q': quality,
+        'ms': evtSw.elapsedMilliseconds,
+      });
       return null;
     }
 
@@ -333,7 +344,19 @@ class XyPlaybackBridge {
         chargeNegativeFeedback: chargeFailure,
       );
       metricSw.stop();
+      // [XY] v0.1.24：逐次尝试的结构化事件（分析音源健康度的原料）。
+      // 只有真实播放请求才记，观测性调用（搜索着色/体检）不污染统计。
       if (chargeFailure) {
+        XyEvent.log('fetch.attempt', {
+          'song': song8,
+          'src': r.scriptId,
+          'plat': platform,
+          'q': q,
+          'ms': metricSw.elapsedMilliseconds,
+          'ok': (r.url ?? '').isNotEmpty,
+          'degraded': q != requestedQ,
+          'totalMs': evtSw.elapsedMilliseconds,
+        });
         LinMetrics.instance.record(
           source: r.scriptId,
           platform: platform,

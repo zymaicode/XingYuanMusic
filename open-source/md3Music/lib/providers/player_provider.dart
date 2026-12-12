@@ -26,6 +26,7 @@ import '../core/services/automix/automix_planner.dart';
 import '../core/services/audio_source_load_deadline.dart';
 import '../core/services/desktop_lyric_service.dart';
 import '../core/services/diagnostic_logger.dart';
+import '../core/services/xy_event.dart';
 import '../core/services/equalizer_service.dart';
 import '../core/services/home_widget_service.dart';
 import '../core/services/lyricon_provider_service.dart';
@@ -235,6 +236,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (queueIndex != null) 'queueIndex': queueIndex,
     };
     DiagnosticLogger.instance.info('[Playback] ${jsonEncode(fields)}');
+    // [XY] v0.1.24：同一份字段再写一条结构化事件（JSONL），供上报与聚合分析。
+    // 这里已经是全 App 播放事件的唯一收口，所以一处接线覆盖全部播放事件。
+    XyEvent.log('player', fields);
   }
 
   /// 给平台音源装载设用户等待截止；超时不假装取消原生IO，迟到结算单独记账。

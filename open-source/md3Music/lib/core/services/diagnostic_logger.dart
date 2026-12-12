@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'xy_event.dart';
+
 /// 诊断日志级别
 enum DiagnosticLogLevel {
   debug('DEBUG'),
@@ -128,7 +130,25 @@ class DiagnosticLogger with WidgetsBindingObserver {
   void debug(String message) => d(message);
   void info(String message) => i(message);
   void warning(String message) => w(message);
-  void error(String message) => e(message);
+
+  /// [XY] v0.1.24：error 级别同时落一条结构化事件。
+  ///
+  /// ## 为什么挂在这里
+  ///
+  /// 全项目有大量 `catch (e) { logger.error(...) }` —— 它们是被主动捕获的异常，
+  /// 不会走到 `FlutterError.onError`，所以全局崩溃钩子看不到。
+  /// 在唯一的 error 出口加一行，就能把这些「被吞掉但记了日志」的异常全部收进 JSONL，
+  /// 比逐个改 catch 可靠得多。
+  void error(String message) {
+    e(message);
+    try {
+      // 消息可能很长，截断后作为 error 事件的摘要；完整内容仍在文本日志里
+      final brief = message.length > 300
+          ? '${message.substring(0, 300)}…'
+          : message;
+      XyEvent.log('error', {'msg': brief});
+    } catch (_) {}
+  }
 
   /// 格式化日志：`2026-08-31 09:05:03.012 [WARNING] hello`。
   /// 多行消息的每一行都带时间与级别，便于导出后按级别检索。

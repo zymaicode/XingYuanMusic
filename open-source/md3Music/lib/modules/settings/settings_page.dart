@@ -115,6 +115,7 @@ import '../../core/layout/adaptive_navigator.dart' show DetailEmptyState;
 import 'home_tab_manager.dart';
 import 'mcp_agent_section.dart';
 import 'settings_search_index.g.dart';
+import '../../core/services/diagnostic_reporter.dart';
 import '../update/windows_update_dialog.dart';
 import '../update/windows_update_service.dart';
 
@@ -230,6 +231,11 @@ class _SettingsPageState extends State<SettingsPage>
   bool _updateReminderEnabled = true;
   // 还原旧版桌面图标（默认沿用当前图标，仅 Android 提供）
   bool _legacyAppIconEnabled = false;
+
+  /// [XY] v0.1.24：诊断日志自动上报开关与最近一次上报结果。
+  bool _diagUploadEnabled = true;
+  bool _isUploadingDiag = false;
+  String _diagUploadStatus = '尚未上报';
   // 上次已提醒的新版本号（形如 5.6.5，空串=无）。用于「更新最新版本」副标题提示。
   String _pendingUpdateVersion = '';
   // 本地 API 服务器重启中（在线音乐区块显示加载态）
@@ -1206,6 +1212,32 @@ class _SettingsPageState extends State<SettingsPage>
       _updateReminderEnabled = value;
     });
     await _settingsRepository.setUpdateReminderEnabled(value);
+  }
+
+  /// [XY] v0.1.24：诊断日志上报开关。
+  Future<void> _setDiagUploadEnabled(bool value) async {
+    setState(() => _diagUploadEnabled = value);
+    await DiagnosticReporter.instance.setEnabled(value);
+    if (mounted) showToast(value ? '已开启日志上报' : '已关闭日志上报');
+  }
+
+  /// 立即上报（忽略 64KB 阈值与退避）。
+  Future<void> _uploadDiagNow() async {
+    if (_isUploadingDiag) return;
+    setState(() {
+      _isUploadingDiag = true;
+      _diagUploadStatus = '正在上报…';
+    });
+    try {
+      await DiagnosticReporter.instance.maybeUpload(force: true);
+      if (!mounted) return;
+      setState(() => _diagUploadStatus = DiagnosticReporter.instance.lastResult);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _diagUploadStatus = '上报失败: $e');
+    } finally {
+      if (mounted) setState(() => _isUploadingDiag = false);
+    }
   }
 
   /// 通过 Android activity-alias 切换桌面图标；失败时保持开关原值。
@@ -7971,6 +8003,30 @@ class _SettingsPageState extends State<SettingsPage>
               MaterialPageRoute(builder: (_) => OnboardingPage(isReview: true)),
             );
           },
+        ),
+        // [XY] v0.1.24：诊断日志自动上报（开关 + 手动触发）
+        // search: 上报 上传 诊断 遥测 telemetry
+        AppSwitchTile(
+          title: const Text('上报诊断日志'),
+          subtitle: const Text('把运行日志自动发送到开发服务器，用于定位问题'),
+          value: _diagUploadEnabled,
+          onChanged: (v) {
+            // ignore: discarded_futures
+            _setDiagUploadEnabled(v);
+          },
+        ),
+        ListTile(
+          title: const Text('立即上报诊断日志'),
+          subtitle: Text(_diagUploadStatus),
+          leading: const Icon(Icons.cloud_upload_outlined),
+          trailing: _isUploadingDiag
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.send_outlined, size: 18),
+          onTap: _isUploadingDiag ? null : _uploadDiagNow,
         ),
         // search: 日志 诊断 导出 反馈 bug log
         ListTile(

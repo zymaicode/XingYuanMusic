@@ -50,7 +50,11 @@ import 'services/kugou_server.dart';
 import 'utils/landscape_immersive.dart';
 import 'widgets/apple_lyrics/layout/lyric_preferences.dart';
 import 'widgets/md3_lyric_preferences.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
 import 'core/config/xy_cloud_playlist_policy.dart';
+import 'core/services/diagnostic_reporter.dart';
+import 'core/services/xy_event.dart';
 
 /// 顶级 Navigator 的 GlobalKey，预留供后续扩展使用。
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -371,6 +375,21 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   //    'local:guest'，导致登录后新建的歌单仍算游客的、换账号也不隔离。
   //    CloudOutboxRunner.currentAccountId() 本来就是同一口径（kg:<uid> / local:guest），
   //    设计时留好了，只是没接。
+  // [XY] v0.1.24：诊断事件 + 上报接线。
+  //
+  // 结构化事件写 JSONL，攒够 64KB 由 DiagnosticReporter gzip 上报到
+  // https://chuanyunyunzang.art/xy-logs/ingest。上报失败只影响上报本身。
+  await XyEvent.init();
+  XyEvent.onBatchWritten = () {
+    // ignore: discarded_futures
+    DiagnosticReporter.instance.onEventWritten();
+  };
+  try {
+    final info = await PackageInfo.fromPlatform();
+    DiagnosticReporter.instance.setAppVersion(info.version);
+  } catch (_) {}
+  DiagnosticReporter.instance.startPeriodic();
+
   LocalPlaylistRepository.accountResolver = CloudOutboxRunner.currentAccountId;
   // 关注歌手同样按账号隔离（v0.1.22）
   LocalFollowRepository.accountResolver = CloudOutboxRunner.currentAccountId;

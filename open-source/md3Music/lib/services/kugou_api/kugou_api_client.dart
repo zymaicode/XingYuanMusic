@@ -19,6 +19,7 @@ import 'favorite_list_paging.dart';
 import 'playlist_track_order.dart' as track_order;
 import '../local_server_lifecycle.dart';
 import '../../core/config/xy_cloud_playlist_policy.dart';
+import '../../core/services/xy_event.dart';
 
 /// 一次广告领取（/youth/vip → /youth/v1/ad/play_report）的判定结果。
 enum AdClaimOutcome {
@@ -282,6 +283,8 @@ class KugouApiClient {
     void Function(_LyricApiFailure failure)? onLyricFailure,
     void Function(PlaybackUrlLocalFailure failure)? onPlaybackLocalFailure,
   }) async {
+    // [XY] v0.1.24：网络层埋点（模板化路径，不含 query 参数值）。
+    final netSw = Stopwatch()..start();
     try {
       final response = await _dio.get(
         path,
@@ -289,6 +292,13 @@ class KugouApiClient {
         options: Options(extra: {'noCache': noCache}),
         cancelToken: cancelToken,
       );
+      netSw.stop();
+      XyEvent.log('net', {
+        'path': path,
+        'status': response.statusCode ?? 0,
+        'ms': netSw.elapsedMilliseconds,
+        'ok': response.statusCode == 200,
+      });
       if (response.statusCode == 200) {
         if (response.data is Map<String, dynamic>) {
           return response.data as Map<String, dynamic>;
@@ -302,6 +312,12 @@ class KugouApiClient {
         );
         if (localFailure != null) onPlaybackLocalFailure?.call(localFailure);
       }
+      XyEvent.log('net.fail', {
+        'path': path,
+        'status': response.statusCode ?? 0,
+        'ms': netSw.elapsedMilliseconds,
+        'badBody': response.data is! Map<String, dynamic>,
+      });
       debugPrint(
         '[API _get] Non-200 or non-map: path=$path status=${response.statusCode} data=${response.data}',
       );
