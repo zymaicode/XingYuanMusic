@@ -88,6 +88,7 @@
 | M63 | 歌单封面本地化（边缘） | ⏳ 待定 |
 | M64 | **v0.1.24 结构化日志 + 自动上报** | ✅ **已完成**（2026-12-12） |
 | M65 | **v0.1.25 下载线路用户自选 + Range 校验修复** | ✅ **已完成**（2026-12-12） |
+| M66 | **v0.1.26 日志分析驱动的两个修复**（歌单缓存污染 / FM 并发爆炸） | ✅ **已完成**（2026-12-12） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -246,6 +247,9 @@
 | T-158 | 日志接收服务端 | M64 | ✅ 完成 | 腾讯云 `/opt/xy-logs/server.py`（Python3 零依赖）+ Caddy 路径反代 `https://chuanyunyunzang.art/xy-logs/ingest` |
 | T-159 | 结构化事件层 | M64 | ✅ 完成 | `XyEvent`（JSONL）+ `DiagnosticReporter`（64KB 触发、gzip、断点续传、指数退避） |
 | T-161 | Range 校验修复 | M65 | ✅ 完成 | `validateStatus` 从 200~299 收窄为 200/206；非 206 抛 `_RangeUnsupported` → 降级单流。此前代理忽略 Range 时每段都下整包，4 段×5 次 ≈ 1.1GB |
+| T-163 | 歌单缓存污染修复 | M66 | ✅ 完成 | 本地模式下不再加载 `FavoriteListsCache` 的云端歌单缓存（数量真、内容空 的根因） |
+| T-164 | 私人 FM 并发爆炸修复 | M66 | ✅ 完成 | `_fillPersonalFmAlbumNames` 注释写限流、代码却 `Future.wait` 全量；真机日志 50 次/分钟 → 改 3 个一批 |
+| T-165 | 日志分析通道 | M66 | ✅ 完成 | 服务端加 `/list` `/export`（Token 鉴权），本机 `sync.ps1` 一键拉取，不再依赖 SSH |
 | T-162 | 下载线路用户自选 | M65 | ✅ 完成 | `UpdateRouteModeStore`（直链/镜像）+ 设置页两个 RadioListTile；`kSmartRouteSelection=false` 置空智能分流（代码保留） |
 | T-160 | 埋点覆盖 | M64 | ✅ 完成 | 网络（`_get`）、取链（逐次尝试）、播放（`_logPlaybackEvent` 收口）、error（`DiagnosticLogger.error`） |
 | T-157 | 一起听选歌器本地化 | M62 | ✅ 完成 | 我的歌单走 `asBriefs()`、我喜欢走 `favorites` | 现在往本地歌单加歌会调酷狗接口失败（不会写坏云端，但体验断） |
@@ -330,6 +334,7 @@
 | 2026-12-10 | **M36 P0 审计与单源收敛**：搜索页双源标签移除、失败分类脱离酷狗登录态（否则未登录时任何落雪失败都被判鉴权失败）、4 个取词入口补 kgHash、124 处「洛林」→「落雪」、新增 `verify-lin-bundle.mjs` 10/10 |
 | 2026-12-10 | **M37 性能与可复现构建**：搜索结果缓存（10min，单次切歌重复搜索归零）、musicInfoCache 30min TTL、bundle 构建流程补回（vendor 93 文件 + esbuild，300.8KB）—— 这条补掉了歌词 P0 的另一半成因 |
 | 2026-12-10 | **M38 发布工程**：46 处品牌文案 + 用户协议按真实实现修正 + `XyDiag`（release 写轮转日志，终结「线上无痕迹」）；GitHub 更新通道指向本仓库 + `release.yml`；CI 20m53s→10m0s；版本基线改 v0.1.0 并修 `storeFile` 解析 |
+| 2026-12-12 | **M66 v0.1.26 日志驱动修复**：首次用上报日志分析，发现 `/album/detail` 一分钟 50 次（`_fillPersonalFmAlbumNames` 无并发限制）。同时定位用户报的「歌单显示数量、点进去空」= `FavoriteListsCache` 缓存的是酷狗歌单，本地模式下未清理导致列表停在云端快照。服务端加 `/list` `/export` 只读接口 + 本机 `sync.ps1`，日志分析不再依赖 SSH |
 | 2026-12-12 | **M65 v0.1.25 下载线路**：用户反馈「开代理直连 GitHub 仍很慢」。查出真凶是 `validateStatus` 接受 200~299 —— 代理/镜像忽略 Range 返回 200+整包时，每段都把 55MB 全写进去、长度校验失败、重试重下，4 段×5 次最多 1.1GB。修复为严格 206 + 降级单流。同时按用户要求把智能分流换成手动选择（直链/镜像），智能分流代码保留未删 |
 | 2026-12-12 | **M64 v0.1.24 日志上报**：用户要求「上报完整运行日志、事无巨细」。服务端部署在腾讯云 43.134.40.182（Python3 零依赖 + Caddy 路径反代，复用 chuanyunyunzang.art 免备案免 DNS 改动）。客户端 `XyEvent` 写 JSONL、`DiagnosticReporter` 攒 64KB gzip 上报（断点续传 + 退避）。埋点四处收口覆盖全 App。踩坑：Dio `post<List<int>>` 未设 `responseType: bytes` 导致强转崩溃，报错仅显示 `[unknown]: null` |
 | 2026-12-12 | **M62 v0.1.23 歌单全链路本地化收尾**：删歌（`removeSong`）、改名（`rename`）、一起听选歌器（`asBriefs`/`favorites`）。至此歌单读/写/增/删/改全部本地，不再调用任何酷狗歌单接口 |
@@ -360,8 +365,8 @@
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.25**：下载线路用户自选（直链/镜像）+ Range 校验修复（降级单流）。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.25+31`）与根 `VERSION`（`0.1.25`）已同源。
+- 已发布 **v0.1.26**：歌单缓存污染修复 + FM 并发爆炸修复 + 日志分析通道（`/list` `/export` + `sync.ps1`）。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.26+32`）与根 `VERSION`（`0.1.26`）已同源。
 - **日志端点**：`https://chuanyunyunzang.art/xy-logs/ingest`（Token 见服务器 `/opt/xy-logs/env`）。
 - **日志落盘**：`/opt/xy-logs/data/<日期>/<设备哈希>/<时间戳>-<版本>.jsonl.gz`，保留 7 天后由客户端删除本地副本。
 - ✅ **歌单相关已零酷狗接口**：读列表、新建、删除、加歌、删歌、改名、排序、封面（本地不提供封面功能）。
