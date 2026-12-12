@@ -116,6 +116,7 @@ import 'home_tab_manager.dart';
 import 'mcp_agent_section.dart';
 import 'settings_search_index.g.dart';
 import '../../core/services/diagnostic_reporter.dart';
+import '../update/update_route_mode.dart';
 import '../update/windows_update_dialog.dart';
 import '../update/windows_update_service.dart';
 
@@ -236,6 +237,9 @@ class _SettingsPageState extends State<SettingsPage>
   bool _diagUploadEnabled = true;
   bool _isUploadingDiag = false;
   String _diagUploadStatus = '尚未上报';
+
+  /// [XY] v0.1.25：更新下载线路模式。
+  UpdateRouteMode _updateRouteMode = UpdateRouteMode.mirror;
   // 上次已提醒的新版本号（形如 5.6.5，空串=无）。用于「更新最新版本」副标题提示。
   String _pendingUpdateVersion = '';
   // 本地 API 服务器重启中（在线音乐区块显示加载态）
@@ -1042,6 +1046,7 @@ class _SettingsPageState extends State<SettingsPage>
       _listenStatsRecordingEnabled = listenStatsRecordingEnabled;
       _updateReminderEnabled = updateReminderEnabled;
       _legacyAppIconEnabled = legacyAppIconEnabled;
+      _updateRouteMode = UpdateRouteModeStore.instance.mode;
       _pendingUpdateVersion = pendingUpdateVersion;
       // 桌面布局改为直读全局判定源，这里同步全局值而非本地字段。
       // 写全局源而不是仅记日志：app.dart 的启动同步可能尚未跑到
@@ -1212,6 +1217,15 @@ class _SettingsPageState extends State<SettingsPage>
       _updateReminderEnabled = value;
     });
     await _settingsRepository.setUpdateReminderEnabled(value);
+  }
+
+  /// [XY] v0.1.25：切换更新下载线路。
+  Future<void> _setUpdateRouteMode(UpdateRouteMode mode) async {
+    setState(() => _updateRouteMode = mode);
+    await UpdateRouteModeStore.instance.set(mode);
+    if (mounted) {
+      showToast(mode == UpdateRouteMode.direct ? '已切到直链下载' : '已切到镜像加速');
+    }
   }
 
   /// [XY] v0.1.24：诊断日志上报开关。
@@ -8002,6 +8016,34 @@ class _SettingsPageState extends State<SettingsPage>
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => OnboardingPage(isReview: true)),
             );
+          },
+        ),
+        // [XY] v0.1.25：更新下载线路（用户自选，替代智能分流）
+        // search: 更新 下载 线路 直链 镜像 代理
+        RadioListTile<UpdateRouteMode>(
+          value: UpdateRouteMode.direct,
+          groupValue: _updateRouteMode,
+          title: const Text('GitHub 直链下载'),
+          subtitle: const Text('开了代理时选它最快'),
+          secondary: const Icon(Icons.link),
+          onChanged: (v) {
+            if (v != null) {
+              // ignore: discarded_futures
+              _setUpdateRouteMode(v);
+            }
+          },
+        ),
+        RadioListTile<UpdateRouteMode>(
+          value: UpdateRouteMode.mirror,
+          groupValue: _updateRouteMode,
+          title: const Text('GitHub 镜像加速下载'),
+          subtitle: const Text('没开代理时选它最快'),
+          secondary: const Icon(Icons.cloud_queue),
+          onChanged: (v) {
+            if (v != null) {
+              // ignore: discarded_futures
+              _setUpdateRouteMode(v);
+            }
           },
         ),
         // [XY] v0.1.24：诊断日志自动上报（开关 + 手动触发）

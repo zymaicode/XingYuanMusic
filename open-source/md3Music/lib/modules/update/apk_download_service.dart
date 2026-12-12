@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'apk_mirror.dart';
 import 'apk_route.dart';
+import 'update_route_mode.dart';
 import 'route_scoreboard.dart';
 
 /// [XY] v0.1.2 应用内更新：APK 下载器。
@@ -25,6 +26,16 @@ import 'route_scoreboard.dart';
 ///
 /// ## 可逆性
 /// 删除本文件 + 移除 `android_update_dialog.dart` 的调用 = 回到「跳浏览器下载」。
+/// [XY] v0.1.25：该线路不支持 Range（返回 200 而非 206）。
+///
+/// 捕获后整个下载降级为单流（1 段覆盖全文件），而不是分段重试。
+class _RangeUnsupported implements Exception {
+  const _RangeUnsupported(this.routeLabel);
+  final String routeLabel;
+  @override
+  String toString() => '$routeLabel 不支持分段下载（未返回 206）';
+}
+
 class ApkDownloadService {
   ApkDownloadService._();
   static final ApkDownloadService instance = ApkDownloadService._();
@@ -85,17 +96,28 @@ class ApkDownloadService {
     // 换版本时清掉上一版的残留（否则缓存目录会越堆越大）。
     await _evictOtherVersions(dir, key, onLog);
 
-    // [XY] v0.1.13：开局探测只用来给评分板一个**起点**，不再是全程顺序。
+    // [XY] v0.1.25：线路由**用户自选**（直链 / 镜像加速）。
     //
-    // 每条线路都会被探一次（拿到初始吞吐），之后每段下载都会把实测吞吐反馈回去，
-    // 于是「后半截网络变好」能在下一段立刻体现，而不是等下次更新。
-    final routes = kUpdateRoutes.where((r) => r.enabled).toList();
+    // 智能分流（v0.1.13 的 EWMA 评分 + 段级择优）保留代码但置空：
+    // 实测开局探测严重低估速度（探测 15KB/s，实测 856KB/s），初始评分不可信。
+    // 用户比自己清楚有没有开代理，让他选比我们猜准。
+    final mode = UpdateRouteModeStore.instance.mode;
+    final routes = kSmartRouteSelection
+        ? kUpdateRoutes.where((r) => r.enabled).toList()
+        : _routesForMode(mode);
+    if (routes.isEmpty) {
+      throw StateError('没有可用的下载线路（模式: $mode）');
+    }
     final scoreboard = RouteScoreboard();
-    final probed = await ApkMirrorSelector.probeRoutes(githubUrl, routes, onLog: onLog);
-    scoreboard.seed(probed);
+    if (kSmartRouteSelection) {
+      final probed =
+          await ApkMirrorSelector.probeRoutes(githubUrl, routes, onLog: onLog);
+      scoreboard.seed(probed);
+    }
 
-    onLog?.call('[XyUpdate] 开始下载 ' + totalBytes.toString() + 'B，线路=' +
-        routes.length.toString() + ' 条，初始评分: ' + scoreboard.describe(routes));
+    onLog?.call('[XyUpdate] 开始下载 ' + totalBytes.toString() + 'B，模式=' +
+        (mode == UpdateRouteMode.direct ? '直链' : '镜像加速') +
+        '，候选线路=' + routes.map((r) => r.label).join('/'));
 
     final segments = _planSegments(totalBytes);
     final parts = <File>[];
@@ -146,7 +168,40 @@ class ApkDownloadService {
               onLog: onLog,
             ));
       }
-      await _runWithConcurrency(tasks, maxConcurrentSegments);
+      try {
+        await _runWithConcurrency(tasks, maxConcurrentSegments);
+      } on _RangeUnsupported catch (e) {
+        // [XY] v0.1.25：线路不支持分段 → 删掉半成品，整包单流重下。
+        //
+        // 单流只发一个请求，不依赖 Range，对代理/反代最友好。
+        // 代价是不能并发，但只要线路本身够快，比「分段反复失败重下整包」快得多。
+        onLog?.call('[XyUpdate] ' + e.toString() + '，降级为单流下载');
+        for (final p in parts) {
+          try {
+            if (await p.exists()) await p.delete();
+          } catch (_) {}
+        }
+        parts
+          ..clear()
+          ..add(File(destPath + '.part0'));
+        received = 0;
+        onProgress(0, totalBytes);
+        await _fetchSegment(
+          githubUrl: githubUrl,
+          routes: routes,
+          scoreboard: scoreboard,
+          start: 0,
+          end: totalBytes > 0 ? totalBytes - 1 : 0,
+          target: parts.first,
+          startIndex: 0,
+          allowSingleStream: true,
+          onChunk: (int bytes) {
+            received += bytes;
+            onProgress(received, totalBytes);
+          },
+          onLog: onLog,
+        );
+      }
       onLog?.call('[XyUpdate] 下载完成，最终评分: ' + scoreboard.describe(routes));
       await _concat(parts, destPath);
       // [XY] v0.1.5：**只有拼接成功才删分段**。失败时保留 .partN，
@@ -272,6 +327,18 @@ class ApkDownloadService {
     }
   }
 
+  /// [XY] v0.1.25：按用户选择的模式挑候选线路。
+  ///
+  /// - 直链：只给 GitHub 直链一条
+  /// - 镜像加速：给全部镜像线路（按定义顺序，失败自动换下一条）
+  static List<UpdateRoute> _routesForMode(UpdateRouteMode mode) {
+    final all = kUpdateRoutes.where((r) => r.enabled).toList();
+    if (mode == UpdateRouteMode.direct) {
+      return all.where((r) => r.isDirect).toList();
+    }
+    return all.where((r) => !r.isDirect).toList();
+  }
+
   /// 拉取一段。每次尝试按评分板选**当前最快**的线路，失败则排除该线重试。
   Future<void> _fetchSegment({
     required String githubUrl,
@@ -283,6 +350,8 @@ class ApkDownloadService {
     required int startIndex,
     required void Function(int bytes) onChunk,
     void Function(String)? onLog,
+    /// true 表示本次是**整包单流**（不分段）：此时允许服务器返回 200。
+    bool allowSingleStream = false,
   }) async {
     final length = end - start + 1;
     if (length <= 0) {
@@ -333,9 +402,22 @@ class ApkDownloadService {
             headers: <String, Object?>{
               'Range': 'bytes=' + from.toString() + '-' + end.toString(),
             },
-            validateStatus: (s) => s != null && s >= 200 && s < 300,
+            // 只接受 206（Partial Content）。
+            //
+            // ## 为什么必须严格（v0.1.25 修）
+            //
+            // 之前写的是 200~299 全接受。当代理或镜像**忽略 Range** 直接返回 200 +
+            // 整个文件时，这一段的 `written` 会是 55MB 而不是 14MB，于是
+            // `totalWritten != length` 抛错 → 重试 → 又下整个文件。
+            // 4 段 × 5 次重试 = 最多 1.1GB 流量，表现就是「开了代理还是慢」。
+            //
+            // 现在拿到非 206 就判定该线路不支持分段，向上抛给 download() 降级单流。
+            validateStatus: (s) => s == 206 || s == 200,
           ),
         );
+        if (response.statusCode != 206 && !allowSingleStream) {
+          throw _RangeUnsupported(source.label);
+        }
         // 续传时用 append，不能覆盖已有字节
         final sink = target.openWrite(
             mode: existing > 0 ? FileMode.append : FileMode.write);

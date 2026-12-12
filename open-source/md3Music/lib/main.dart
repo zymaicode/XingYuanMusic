@@ -54,6 +54,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/config/xy_cloud_playlist_policy.dart';
 import 'core/services/diagnostic_reporter.dart';
+import 'modules/update/update_route_mode.dart';
 import 'core/services/xy_event.dart';
 
 /// 顶级 Navigator 的 GlobalKey，预留供后续扩展使用。
@@ -379,6 +380,9 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   //
   // 结构化事件写 JSONL，攒够 64KB 由 DiagnosticReporter gzip 上报到
   // https://chuanyunyunzang.art/xy-logs/ingest。上报失败只影响上报本身。
+  // [XY] v0.1.25：加载更新下载线路偏好（直链 / 镜像加速）
+  await UpdateRouteModeStore.instance.load();
+
   await XyEvent.init();
   XyEvent.onBatchWritten = () {
     // ignore: discarded_futures
