@@ -258,9 +258,10 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
       return;
     }
 
-    setState(() => _statusText = '正在探测可用音源…');
-    final candidates =
-        await LinPlaylistImportService.instance.probeKugou(res.playlist!.songs);
+    // [XY] v0.1.32：跳过逐首探测（理由见 _parseLin 的注释），直接构造候选。
+    final candidates = res.playlist!.songs
+        .map((s) => ImportCandidate(s, false))
+        .toList();
     if (!mounted) return;
     if (candidates.isEmpty) {
       _fail('解析到 0 首歌曲，无法导入（该歌单可能需要登录原平台）');
@@ -533,8 +534,24 @@ class _ImportPlaylistPageState extends State<ImportPlaylistPage> {
     }
     // 默认歌单名 = 三方分享的歌单名，用户可改
     _linListNameController.text = res.playlist!.name;
-    // 逐首探测酷狗有无源，决定默认勾选
-    final candidates = await LinPlaylistImportService.instance.probeKugou(res.playlist!.songs);
+    // [XY] v0.1.32：**不再逐首探测酷狗源**。
+    //
+    // ## 为什么去掉
+    //
+    // 原实现为每首歌调一次酷狗 `/search` 判断「有无同源」。真机实测导入 376 首：
+    //
+    // ```
+    // import.probe  n=376  hit=367  ms=46241     ← 46 秒
+    // ```
+    //
+    // 而这个探测结果只影响 `sourceTag`（null=酷狗成员 / lin:=落雪成员）——
+    // **播放时治理层会自己选源，跟这个标记无关**。也就是说 46 秒换来的信息
+    // 对播放毫无影响，纯属白等（还顺带打出 376 次 `/search`）。
+    //
+    // 现在直接把所有成员标为落雪成员，播放时由 `resolveFor` 的调度器择优。
+    final candidates = res.playlist!.songs
+        .map((s) => ImportCandidate(s, false))
+        .toList();
     if (!mounted) return;
     setState(() { _imported = res.playlist; _importCandidates = candidates; _linParsing = false; _sourceMode = 'auto'; });
   }

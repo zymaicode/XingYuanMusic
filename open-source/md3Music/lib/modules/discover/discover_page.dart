@@ -21,6 +21,7 @@ import '../../core/layout/responsive_layout.dart';
 import '../../core/utils/reveal_label.dart';
 import '../../widgets/glass/glass_controls.dart';
 import '../../widgets/glass/glass_sheet.dart';
+import '../../core/services/xy_event.dart';
 import '../../widgets/md3_pull_to_refresh.dart';
 import '../../widgets/m3e_container_transform.dart';
 
@@ -318,11 +319,18 @@ class _DiscoverPageState extends State<DiscoverPage>
     DiscoverSection section,
     Future<void> request,
   ) {
+    final sw = Stopwatch()..start();
     return request.whenComplete(() {
+      sw.stop();
+      // [XY] v0.1.32：逐区块耗时（能定位是哪个接口拖慢首屏）
+      _sectionMsAcc[section.name] = sw.elapsedMilliseconds;
       if (!mounted || !_loadingSections.contains(section)) return;
       setState(() => _loadingSections.remove(section));
     });
   }
+
+  /// 本次首屏各区块耗时累计（由 `discover.load` 事件一次性上报）。
+  final Map<String, int> _sectionMsAcc = <String, int>{};
 
   void _markWindowsGlassContentReadyAfterPaint() {
     if (_windowsGlassContentReadyScheduled) return;
@@ -348,6 +356,10 @@ class _DiscoverPageState extends State<DiscoverPage>
     // 所以只在手上一首都没有时补一次，之后换歌只由用户自己触发
     // （切档位 / 完整 FM 页）。
     final needsPersonalFm = kugou.personalFmSongs.isEmpty;
+    // [XY] v0.1.32：首屏加载埋点（发现页才是真正的首页，之前加在 home_page 上
+    // 一条都没触发 —— 那是「我的」页的加载函数）。
+    final loadSw = Stopwatch()..start();
+    final sectionMs = <String, int>{};
     // 已有数据时直接展示，后台静默刷新
     if (!hasExistingData) {
       setState(() {
@@ -444,6 +456,16 @@ class _DiscoverPageState extends State<DiscoverPage>
       _markWindowsGlassContentReadyAfterPaint();
       _maybeShowGreeting();
     }
+    // [XY] v0.1.32：首屏总耗时 + 逐区块耗时（一次性上报）
+    loadSw.stop();
+    XyEvent.log('discover.load', {
+      'ms': loadSw.elapsedMilliseconds,
+      'silent': hasExistingData,
+      'err': _error != null,
+      ...sectionMs,
+      ..._sectionMsAcc,
+    });
+    _sectionMsAcc.clear();
   }
 
   @override

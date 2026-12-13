@@ -280,7 +280,13 @@ class KugouApiClient {
   /// 不记原文（产品红线 R-5：搜索词不得上报），但能区分「同一个词被反复搜」
   /// 和「不同词各搜一次」—— 这正是判断 `/search` 异常高频所需的信息。
   static String _kwDigest(Map<String, dynamic>? q) {
-    final raw = q?['keyword'] ?? q?['key'] ?? q?['words'] ?? q?['q'];
+    // 酷狗搜索的参数名是 `keywords`（复数）—— 之前写成 `keyword` 单数，
+    // 于是 903 次 /search 一条摘要都没记到，白加了这个埋点。
+    final raw = q?['keywords'] ??
+        q?['keyword'] ??
+        q?['key'] ??
+        q?['words'] ??
+        q?['q'];
     final s = raw?.toString() ?? '';
     if (s.isEmpty) return '';
     var h = 0;
