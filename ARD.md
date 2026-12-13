@@ -98,6 +98,9 @@
 | M73 | **v0.1.33–v0.1.34 音质映射修复 + 自动音质档** | ✅ **已完成**（2026-12-13） |
 | M74 | **v0.1.35 远程配置下发 + 自建音源镜像**（路线 A 落地） | ✅ **已完成**（2026-12-13） |
 | M75 | **v0.1.36 远程配置与镜像埋点** | ✅ **已完成**（2026-12-13） |
+| M76 | **v0.1.37–v0.1.42 Gitee 国内分发 + 双渠道发布 + 卡顿阈值接线** | ✅ **已完成**（2026-12-13） |
+| M77 | **v0.1.43–v0.1.45 配置确认面板 + 冷启动检查 + 手动按钮 + 调试触发** | ✅ **已完成**（2026-12-13） |
+| M78 | **v0.1.46–v0.1.48 搜索三 TAB 补齐（专辑/歌手/歌单）** | ✅ **已完成**（2026-12-13） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -271,7 +274,18 @@
 | T-181 | 冷启动装载两遍 | M73 | ✅ 完成 | `_ready` 无并发保护，预热与播放并发进入 → 加 `_readyFuture` 复用 |
 | T-182 | 远程配置下发 | M74 | ✅ 完成 | `RemoteConfig`（prefs 缓存 + 6h TTL + 默认值兜底 + 白名单键），接入下载/探测/取链/导入四模块 |
 | T-183 | 自建音源镜像 | M74 | ✅ 完成 | `/opt/xy-sources/`（live 每 6h 同步 + mirror 永久镜像 + locked.txt 锁定），Caddy `/xy-sources/*`，客户端两级更新器均优先自建、GitHub 兜底 |
-| T-184 | 远程配置/镜像埋点 | M75 | ✅ 完成 | `config.load` / `source.update`(含 from 字段) / `source.refresh` / `source.update.xy` |
+| T-184 | 远程配置/镜像埋点 | M75 | ✅ 完成 |
+| T-185 | Gitee 国内分发接入 | M76 | ✅ 完成 | `kUpdateRoutes` 加 gitee（template 形态）；`fetchLatest` 加 Gitee API 兜底（GitHub 全链失败时）；实测匿名下载 1892 KB/s |
+| T-186 | 发布流程改「本地构建一次传两处」 | M76 | ✅ 完成 | 签名已核对一致（证书 SHA-256 `7a7b3350…`）；CI 改为只构建不发布；`release-both.ps1` 本地发布 + 闭环验证 |
+| T-187 | Gitee 不支持 Range → 直接单流 | M76 | ✅ 完成 | `UpdateRoute.supportsRange` 能力标记；Gitee 标 false；`canSegment` 判断在规划分段前决定单流，不再先试错 |
+| T-188 | 配置改为用户确认后生效 | M77 | ✅ 完成 | `RemoteConfig` 加 pending/confirmPending/declinePending；`config_update_dialog.dart`；首次安装静默应用；拒绝记 prefs 不再骚扰 |
+| T-189 | 冷启动检查 + 手动按钮 | M77 | ✅ 完成 | 冷启动 `load(force:true)` + 5 分钟防抖；设置页「检查配置更新」 |
+| T-190 | `stall.*` 配置项加了没接线 | M77 | ✅ 完成 | `player_provider` 仍读硬编码常量，改 getter 读 RemoteConfig |
+| T-191 | 卡顿换源调试触发开关 | M77 | ✅ 完成 | `stall.debugForceStallAfterMs`，到位置无条件触发一次 `_handleCdnStall` |
+| T-192 | 专辑/歌手搜索是摆设 | M78 | ✅ 完成 | `_performSearchByType` 整个是空的（v0.1.x 清掉酷狗搜索），专辑/歌手只能聚合。改调 `searchAlbums` / `searchArtists` |
+| T-193 | 歌单卡片点不动 | M78 | ✅ 完成 | `_SearchAlbumCard` 在歌单 TAB 没传 `onTap`。改拉 `getPlaylist` → 打开 `PlaylistPage(localSongs:)` |
+| T-194 | 歌单点击直接播放（逻辑错） | M78 | ✅ 完成 | v0.1.47 写成整单开播，与专辑/歌手交互不一致。v0.1.48 改为进详情页 |
+| T-195 | 歌手卡片显示「0 首歌曲·0 张专辑」 | M78 | ✅ 完成 | `searchArtists` 不含统计数。`ArtistTile` 改为两计数都为 0 时不显示副标题 | `config.load` / `source.update`(含 from 字段) / `source.refresh` / `source.update.xy` |
 | T-177 | `home.load` 埋点 0 条 | M72 | ✅ 完成 | 首页是 `discover_page`，之前加在 `home_page`（「我的」页）。改为 `discover.load` 带逐区块耗时 |
 | T-174 | 源超时硬等音质档 | M71 | ✅ 完成 | 首档 ≥7500ms 且无 url 即 break，记 `fetch.abort`。原来同源连续 8001+7999ms 白等 |
 | T-171 | 导入探测 48 秒 | M69 | ✅ 完成 | `probeKugou` 逐首 `await` + 150ms 延迟 → 4 路限流并发。**同时解开了 `/search` 高频调用的来源** |
@@ -399,8 +413,11 @@
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.36**：远程配置下发 + 自建音源镜像 + 全套埋点（路线 A 落地）。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.36+42`）与根 `VERSION`（`0.1.36`）已同源。
+- 已发布 **v0.1.48**：搜索三 TAB 补齐（专辑/歌手/歌单全部可进详情页）。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.48+54`）与根 `VERSION`（`0.1.48`）已同源。
+- **发布流程（v0.1.38 起）**：`\.\release-both.ps1 -Tag vX.Y.Z`（本地构建一次 → 同一文件传 GitHub + Gitee → 闭环验证三处 sha256）。CI 只构建不发布。
+- **Gitee 仓库**：`zymaicode/XingYuanMusic`（**必须公开**，新仓库默认私有会导致匿名下载 403）。
+- **服务器**：`/opt/xy-sources/`（音源镜像 + config.json），SSH 需 Clash 规则 `IP-CIDR,43.134.40.182/32,DIRECT`。
 - **远程配置端点**：`https://chuanyunyunzang.art/xy-sources/config.json`（改参数不发版）。
 - **音源镜像端点**：`https://chuanyunyunzang.art/xy-sources/<name>.js`（服务器 `/opt/xy-sources/`，`locked.txt` 可锁定某源不跟上游）。
 - **日志端点**：`https://chuanyunyunzang.art/xy-logs/ingest`（Token 见服务器 `/opt/xy-logs/env`）。
