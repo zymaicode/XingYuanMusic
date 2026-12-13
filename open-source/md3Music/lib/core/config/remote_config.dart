@@ -104,6 +104,14 @@ class RemoteConfig {
   static const Duration _ttl = Duration(hours: 6);
   static const Duration _timeout = Duration(seconds: 10);
 
+  /// [XY] v0.1.43：冷启动检查的**最小间隔**（防抖）。
+  ///
+  /// 冷启动现在总是拉一次配置（和「冷启动查新版本」同一思路），
+  /// 但连续重启（调试、崩溃恢复、切账号）会把请求打得很密。
+  /// 5 分钟内重复启动直接复用上次结果 —— 配置本身是 500 字节的 JSON，
+  /// 5 分钟足够新鲜，也够挡住无意义的重复请求。
+  static const Duration _coldStartMinGap = Duration(minutes: 5);
+
   /// 代码里的默认值 —— 配置缺失时用它，也是「配置写错」时的最后防线。
   static const Map<String, Object> defaults = <String, Object>{
     // 下载
@@ -135,9 +143,11 @@ class RemoteConfig {
 
   /// 拉取并检查是否有新配置。
   ///
+  /// [force] 为 true 时按「冷启动」节奏检查（5 分钟防抖），否则按 6 小时 TTL。
+  ///
   /// - **首次安装**（无本机生效配置）：直接应用，返回 null
   /// - **有变更且未被拒绝过**：存入 [pending]，返回它（调用方负责弹面板）
-  /// - 无变更 / 已拒绝过 / 拉取失败：返回 null
+  /// - 无变更 / 已拒绝过 / 拉取失败 / 未到节流时间：返回 null
   Future<PendingConfigUpdate?> load({bool force = false}) async {
     final sw = Stopwatch()..start();
     try {
@@ -151,11 +161,18 @@ class RemoteConfig {
         _loaded = true;
       }
 
-      // 2. TTL 未到就不请求
-      if (!force && !isFirstRun) {
+      // 2. 判断是否该请求
+      //
+      // 两档节流：
+      //   · 冷启动（[force]=true）→ 只要距上次超过 [_coldStartMinGap] 就拉，
+      //     和「冷启动查新版本」同一思路 —— 用户重启 App 就是想拿到最新的。
+      //   · 常规调用 → 走 [_ttl]（6 小时），避免前台反复进设置页就打请求。
+      if (!isFirstRun) {
         final at = prefs.getInt(_prefsAt) ?? 0;
         final age = DateTime.now().millisecondsSinceEpoch - at;
-        if (age < _ttl.inMilliseconds) return null;
+        final limit =
+            force ? _coldStartMinGap.inMilliseconds : _ttl.inMilliseconds;
+        if (age < limit) return null;
       }
 
       // 3. 拉新的

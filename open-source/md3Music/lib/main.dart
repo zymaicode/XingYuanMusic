@@ -414,8 +414,9 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
 
   // [XY] v0.1.35：远程配置（并发/超时/探测块等参数，改配置即生效不发版）。
   // v0.1.41 起：变更**不再静默应用**，先暂存，首帧后用确认面板问用户。
+  // v0.1.43 起：冷启动**总是检查一次**（5 分钟防抖），和冷启动查新版本同一思路。
   // 拉取失败静默用默认值，不阻塞启动。
-  await RemoteConfig.instance.load();
+  await RemoteConfig.instance.load(force: true);
 
   // [XY] v0.1.25：加载更新下载线路偏好（直链 / 镜像加速）
   await UpdateRouteModeStore.instance.load();

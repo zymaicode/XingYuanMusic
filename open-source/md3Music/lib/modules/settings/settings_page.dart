@@ -23,6 +23,8 @@ import '../../core/services/stem_separation_service.dart';
 import '../../core/services/windows_app_lifecycle.dart';
 
 import '../../core/build_flags.dart';
+import '../../core/config/config_update_dialog.dart';
+import '../../core/config/remote_config.dart';
 import '../../core/platform_capabilities.dart';
 import '../../core/layout/page_title_alignment.dart';
 import '../../core/layout/page_layout.dart';
@@ -235,6 +237,10 @@ class _SettingsPageState extends State<SettingsPage>
 
   /// [XY] v0.1.24：诊断日志自动上报开关与最近一次上报结果。
   bool _diagUploadEnabled = true;
+
+  /// [XY] v0.1.43：配置检查的进行中状态与结果文案。
+  bool _isCheckingConfig = false;
+  String _configCheckStatus = '点击检查是否有新的运行参数';
   bool _isUploadingDiag = false;
   String _diagUploadStatus = '尚未上报';
 
@@ -1217,6 +1223,42 @@ class _SettingsPageState extends State<SettingsPage>
       _updateReminderEnabled = value;
     });
     await _settingsRepository.setUpdateReminderEnabled(value);
+  }
+
+  /// [XY] v0.1.43：手动检查配置更新。
+  ///
+  /// ## 为什么需要手动入口
+  ///
+  /// v0.1.41 起配置变更要用户确认才生效，但触发时机是「冷启动 + 5 分钟防抖」，
+  /// 改完服务端配置想立刻验证只能重启 App 再等。有了这个按钮：
+  /// · 你能点一下立刻看到面板（不用等防抖）
+  /// · 用户也能主动查有没有更新
+  Future<void> _checkConfigNow() async {
+    if (_isCheckingConfig) return;
+    setState(() {
+      _isCheckingConfig = true;
+      _configCheckStatus = '检查中…';
+    });
+    try {
+      final pending = await RemoteConfig.instance.load(force: true);
+      if (!mounted) return;
+      if (pending == null) {
+        setState(() => _configCheckStatus = '已是最新配置');
+        showToast('已是最新配置');
+      } else {
+        setState(() =>
+            _configCheckStatus = '发现 ${pending.changes.length} 项变更，待确认');
+        await showConfigUpdateDialog(context, pending);
+        if (!mounted) return;
+        setState(() => _configCheckStatus = RemoteConfig.instance.pending == null
+            ? '配置已更新'
+            : '有变更待确认');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _configCheckStatus = '检查失败：$e');
+    } finally {
+      if (mounted) setState(() => _isCheckingConfig = false);
+    }
   }
 
   /// [XY] v0.1.25：切换更新下载线路。
@@ -8070,6 +8112,21 @@ class _SettingsPageState extends State<SettingsPage>
               _setUpdateRouteMode(v);
             }
           },
+        ),
+        // [XY] v0.1.43：手动检查配置更新
+        // search: 配置 检查 更新 config
+        ListTile(
+          title: const Text('检查配置更新'),
+          subtitle: Text(_configCheckStatus),
+          leading: const Icon(Icons.tune),
+          trailing: _isCheckingConfig
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh, size: 18),
+          onTap: _isCheckingConfig ? null : _checkConfigNow,
         ),
         // [XY] v0.1.24：诊断日志自动上报（开关 + 手动触发）
         // search: 上报 上传 诊断 遥测 telemetry
