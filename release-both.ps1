@@ -116,16 +116,23 @@ if (-not $OnlyGitee) {
     $notes = Get-ChangelogSection $Tag
     $tmpNotes = Join-Path $env:TEMP "relnotes-$Tag.md"
     Set-Content -Path $tmpNotes -Value $notes -Encoding UTF8
+    # 注意：gh 失败时**不会抛 PowerShell 异常**，只设 $LASTEXITCODE。
+    # 2026-12-13 v0.1.39 踩坑：原来用 try/catch 判断 release 是否存在，
+    # gh release view 失败（release 不存在）后 $exists 仍被置为 true，
+    # 于是走了 upload 分支 → release not found → 什么都没发。
     $exists = $false
-    try { $null = gh release view $Tag --json tagName 2>$null; $exists = $true } catch { $exists = $false }
+    gh release view $Tag --json tagName 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { $exists = $true }
+    Write-Host ('      Release 已存在: ' + $exists)
     if ($exists) {
-      gh release upload $Tag $named "$named.sha256" --clobber 2>&1 | Select-Object -Last 1
-      Write-Host '      已存在 Release，覆盖上传'
+      gh release upload $Tag $named "$named.sha256" --clobber 2>&1 | Select-Object -Last 2
+      if ($LASTEXITCODE -ne 0) { throw "gh release upload 失败，退出码 $LASTEXITCODE" }
+      Write-Host '      已覆盖上传'
     } else {
-      gh release create $Tag $named "$named.sha256" --title $Tag --notes-file $tmpNotes 2>&1 | Select-Object -Last 1
+      gh release create $Tag $named "$named.sha256" --title $Tag --notes-file $tmpNotes 2>&1 | Select-Object -Last 2
+      if ($LASTEXITCODE -ne 0) { throw "gh release create 失败，退出码 $LASTEXITCODE" }
       Write-Host '      已创建 Release'
     }
-    if ($LASTEXITCODE -ne 0) { throw "gh 发布失败，退出码 $LASTEXITCODE" }
   } finally { Pop-Location }
 }
 
