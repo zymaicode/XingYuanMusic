@@ -7,6 +7,45 @@
 
 ---
 
+## v0.1.44
+
+### 修：`stall.*` 配置项加了但没接线
+
+v0.1.42 在 `RemoteConfig.defaults` 里声明了 `stall.minPositionSec` /
+`stall.minBufferedHeadroomMs`，但 `player_provider` **仍然读硬编码常量**：
+
+```dart
+static const int _stallMinPositionSec = 45;
+static const Duration _minBufferedHeadroomForStallWait = Duration(seconds: 10);
+```
+
+所以配置怎么改都不生效 —— 卡顿补位依旧无法触发的真正原因在这里，
+**不是机制坏了，是阈值调不动**。
+
+改为 getter：
+
+```dart
+static int get _stallMinPositionSec =>
+    RemoteConfig.instance.getInt('stall.minPositionSec');
+static Duration get _minBufferedHeadroomForStallWait =>
+    RemoteConfig.instance.getDuration('stall.minBufferedHeadroomMs');
+```
+
+用 getter 而非 const 的理由：const 编译期定死，配置改不动；getter 每次读最新值，
+**配置应用后无需重启**。
+
+顺带把预取位置绑定到同一配置（`minPositionSec + 7`），避免只调起点不调预取导致
+预取早于检测。
+
+### 验证记录（v0.1.43 实测）
+
+| 项 | 结果 |
+| --- | --- |
+| 冷启动自动弹面板 | ✅ 3 项变更全部正确显示 |
+| 点「应用」生效 | ✅ 面板关闭、配置落盘 |
+| 重启不再弹 | ✅ 已验证 |
+| 卡顿补位触发 | ❌ 仍不触发（本版修复的正是这个） |
+
 ## v0.1.43
 
 ### 新：冷启动总是检查配置 + 手动检查按钮

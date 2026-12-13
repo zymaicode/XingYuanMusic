@@ -25,6 +25,7 @@ import '../core/services/automix/automix_analyzer.dart';
 import '../core/services/automix/automix_planner.dart';
 import '../core/services/audio_source_load_deadline.dart';
 import '../core/services/desktop_lyric_service.dart';
+import '../core/config/remote_config.dart';
 import '../core/services/diagnostic_logger.dart';
 import '../core/services/xy_event.dart';
 import '../core/services/equalizer_service.dart';
@@ -552,14 +553,30 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   // 检测延迟 ≈ 2 个采样窗口（约 4 秒），加上 API 刷新 ~1 秒，5 秒内恢复。
   // 预防性预取：position 到达 _stallPrefetchPositionSec 时后台预取新 URL，
   // 卡死瞬间直接用缓存 URL 续播（跳过 API 请求，等待趋近 0）。
-  static const int _stallMinPositionSec = 45;
-  static const int _stallPrefetchPositionSec = 52;
+  // [XY] v0.1.44：卡顿检测阈值改为**可远程配置**。
+  //
+  // ## 为什么必须可配置
+  //
+  // 默认值（45 秒起点 / 10 秒缓冲余量）在正常网络下**几乎不可能触发**：
+  // 实测断网 55 秒都没让 `_handleCdnStall` 跑起来 —— 缓冲余量始终远大于 10 秒，
+  // 而断网又会让播放器直接报错停止（`platformPlaying == false`，整段跳过）。
+  //
+  // 这个机制到底有没有效，长期无法验证。现在通过 config.json 把阈值调低
+  // （如 8 秒 / 2000 毫秒），就能在正常网络下复现「卡顿 → 换源 → 无感续播」。
+  //
+  // ## 为什么用 getter 而不是 static const
+  //
+  // const 会在编译期定死，RemoteConfig 改不动。改 getter 后每次读都取最新值，
+  // 配置应用后无需重启。
+  static int get _stallMinPositionSec =>
+      RemoteConfig.instance.getInt('stall.minPositionSec');
+  static int get _stallPrefetchPositionSec =>
+      RemoteConfig.instance.getInt('stall.minPositionSec') + 7;
   static const Duration _rateCheckInterval = Duration(seconds: 2);
   static const double _minPlaybackRate = 0.5;
-  // URL刷新在AVD观测需5～6秒；保留10秒缓冲余量，期间不重建解码器。
-  static const Duration _minBufferedHeadroomForStallWait = Duration(
-    seconds: 10,
-  );
+  /// URL刷新在AVD观测需5～6秒；期间不重建解码器。
+  static Duration get _minBufferedHeadroomForStallWait =>
+      RemoteConfig.instance.getDuration('stall.minBufferedHeadroomMs');
   static const int _stallMaxRetries = 3;
   int _stallRetries = 0;
   String? _stallSongId;
