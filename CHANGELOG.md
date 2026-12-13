@@ -7,6 +7,62 @@
 
 ---
 
+## v0.1.35
+
+### 新：**远程配置下发** —— 改参数不用发版
+
+以前调一个数字（下载并发、探测超时、取链预算）要走完整发版流程：
+改代码 → 构建 3 分钟 → CI 12 分钟 → 用户手动更新。**改一个数字半小时。**
+
+现在这些参数从服务器拉，改完 6 小时内对所有设备生效：
+
+```json
+https://chuanyunyunzang.art/xy-sources/config.json
+{
+  "download": { "segmentCount": 4, "maxConcurrentSegments": 4,
+                "probeBytes": 262144, "probeTimeoutMs": 8000 },
+  "fetch":    { "searchBudgetMs": 6000, "sourceBudgetMs": 8000 },
+  "import":   { "timeoutMs": 20000 }
+}
+```
+
+**安全设计**：默认值写死在代码里（`RemoteConfig.defaults`），网络失败 / 配置缺失 /
+解析异常全部回退默认值；只接受已在 `defaults` 声明过的键，配置里塞未知项会被忽略。
+
+已接入的可调参数：
+
+| 模块 | 参数 | 默认 | 服务端当前 |
+| --- | --- | --- | --- |
+| 下载 | `segmentCount` | 4 | 4 |
+| 下载 | `maxConcurrentSegments` | 2 | **4** |
+| 下载 | `probeBytes` | 64KB | **256KB** |
+| 下载 | `probeTimeoutMs` | 12000 | **8000** |
+| 取链 | `searchBudgetMs` | 6000 | 6000 |
+| 取链 | `sourceBudgetMs` | 8000 | 8000 |
+| 取链 | `searchLimit` | 20 | 20 |
+| 导入 | `timeoutMs` | 20000 | 20000 |
+
+### 新：自建音源镜像（GitHub 保留兜底）
+
+音源脚本现在**优先从自建服务器拉**，失败才回退 GitHub 链：
+
+```
+① https://chuanyunyunzang.art/xy-sources/<name>.js     ← 自建（快、可控）
+② https://gh-proxy.com/...                              ← 镜像                
+③ https://ghfast.top/...                                ← 镜像                
+④ https://ghproxy.net/...                               ← 镜像                
+⑤ https://raw.githubusercontent.com/...                 ← 直连（最终兜底）     
+```
+
+**服务器侧**：
+- `/opt/xy-sources/live/` 每 6 小时从上游同步（systemd timer）
+- `/opt/xy-sources/mirror/` 永久镜像一份（上游停更也不怕）
+- `/opt/xy-sources/locked.txt` 里列出的源跳过更新（保留你手改的版本）
+- `/opt/xy-sources/manifest.json` 记录每个源的 sha256 / bytes / locked 状态
+
+**两个更新器都改了**（`LinSourceUpdater` 实际生效、`XySourceUpdater` 自检页用），
+都指向同一个自建目录，避免「改了一个另一个还是老样子」。
+
 ## v0.1.34
 
 ### 新：音质「自动（最高可用）」档，并作为默认

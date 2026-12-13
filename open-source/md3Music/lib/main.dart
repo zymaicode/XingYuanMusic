@@ -53,6 +53,7 @@ import 'widgets/md3_lyric_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/config/xy_cloud_playlist_policy.dart';
+import 'core/config/remote_config.dart';
 import 'core/services/diagnostic_reporter.dart';
 import 'modules/update/update_route_mode.dart';
 import 'services/xy_bridge/xy_playback_bridge.dart';
@@ -396,6 +397,10 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   Future.delayed(const Duration(seconds: 3), () {
     unawaited(XyPlaybackBridge.instance.ensureReady().catchError((_) => false));
   });
+
+  // [XY] v0.1.35：远程配置（并发/超时/探测块等参数，改配置即生效不发版）。
+  // 拉取失败静默用默认值，不阻塞启动。
+  await RemoteConfig.instance.load();
 
   // [XY] v0.1.25：加载更新下载线路偏好（直链 / 镜像加速）
   await UpdateRouteModeStore.instance.load();

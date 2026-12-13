@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'apk_mirror.dart';
+import '../../core/config/remote_config.dart';
 import '../../core/services/xy_event.dart';
 import 'apk_route.dart';
 import 'update_route_mode.dart';
@@ -51,11 +52,15 @@ class ApkDownloadService {
   /// 2 段 × 27MB 意味着很可能整段都跑在一条已经变慢的线路上。
   ///
   /// 现在分开两件事：**段数 4**（更细的线路切换粒度）+ **并发 2**（不抢带宽）。
-  static const int segmentCount = 4;
+  /// [XY] v0.1.35：改为可远程配置（默认值仍在 RemoteConfig.defaults 里）。
+  static int get segmentCount =>
+      RemoteConfig.instance.getInt('download.segmentCount');
   static const int minSegmentBytes = 1024 * 1024;
 
   /// 同时进行的段数上限。段数多于它时，其余段排队。
-  static const int maxConcurrentSegments = 2;
+  /// [XY] v0.1.35：可远程调（曾因固定 2 路并发导致下载不满带宽）。
+  static int get maxConcurrentSegments =>
+      RemoteConfig.instance.getInt('download.maxConcurrentSegments');
 
   /// 单段最多换几条线路重试（弱网下需要更多耐心）。
   static const int maxRouteAttempts = 5;

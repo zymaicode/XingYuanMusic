@@ -30,9 +30,16 @@ class XySourceUpdater {
   XySourceUpdater._();
   static final XySourceUpdater instance = XySourceUpdater._();
 
+  /// [XY] v0.1.35：自建音源镜像（第一候选）。
+  ///
+  /// 与 [LinSourceUpdater] 共用同一个服务器目录 —— 两个更新器虽然实现独立
+  /// （按用户要求都保留，互为冗余），但下载源应一致，避免「一个更新了另一个没有」。
+  static const String _selfBase = 'https://chuanyunyunzang.art/xy-sources';
+
   /// 上游源列表（name -> url）
   ///
   /// 统一走 ghproxy 加速（国内直连 raw.githubusercontent 常失败）。
+  /// 注意：这是**兜底**通道，正常情况下会先试 [_selfBase]。
   static const String _base =
       'https://ghproxy.net/raw.githubusercontent.com/pdone/lx-music-source/main';
 
@@ -104,7 +111,9 @@ class XySourceUpdater {
       final name = e.key;
       final url = e.value;
       try {
-        final text = await _fetch(url);
+        // ① 优先自建镜像；② 失败回退 ghproxy 上游（见 _selfBase 的说明）
+        var text = await _fetch('$_selfBase/$name.js');
+        if (text == null) text = await _fetch(url);
         if (text == null) {
           failed++;
           continue;

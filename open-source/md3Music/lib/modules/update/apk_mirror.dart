@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../core/config/remote_config.dart';
 import '../../core/services/xy_event.dart';
 import 'apk_route.dart';
 
@@ -87,13 +88,16 @@ class ApkMirrorSelector {
   ///
   /// v0.1.2 真机（4G，GitHub 直连 67 KB/s）：128KB 要接近 2s，正好卡在超时边缘，
   /// 降到 64KB 让「能通但慢」的源也能测出来。
-  static const int probeBytes = 64 * 1024;
+  /// [XY] v0.1.35：可远程调（64KB 时严重低估速度，实测探测 15KB/s vs 实际 856KB/s）。
+  static int get probeBytes =>
+      RemoteConfig.instance.getInt('download.probeBytes');
 
   /// 单源探测超时。
   ///
   /// 从 6s 提到 12s：镜像首包在移动网络下经常 8~10s 才回来，
   /// 6s 会把「还能用」的源直接判死（真机实测 gh-proxy 首包超 6s，但长连接可下）。
-  static const Duration probeTimeout = Duration(seconds: 12);
+  static Duration get probeTimeout =>
+      RemoteConfig.instance.getDuration('download.probeTimeoutMs');
 
   static Future<List<MirrorSpeed>> rank(
     String githubUrl, {

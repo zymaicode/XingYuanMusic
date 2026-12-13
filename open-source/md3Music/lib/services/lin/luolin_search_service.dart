@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/song.dart';
+import '../../core/config/remote_config.dart';
 import 'lin_runtime.dart';
 import 'luolin_source_service.dart';
 import '../../data/repositories/candidate_pool.dart';
@@ -30,10 +31,12 @@ class LuolinSearchService {
   /// 为什么是 6s 而不是 1.5s：首次搜索要冷启动 WebView + 载入 304KB bundle
   /// + 依赖打桩（真机实测冷启动 ~1.5s），1.5s 预算会导致**首次搜索必定超时**。
   /// 关键点是**不阻塞酷狗首屏**（并发 + 晚到追加），因此预算可以放宽。
-  static const Duration _budget = Duration(milliseconds: 6000);
+  /// [XY] v0.1.35：可远程调（超时太长会拖慢取链前的搜索阶段）。
+  static Duration get _budget =>
+      RemoteConfig.instance.getDuration('fetch.searchBudgetMs');
 
   /// 结果上限（与酷狗首屏对齐，避免列表过长）。
-  static const int _limit = 20;
+  static int get _limit => RemoteConfig.instance.getInt('fetch.searchLimit');
 
   /// 最近一次搜索诊断（不做持久化，仅日志/面板用）。
   final Map<String, String> lastErrors = <String, String>{};

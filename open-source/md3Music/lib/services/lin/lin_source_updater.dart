@@ -29,6 +29,7 @@
 //
 // 铁律10可逆：删除本服务 + 移除 bootstrap 调用即回到纯 asset 加载。
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -39,6 +40,21 @@ import 'github_raw_fetcher.dart';
 class LinSourceUpdater {
   LinSourceUpdater._();
   static final LinSourceUpdater instance = LinSourceUpdater._();
+
+  /// [XY] v0.1.35：自建音源镜像（优先于 GitHub 链）。
+  ///
+  /// ## 为什么加这一层
+  ///
+  /// GitHub 系（含 gh-proxy/ghfast/ghproxy）在国内移动网络下不稳定，
+  /// 而且上游项目随时可能停更。自建镜像由服务器定时从上游同步，
+  /// 并在首次同步时固化一份永久镜像 —— 上游挂了也不影响已镜像的源。
+  ///
+  /// ## 为什么不是替换而是并存
+  ///
+  /// 自建服务器的带宽/位置不一定每次都比 GitHub 快（见实测：fish.js 6.2s），
+  /// 所以**只把它当作第一候选**，失败仍然回退到原有 GitHub 链。
+  /// 任何一环挂了都还有备选，这才是真正的冗余。
+  static const String _selfBase = 'https://chuanyunyunzang.art/xy-sources';
 
   static const String _base =
       'https://raw.githubusercontent.com/pdone/lx-music-source/main/';
@@ -101,15 +117,23 @@ class LinSourceUpdater {
       }
     }
     var updated = 0;
+    var fromSelf = 0;
     for (final e in urls.entries) {
-      final text = await GithubRawFetcher.instance.fetchText(
-        e.value,
-        // 源脚本必须含 lx 的元信息；否则多半是镜像返回的错误页
-        validate: (t) => t.contains('lx.on') || t.contains('@name'),
-        onLog: log,
-      );
+      // ① 优先自建镜像（快、可控、上游停更也不影响）
+      var text = await _fetchSelf(e.key, log);
+      if (text != null) {
+        fromSelf++;
+      } else {
+        // ② 回退到 GitHub 链（直连 → gh-proxy → ghfast → ghproxy.net）
+        text = await GithubRawFetcher.instance.fetchText(
+          e.value,
+          // 源脚本必须含 lx 的元信息；否则多半是镜像返回的错误页
+          validate: (t) => t.contains('lx.on') || t.contains('@name'),
+          onLog: log,
+        );
+      }
       if (text == null) {
-        log('[LinUpdater] ${e.key} 更新失败（所有入口均不可用）');
+        log('[LinUpdater] ${e.key} 更新失败（自建 + GitHub 链均不可用）');
         continue;
       }
       try {
@@ -122,7 +146,41 @@ class LinSourceUpdater {
     if (updated > 0) {
       await File(dir.path + '/.stamp').writeAsString(DateTime.now().toIso8601String());
     }
-    log('[LinUpdater] 更新 $updated/${urls.length} 个源');
+    log('[LinUpdater] 更新 $updated/${urls.length} 个源（其中 $fromSelf 个来自自建镜像）');
     return updated;
+  }
+
+  /// 从自建镜像拉一个源。返回 null 表示不可用（调用方回退 GitHub 链）。
+  ///
+  /// 自建镜像的路径是扁平的（`/xy-sources/xinghai.js`），与上游的
+  /// `xinghai/latest.js` 不同，所以不能复用 [GithubRawFetcher] 的前缀拼接。
+  Future<String?> _fetchSelf(
+    String name,
+    void Function(String) log,
+  ) async {
+    final target = '$_selfBase/$name.js';
+    final client = HttpClient()..connectionTimeout = GithubRawFetcher.connectTimeout;
+    try {
+      final req = await client.getUrl(Uri.parse(target));
+      req.headers.set('User-Agent', 'XingYuanMusic-SourceUpdater');
+      final resp = await req.close().timeout(GithubRawFetcher.totalTimeout);
+      if (resp.statusCode != 200) {
+        log('[LinUpdater] 自建镜像 $name -> HTTP ${resp.statusCode}');
+        return null;
+      }
+      final text = await resp.transform(const Utf8Decoder()).join();
+      // 与 GitHub 链同样的内容校验：防止把 404 页面写进缓存
+      if (!(text.contains('lx.on') || text.contains('@name'))) {
+        log('[LinUpdater] 自建镜像 $name -> 内容校验不通过');
+        return null;
+      }
+      log('[LinUpdater] 自建镜像 $name -> OK（${text.length} 字符）');
+      return text;
+    } catch (e) {
+      log('[LinUpdater] 自建镜像 $name -> $e');
+      return null;
+    } finally {
+      client.close(force: true);
+    }
   }
 }

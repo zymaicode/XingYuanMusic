@@ -19,6 +19,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/config/remote_config.dart';
 import '../kugou_api/kugou_models.dart';
 import '../lin/lin_runtime.dart';
 import 'lin_url_probe.dart';
@@ -168,7 +169,10 @@ class LuolinSourceService {
   /// 单次取链预算（条目级，不影响搜索渲染）。
   // [Luolin] 4s→8s：部分聚合源脚本较大(600KB+)，WebView执行+取链需要更久；
   // 抢答是首个成功者胜出，延长预算只增加兜底时间，不拖慢快速源。
-  static const Duration _budget = Duration(milliseconds: 8000);
+  /// [XY] v0.1.35：可远程调。真机日志显示源挂掉时这一档等满 8 秒 × 3 档 = 24 秒，
+  /// 已在 resolveFor 加了超时止损，这里的总预算也可按网络情况调。
+  static Duration get _budget =>
+      RemoteConfig.instance.getDuration('fetch.sourceBudgetMs');
 
   Map<String, Map<String, dynamic>> get loadedScripts => Map.unmodifiable(_caps);
 
