@@ -95,6 +95,9 @@
 | M70 | **v0.1.30 导入入口写酷狗云端修复** | ✅ **已完成**（2026-12-12） |
 | M71 | **v0.1.31 启动预热音源 + 超时止损** | ✅ **已完成**（2026-12-13） |
 | M72 | **v0.1.32 导入跳过探测 + 三处埋点失效修复** | ✅ **已完成**（2026-12-13） |
+| M73 | **v0.1.33–v0.1.34 音质映射修复 + 自动音质档** | ✅ **已完成**（2026-12-13） |
+| M74 | **v0.1.35 远程配置下发 + 自建音源镜像**（路线 A 落地） | ✅ **已完成**（2026-12-13） |
+| M75 | **v0.1.36 远程配置与镜像埋点** | ✅ **已完成**（2026-12-13） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -262,6 +265,13 @@
 | T-173 | 取链端到端 21–47 秒 | M71 | ✅ 完成 | 差额全在 `ensureReady()`（9 个 JS 源 WebView 分批装载）。改为启动 3 秒后后台预热 + `fetch.ready` 埋点 |
 | T-175 | 导入探测 46 秒 | M72 | ✅ 完成 | `probeKugou` 结果只影响 `sourceTag`，播放时治理层自选源 → 46 秒纯白等且打出 376 次 `/search`。改为跳过探测，376 首 46s→2s |
 | T-176 | `/search` 摘要恒空 | M72 | ✅ 完成 | 酷狗参数名是 `keywords`（复数），代码取 `keyword`（单数）→ 903 次一条都没记到 |
+| T-178 | Hi-Res/母带映射成 128k | M73 | ✅ 完成 | `AudioQuality.hires.value='high'`、`viper='viper_tape'` 不含 `flac/hires/320` 关键字 → 全掉进 `return '128k'`。违反 R-1，已按枚举值精确匹配 |
+| T-179 | 音质胶囊显示落雪码 | M73 | ✅ 完成 | `KugouQuality.labelOf` 的 key 是酷狗码，落雪码 `128k` 匹配不上就原样返回 |
+| T-180 | 新增「自动（最高可用）」音质档 | M73 | ✅ 完成 | 默认 128k 让降级链退化成单档；auto 从 flac24bit 起请求 |
+| T-181 | 冷启动装载两遍 | M73 | ✅ 完成 | `_ready` 无并发保护，预热与播放并发进入 → 加 `_readyFuture` 复用 |
+| T-182 | 远程配置下发 | M74 | ✅ 完成 | `RemoteConfig`（prefs 缓存 + 6h TTL + 默认值兜底 + 白名单键），接入下载/探测/取链/导入四模块 |
+| T-183 | 自建音源镜像 | M74 | ✅ 完成 | `/opt/xy-sources/`（live 每 6h 同步 + mirror 永久镜像 + locked.txt 锁定），Caddy `/xy-sources/*`，客户端两级更新器均优先自建、GitHub 兜底 |
+| T-184 | 远程配置/镜像埋点 | M75 | ✅ 完成 | `config.load` / `source.update`(含 from 字段) / `source.refresh` / `source.update.xy` |
 | T-177 | `home.load` 埋点 0 条 | M72 | ✅ 完成 | 首页是 `discover_page`，之前加在 `home_page`（「我的」页）。改为 `discover.load` 带逐区块耗时 |
 | T-174 | 源超时硬等音质档 | M71 | ✅ 完成 | 首档 ≥7500ms 且无 url 即 break，记 `fetch.abort`。原来同源连续 8001+7999ms 白等 |
 | T-171 | 导入探测 48 秒 | M69 | ✅ 完成 | `probeKugou` 逐首 `await` + 150ms 延迟 → 4 路限流并发。**同时解开了 `/search` 高频调用的来源** |
@@ -389,8 +399,10 @@
 
 ### 7.1 当前状态（2026-12-10）
 
-- 已发布 **v0.1.32**：导入跳过探测（46s→2s）+ 三处埋点失效修复。
-- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.32+38`）与根 `VERSION`（`0.1.32`）已同源。
+- 已发布 **v0.1.36**：远程配置下发 + 自建音源镜像 + 全套埋点（路线 A 落地）。
+- 版本单一来源：`open-source/md3Music/pubspec.yaml`（`0.1.36+42`）与根 `VERSION`（`0.1.36`）已同源。
+- **远程配置端点**：`https://chuanyunyunzang.art/xy-sources/config.json`（改参数不发版）。
+- **音源镜像端点**：`https://chuanyunyunzang.art/xy-sources/<name>.js`（服务器 `/opt/xy-sources/`，`locked.txt` 可锁定某源不跟上游）。
 - **日志端点**：`https://chuanyunyunzang.art/xy-logs/ingest`（Token 见服务器 `/opt/xy-logs/env`）。
 - **日志落盘**：`/opt/xy-logs/data/<日期>/<设备哈希>/<时间戳>-<版本>.jsonl.gz`，保留 7 天后由客户端删除本地副本。
 - ✅ **歌单相关已零酷狗接口**：读列表、新建、删除、加歌、删歌、改名、排序、封面（本地不提供封面功能）。
