@@ -9,6 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:m3e_core/m3e_core.dart';
 
 import '../../data/models/album.dart';
+import '../../data/models/artist.dart';
+import '../../widgets/album_card.dart';
+import '../../widgets/artist_tile.dart';
 import '../../data/models/song.dart';
 import '../../providers/kugou_provider.dart';
 import '../../core/layout/adaptive_content_grid.dart';
@@ -82,6 +85,25 @@ class _SearchPageState extends State<SearchPage>
   String? _currentLinQuery; // [Luolin] 落雪结果归属词，防快速切词时旧结果串入新词
   // [Luolin] 落雪歌单搜索结果（落雪 songList.search 归一）
   List<Map<String, dynamic>> _linPlaylists = const [];
+
+  // [XY] v0.1.46：专辑/歌手改为**真实接口搜索**（原先靠歌曲结果聚合，只能拿到
+  // 搜索命中的那几首，导致「叶惠美 1 首」这种残缺数据）。
+  //
+  // ## 为什么可以调酷狗接口
+  //
+  // CLAUDE.md §4 功能处置原则：「落雪接不上但酷狗有的 → 保持酷狗」，
+  // 其中明确列出**歌手/专辑详情**。落雪 vendor 只暴露 musicUrl / lyric / pic
+  // 与 songList.search，**没有 album.search / artist.search**，所以这两类必须走酷狗。
+  //
+  // ## 与「只做落雪源」的关系
+  //
+  // 「只做落雪源」约束的是**歌曲播放链路**（取链、歌词、封面），
+  // 不约束「找不到就别给」的元数据检索。歌曲 TAB 仍然只有落雪结果，
+  // 专辑/歌手 TAB 用酷狗元数据（不带播放地址），点进详情页也走酷狗。
+  List<Album> _kugouAlbums = const <Album>[];
+  List<Artist> _kugouArtists = const <Artist>[];
+  bool _metaSearching = false;
+  bool _openingPlaylist = false;
   late TabController _tabController;
   List<String> _searchHistory = [];
   String _query = '';
@@ -299,11 +321,56 @@ class _SearchPageState extends State<SearchPage>
 
   Future<void> _performSearchByType(String query, String type) async {
     if (query.trim().isEmpty) return;
-    // [XY] 只做落雪源：不再调用酷狗搜索接口。
+    // [XY] v0.1.46：专辑 / 歌手走**酷狗真实搜索**。
     //
-    // ll music 这里调 `kugouProvider.search(...)` 填「酷狗源」页签；
-    // 我们的结果单一来自落雪（LuolinSearchService），酷狗 API 暂不参与搜索。
-    // 类型页签切换时落雪结果已在内存，无需再请求。
+    // 原先这个方法整个是空的（v0.1.x「只做落雪源」时清掉了酷狗搜索），
+    // 于是专辑/歌手 TAB 只能拿歌曲结果聚合 —— 实测搜「jay」得到
+    // 「叶惠美 1 首」「七里香 2 首」，全是搜索命中的碎片，不是真实专辑。
+    //
+    // 现在：这两个 TAB 调酷狗接口拿完整元数据；歌曲 TAB 仍然只来自落雪。
+    if (type != 'album' && type != 'artist') return;
+    if (_metaSearching) return;
+    _metaSearching = true;
+    try {
+      final api = KugouApiClient();
+      if (type == 'album') {
+        final briefs = await api.searchAlbums(query, pagesize: 30);
+        if (!mounted) return;
+        setState(() {
+          _kugouAlbums = (briefs ?? const <KugouAlbumBrief>[])
+              .map((b) => Album(
+                    id: b.id,
+                    name: b.name,
+                    artist: b.artistName ?? '',
+                    artworkUri: b.coverUrl,
+                    // 搜索结果不含曲目数，用 0 表示「未知」，UI 不显示
+                    songCount: 0,
+                    year: b.year,
+                    globalCollectionId: b.globalCollectionId,
+                  ))
+              .toList();
+        });
+      } else {
+        final briefs = await api.searchArtists(query, pagesize: 30);
+        if (!mounted) return;
+        setState(() {
+          _kugouArtists = (briefs ?? const <KugouArtistBrief>[])
+              .map((b) => Artist(
+                    id: b.id,
+                    name: b.name,
+                    artworkUri: b.avatarUrl,
+                    // 搜索接口不返回统计数，用 0 表示未知（UI 不显示）
+                    songCount: 0,
+                    albumCount: 0,
+                  ))
+              .toList();
+        });
+      }
+    } catch (e) {
+      debugPrint('[Search] 酷狗 $type 搜索失败: $e');
+    } finally {
+      _metaSearching = false;
+    }
   }
 
   @override
@@ -812,6 +879,77 @@ class _SearchPageState extends State<SearchPage>
     }
   }
 
+  /// [XY] v0.1.46：打开一个落雪歌单并直接开播。
+  ///
+  /// 链路：`LinRuntime.getPlaylist(platform, id)` → `data['list']` 转 Song
+  /// → 替换播放队列。
+  ///
+  /// 与「导入歌单」的区别：导入会落盘成本地歌单（`LocalPlaylistRepository`），
+  /// 这里只是临时播放，不写任何持久化数据 —— 用户点一下就能听整张歌单。
+  Future<void> _openLinPlaylist(String listId, String platform) async {
+    if (_openingPlaylist) return;
+    setState(() => _openingPlaylist = true);
+    try {
+      final res = await LinRuntime.instance
+          .getPlaylist(platform, listId)
+          .timeout(const Duration(seconds: 25));
+      if (!mounted) return;
+      if (res['ok'] != true) {
+        final err = (res['error'] ?? '未知错误').toString();
+        _showSnack('打开歌单失败：$err');
+        return;
+      }
+      final data = res['data'];
+      final rawList = (data is Map ? (data['list'] as List?) : null) ?? const [];
+      final songs = <Song>[];
+      for (final item in rawList) {
+        if (item is! Map) continue;
+        songs.add(Song(
+          id: (item['hash'] ?? item['songmid'] ?? item['id'] ?? '').toString(),
+          title: (item['name'] ?? '').toString(),
+          artist: (item['singer'] ?? '').toString(),
+          album: (item['albumName'] ?? item['album'] ?? '').toString(),
+          duration: _parseInterval(item['_interval'] ?? item['interval']),
+          isOnline: true,
+          artworkUri: item['img']?.toString(),
+          sourceTag: 'lin:$platform:$platform',
+          linMusicInfo: Map<String, dynamic>.from(item),
+        ));
+      }
+      if (songs.isEmpty) {
+        _showSnack('该歌单没有可播放的曲目');
+        return;
+      }
+      final player = context.read<PlayerProvider>();
+      await player.playPlaylist(songs, 0);
+      _showSnack('已开始播放 ${songs.length} 首');
+    } catch (e) {
+      if (mounted) _showSnack('打开歌单失败：$e');
+    } finally {
+      if (mounted) setState(() => _openingPlaylist = false);
+    }
+  }
+
+  void _showSnack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  /// 解析 `mm:ss` 或秒数为 Duration。
+  static Duration _parseInterval(Object? v) {
+    if (v == null) return Duration.zero;
+    if (v is num) return Duration(seconds: v.toInt());
+    final parts = v.toString().split(':');
+    if (parts.length == 2) {
+      final m = int.tryParse(parts[0]) ?? 0;
+      final s = int.tryParse(parts[1]) ?? 0;
+      return Duration(minutes: m, seconds: s);
+    }
+    return Duration.zero;
+  }
+
   /// [Luolin] 落雪歌单搜索（并发，带归属词校验防串词）。
   Future<void> _searchLinPlaylists(String keywords) async {
     if (!mounted) return;
@@ -933,21 +1071,58 @@ class _SearchPageState extends State<SearchPage>
         itemCount: _linPlaylists.length,
         itemBuilder: (context, index) {
           final pl = _linPlaylists[index];
+          final listId = (pl['id'] ?? '').toString();
+          final platform = (pl['source'] ?? '').toString();
           return _SearchAlbumCard(
             name: (pl['name'] ?? '').toString().replaceAll(
               RegExp(r'<[^>]*>'),
               '',
             ),
             artist:
-                '${pl['total'] ?? pl['trackCount'] ?? 0} 首 · 落雪·${pl['source'] ?? ''}',
+                '${pl['total'] ?? pl['trackCount'] ?? 0} 首 · 落雪·$platform',
             artworkUri: pl['img']?.toString() ?? pl['cover']?.toString(),
             icon: Icons.queue_music,
+            // [XY] v0.1.46：歌单卡片此前**完全没有 onTap**，点了没反应 ——
+            // 搜索能搜到（194 首 / 635 首），但进不去，这是「摆设」的核心。
+            //
+            // 现在点击调落雪 `songList.get` 拉完整曲目，直接替换播放队列开播。
+            // 不新建页面：`PlaylistPage` 是本地歌单（有增删改），不是在线歌单详情。
+            onTap: (listId.isEmpty || platform.isEmpty)
+                ? null
+                : () => _openLinPlaylist(listId, platform),
           );
         },
       );
     }
-    // [Luolin] 专辑页：歌曲结果按 albumId 聚合（二次加工，非原生专辑搜索）。
+    // [XY] v0.1.46 专辑页：**优先酷狗真实搜索**，为空才回退歌曲聚合。
+    //
+    // 真实结果的卡片可点击进 `AlbumDetailPage`（那里的 `getAlbumDetail`
+    // 会拉完整曲目）；聚合结果没有真实 albumId，点进去是残缺的，所以不给点击。
     if (typeIndex == 1) {
+      if (_kugouAlbums.isNotEmpty) {
+        return PinchableGridView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
+          childAspectRatio: 0.8,
+          spacing: AppSpacing.md,
+          itemCount: _kugouAlbums.length,
+          itemBuilder: (context, index) {
+            final album = _kugouAlbums[index];
+            return AlbumCard(
+              album: album,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AlbumDetailPage(album: album),
+                ),
+              ),
+            );
+          },
+        );
+      }
+      if (_metaSearching) return const Center(child: M3ELoadingIndicator());
+      // 回退：歌曲结果聚合（真实接口无结果时至少不空屏）
       final albums = _aggregateLinAlbums();
       if (albums.isEmpty) return _buildNoResult();
       return PinchableGridView(
@@ -970,7 +1145,33 @@ class _SearchPageState extends State<SearchPage>
       );
     }
     // [Luolin] 歌手页：按 singer 聚合。
+    // [XY] v0.1.46 歌手页：**优先酷狗真实搜索**，为空才回退聚合。
+    //
+    // 真实结果可点进 `ArtistDetailPage`（那里有完整专辑/单曲列表）；
+    // 聚合结果只有歌手名，没有真实 artistId，点了也进不去。
     if (typeIndex == 2) {
+      if (_kugouArtists.isNotEmpty) {
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
+          itemCount: _kugouArtists.length,
+          itemBuilder: (context, index) => ArtistTile(
+            artist: _kugouArtists[index],
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ArtistDetailPage(
+                  artistId: _kugouArtists[index].id,
+                  artistName: _kugouArtists[index].name,
+                  avatarUrl: _kugouArtists[index].artworkUri,
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      if (_metaSearching) return const Center(child: M3ELoadingIndicator());
       final artists = _aggregateLinArtists();
       if (artists.isEmpty) return _buildNoResult();
       return ListView.builder(
