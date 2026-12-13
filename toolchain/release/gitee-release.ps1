@@ -1,17 +1,13 @@
 # gitee-release.ps1 — Gitee Release 命令行封装（对齐 gh release 用法）
 #
-# ## 设计原则：**绝不静默失败**
+# 设计原则：**绝不静默失败**。所有失败路径一律 throw。
 #
-# 2026-12-13 踩过的坑：v0.1.38 发布时本脚本的 create 失败被 catch 吞掉（只 Write-Output），
-# 外层 release-both.ps1 以为成功 —— Gitee 上根本没有那一版，两处 SHA256 不一致。
-# 现在所有失败路径一律 throw，调用方必须处理。
-#
-# ## 用法
-#
+# 用法：
 #   .\gitee-release.ps1 latest
 #   .\gitee-release.ps1 list
-#   .\gitee-release.ps1 publish -Tag v0.1.39 -File dist\xxx.apk -Notes '说明'
-#   .\gitee-release.ps1 download -Tag v0.1.39 -OutDir dist\v0.1.39
+#   .\gitee-release.ps1 publish -Tag v0.1.43 -File dist\xxx.apk -Notes '说明'
+#   .\gitee-release.ps1 verify -Tag v0.1.43
+#   .\gitee-release.ps1 download -Tag v0.1.43 -OutDir dist\v0.1.43
 param(
   [Parameter(Mandatory=$true, Position=0)]
   [ValidateSet('latest','list','create','upload','publish','download','verify')]
@@ -43,11 +39,7 @@ function Invoke-GiteeGet($url) {
 }
 
 function Get-ReleaseByTag($t) {
-  try {
-    return Invoke-GiteeGet "$RepoPath/releases/tags/$t"
-  } catch {
-    return $null
-  }
+  try { return Invoke-GiteeGet "$RepoPath/releases/tags/$t" } catch { return $null }
 }
 
 function New-Release($t, $nm, $notes) {
@@ -82,12 +74,17 @@ function Send-Attach($relId, $path) {
   if (-not (Test-Path $path)) { throw "文件不存在: $path" }
   $size = (Get-Item $path).Length
   Write-Host ('      上传 ' + (Split-Path $path -Leaf) + '  ' + [math]::Round($size/1MB,1) + 'MB')
-  $out = & curl.exe -s -w "`n__CODE__%{http_code}" -X POST "$RepoPath/releases/$relId/attach_files" `
+  $out = & curl.exe -s -w '|||CODE=%{http_code}' -X POST "$RepoPath/releases/$relId/attach_files" `
     -H "Authorization: token $Token" -F "file=@$path" 2>&1
-  $text = ($out | Out-String)
-  if ($text -notmatch '__CODE__(\d+)') { throw ('上传返回无法解析: ' + $text.Substring(0,[Math]::Min(200,$text.Length))) }
+  $raw = ($out | Out-String)
+  if ($raw -notmatch '\|\|\|CODE=(\d+)') { throw ('上传返回无法解析: ' + $raw.Substring(0,[Math]::Min(200,$raw.Length))) }
   $code = [int]$Matches[1]
-  $json = $text -replace "`n__CODE__\d+$", ''
+  $json = $raw.Substring(0, $raw.IndexOf('|||CODE=')).Trim()
+  # 只取第一个 { 到最后一个 } —— curl 输出可能夹带额外字符
+  $li = $json.IndexOf('{')
+  $ri = $json.LastIndexOf('}')
+  if ($li -lt 0 -or $ri -le $li) { throw ("上传返回不是 JSON（HTTP $code）: " + $json.Substring(0,[Math]::Min(200,$json.Length))) }
+  $json = $json.Substring($li, $ri - $li + 1)
   if ($code -ne 201 -and $code -ne 200) {
     throw ("上传附件失败 HTTP $code`n  服务端返回: " + $json.Substring(0,[Math]::Min(300,$json.Length)))
   }
@@ -138,7 +135,6 @@ switch ($Action) {
       $relId = New-Release $Tag $Name $Notes
     }
     $att = Send-Attach $relId $File
-    # 自检：确认附件真的挂在这个 release 上
     $check = Invoke-GiteeGet "$RepoPath/releases/$relId"
     $found = $null
     foreach ($a in $check.assets) { if ($a.name -eq $att.name) { $found = $a } }
@@ -154,9 +150,8 @@ switch ($Action) {
     $apk = $null
     foreach ($a in $rel.assets) { if ($a.name -like '*.apk') { $apk = $a } }
     if (-not $apk) { throw "$Tag 下没有 .apk 资产" }
-    Write-Host ('  tag=' + $rel.tag_name + '  apk=' + $apk.name + '  ' + [math]::Round($apk.size/1MB,1) + 'MB')
+    Write-Host ('  tag=' + $rel.tag_name + '  apk=' + $apk.name + '  ' + [math]::Round(($apk.size/1MB),1) + 'MB')
     Write-Host ('  url=' + $apk.browser_download_url)
-    return $apk
   }
 
   'download' {
@@ -169,8 +164,7 @@ switch ($Action) {
       $out = Join-Path $OutDir $a.name
       Write-Host ('  下载 ' + $a.name)
       Invoke-WebRequest -Uri $a.browser_download_url -OutFile $out -TimeoutSec 600 -UseBasicParsing
-      $h = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
-      Write-Host ('  sha256=' + $h)
+      Write-Host ('  sha256=' + (Get-FileHash $out -Algorithm SHA256).Hash.ToLower())
     }
   }
 }
