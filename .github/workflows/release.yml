@@ -4,7 +4,13 @@ name: Release APK
 #   1) 推 tag：git tag v6.4.1 && git push origin v6.4.1
 #   2) 手动：Actions → Release APK → Run workflow（填 tag）
 #
-# 产物：GitHub Release 附带 app-lite-release.apk（应用内更新就查这个 release）
+# [XY] v0.1.38：推 tag 触发时**只构建不发布**（产物作为 Actions artifact 保留 14 天）。
+#
+# 原因：发布要走 GitHub + Gitee 两个点，而 App 会按 GitHub API 的 `androidApkDigest`
+# 校验下载文件的完整性 —— 两处的包必须**字节一致**。所以改为：
+#   本地构建一次 → 同一个 APK 传两处（本地签名与 CI 签名已核对一致）。
+#
+# 需要 CI 发布时：Actions → Release APK → Run workflow → publish=true。
 on:
   push:
     tags:
@@ -12,9 +18,17 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要发布的 tag（如 v6.4.1）'
+        description: '要发布/校验的 tag（如 v0.1.38）'
         required: true
         type: string
+      publish:
+        description: '同时创建 GitHub Release（默认只构建不发布）'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write   # 创建 Release / 上传资产需要
@@ -164,7 +178,32 @@ jobs:
           echo '===== release_notes.md ====='
           cat release_notes.md
 
-      - name: 创建 GitHub Release
+      # [XY] v0.1.38：**默认不自动发布**，只做构建校验。
+      #
+      # ## 为什么改
+      #
+      # 发布要走两个分发点（GitHub + Gitee），而 App 下载后会按
+      # `androidApkDigest`（GitHub API 提供的 sha256）校验文件完整性 ——
+      # 两个地方的包**必须字节一致**，否则用户走 Gitee 那条线必然校验失败。
+      #
+      # 原先流程是「CI 构建 → 本地从 GitHub 下载 → 传 Gitee」，绕一圈且多等 12 分钟。
+      # 现在改为「本地构建一次 → 同一个文件传两处」：
+      #   · 签名已核对一致（证书 SHA-256 = 7a7b3350…），可互相覆盖安装
+      #   · 本地构建 175 秒 vs CI 12 分钟
+      #
+      # CI 仍保留构建能力（校验代码可编译、可出包），只是不再自动发 Release。
+      # 需要 CI 发布时手动触发 workflow 并勾选 publish。
+      - name: 上传构建产物（CI 校验用，不发布）
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ steps.ver.outputs.tag }}
+          path: |
+            ${{ steps.apk.outputs.apk }}
+            ${{ steps.apk.outputs.apk }}.sha256
+          retention-days: 14
+
+      - name: 创建 GitHub Release（仅在手动触发 publish 时）
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
