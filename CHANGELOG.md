@@ -7,6 +7,48 @@
 
 ---
 
+## v0.1.42
+
+### 修：Gitee 线路会先白跑一轮分段才降级单流
+
+Gitee 的 Release 下载**忽略 Range 头** —— 实测 `-r 0-1048575` 直接返回完整 55.7MB
+（不是 416，不是 206，是 200 全量）。
+
+原来的流程是：
+
+```
+规划 4 段 → 并发请求 → 拿不到 206 → 抛 _RangeUnsupported
+         → 删掉半成品 → 整包单流重下
+```
+
+**所以用户一旦选了 Gitee，就必然先浪费一轮分段请求和几秒。**
+
+**修法**：给 `UpdateRoute` 加 `supportsRange` 能力标记，Gitee 标 `false`。
+下载器在**规划分段之前**就判断：所有候选线路都不支持 Range → 直接走单流。
+
+```dart
+final canSegment = routes.any((r) => r.supportsRange);
+final segments = canSegment ? _planSegments(totalBytes) : [(0, totalBytes - 1)];
+```
+
+混合模式（mirror）里 Gitee 已被排除（v0.1.40），所以这里只影响 Gitee 独立模式。
+
+### 顺带：单流改用开区间 Range
+
+单流原来发 `Range: bytes=0-58452437`（闭区间），改成标准的 `bytes=N-`（开区间）。
+闭区间要求服务端知道文件总长才能校验边界；开区间语义就是「从这里到末尾」。
+对 Gitee 这种忽略 Range 的线路无害，对支持 Range 的线路更规范。
+
+### 日志查证：Gitee 从未被实际使用过
+
+```
+update.start: 7 次，全部 mode=direct routes=1（GitHub 直链）
+update.segment: 28 段，全部 GitHub 直链，平均 3119 KB/s
+```
+
+**所以这个 Range 问题一直没暴露** —— 用户默认走 GitHub 直链（有代理时最快，
+3 MB/s），从没切到 Gitee。另外这也印证 v0.1.25 的分段修复有效。
+
 ## v0.1.41
 
 ### 改：配置下发改为**用户确认后生效**

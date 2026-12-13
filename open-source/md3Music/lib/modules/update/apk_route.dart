@@ -35,6 +35,7 @@ class UpdateRoute {
     this.prefix = '',
     this.template,
     this.enabled = true,
+    this.supportsRange = true,
   });
 
   /// 稳定标识（日志、评分、持久化都用它，不要用 label）。
@@ -53,6 +54,20 @@ class UpdateRoute {
 
   /// 是否参与调度（禁用后保留配置，便于排障与回滚）。
   final bool enabled;
+
+  /// [XY] v0.1.42：该线路是否支持 HTTP Range（分段下载）。
+  ///
+  /// ## 为什么需要这个标记
+  ///
+  /// Gitee 的 Release 下载**忽略 Range 头** —— 实测 `-r 0-1048575` 会直接返回
+  /// 完整的 55.7MB（不是 416，也不是 206，是 200 全量）。于是：
+  ///
+  /// 1. 分段下载必然拿不到 206 → 抛 [_RangeUnsupported]
+  /// 2. 降级逻辑删掉半成品 → 整包单流重下
+  /// 3. **用户选了 Gitee 就必然白跑一轮分段**，多花一次请求和几秒
+  ///
+  /// 标记为 `false` 后，下载器在**开始分段前**就决定走单流，不再试错。
+  final bool supportsRange;
 
   bool get isDirect => kind == RouteKind.direct;
 
@@ -139,6 +154,8 @@ const List<UpdateRoute> kUpdateRoutes = <UpdateRoute>[
     kind: RouteKind.template,
     template:
         'https://gitee.com/zymaicode/XingYuanMusic/releases/download/{tag}/{file}',
+    // Gitee 忽略 Range 头，只能整包单流（见 [supportsRange] 的说明）。
+    supportsRange: false,
   ),
   UpdateRoute(
     id: 'gh-proxy',

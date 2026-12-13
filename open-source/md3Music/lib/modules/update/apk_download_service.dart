@@ -137,9 +137,29 @@ class ApkDownloadService {
     // 全链路计时（给 update.done 算总吞吐）
     final totalSw = Stopwatch()..start();
 
-    final segments = _planSegments(totalBytes);
+    // [XY] v0.1.42：**先判断候选线路能不能分段，再决定下载形态**。
+    //
+    // Gitee 忽略 Range 头（实测 `-r 0-1048575` 返回完整 55.7MB），
+    // 原先的流程是「先分段 → 拿不到 206 → 抛 _RangeUnsupported → 删半成品
+    // → 整包单流重下」—— 用户选了 Gitee 就必然白跑一轮。
+    //
+    // 现在：所有候选线路都不支持 Range 时，**一开始就走单流**。
+    // 混合模式（mirror）里 Gitee 已被排除，所以这里只会命中 Gitee 模式。
+    final canSegment = routes.any((r) => r.supportsRange);
+    final segments = canSegment
+        ? _planSegments(totalBytes)
+        : <(int, int)>[(0, totalBytes > 0 ? totalBytes - 1 : 0)];
     final parts = <File>[];
     var received = 0;
+    if (!canSegment) {
+      onLog?.call('[XyUpdate] 候选线路不支持分段（' +
+          routes.map((r) => r.label).join('/') + '），直接单流下载');
+      XyEvent.log('update.single', {
+        'reason': 'no-range-support',
+        'routes': routes.map((r) => r.id).join(','),
+        'bytes': totalBytes,
+      });
+    }
 
     // [XY] v0.1.5：先把「上次已经下好的部分」算进进度，进度条才不会从 0 开始跳。
     for (var i = 0; i < segments.length; i++) {
@@ -179,6 +199,8 @@ class ApkDownloadService {
               end: seg.$2,
               target: file,
               startIndex: i,
+              // 不支持分段时已经只规划了 1 段，这里同样放行 200 响应。
+              allowSingleStream: !canSegment,
               onChunk: (int bytes) {
                 received += bytes;
                 onProgress(received, totalBytes);
@@ -447,12 +469,22 @@ class ApkDownloadService {
       var attemptBytes = 0;
       try {
         final from = start + existing;
+        // [XY] v0.1.42：单流用**开区间**（`bytes=N-`），分段用闭区间。
+        //
+        // - 分段：必须闭区间，服务端要知道段的边界，且必须回 206。
+        // - 单流：开区间是标准写法（HTTP/1.1 RFC 7233）。发闭区间 `bytes=0-58452437`
+        //   对 Gitee 这种忽略 Range 的线路无害（它照样返 200 全量），但对支持 Range
+        //   的线路会多做一次边界校验；而 `-` 结尾的语义就是「从这里到文件末尾」，
+        //   服务端不必知道文件总长也能处理。
+        final rangeHeader = allowSingleStream
+            ? 'bytes=' + from.toString() + '-'
+            : 'bytes=' + from.toString() + '-' + end.toString();
         final response = await _dio().get<ResponseBody>(
           url,
           options: Options(
             responseType: ResponseType.stream,
             headers: <String, Object?>{
-              'Range': 'bytes=' + from.toString() + '-' + end.toString(),
+              'Range': rangeHeader,
             },
             // 只接受 206（Partial Content）。
             //
