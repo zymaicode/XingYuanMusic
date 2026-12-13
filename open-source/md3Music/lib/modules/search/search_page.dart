@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:m3e_core/m3e_core.dart';
 
 import '../../data/models/album.dart';
+import '../../data/models/playlist.dart';
 import '../../data/models/artist.dart';
 import '../../widgets/album_card.dart';
 import '../../widgets/artist_tile.dart';
@@ -879,13 +880,19 @@ class _SearchPageState extends State<SearchPage>
     }
   }
 
-  /// [XY] v0.1.46：打开一个落雪歌单并直接开播。
+  /// [XY] v0.1.48：打开落雪歌单的**详情页**（不是直接开播）。
   ///
-  /// 链路：`LinRuntime.getPlaylist(platform, id)` → `data['list']` 转 Song
-  /// → 替换播放队列。
+  /// ## 修正记录
   ///
-  /// 与「导入歌单」的区别：导入会落盘成本地歌单（`LocalPlaylistRepository`），
-  /// 这里只是临时播放，不写任何持久化数据 —— 用户点一下就能听整张歌单。
+  /// v0.1.47 首次实现时写成了「拉完曲目直接 playPlaylist」——**逻辑不对**：
+  /// 专辑/歌手都是进详情页看列表再自己选，歌单却一点就整单播放，
+  /// 与另外两个 TAB 的交互不一致，用户也无法先浏览曲目。
+  ///
+  /// 现在改为：拉曲目 → 构造 [Playlist] → 打开 [PlaylistPage]。
+  /// `PlaylistPage` 拿到 `localSongs` 就直接渲染（不走云端加载），
+  /// 于是这个页面天然具备：曲目列表、播放全部、单曲点击、收藏/多选等既有能力。
+  ///
+  /// 不写任何持久化数据 —— 与「导入歌单」（落盘成 `LocalPlaylistRepository`）区分开。
   Future<void> _openLinPlaylist(String listId, String platform) async {
     if (_openingPlaylist) return;
     setState(() => _openingPlaylist = true);
@@ -920,9 +927,30 @@ class _SearchPageState extends State<SearchPage>
         _showSnack('该歌单没有可播放的曲目');
         return;
       }
-      final player = context.read<PlayerProvider>();
-      await player.playPlaylist(songs, 0);
-      _showSnack('已开始播放 ${songs.length} 首');
+      final info = (data is Map ? data['info'] : null);
+      final listName = (info is Map
+              ? (info['name'] ?? info['title'])
+              : null)
+          ?.toString() ??
+          '歌单';
+      final cover = (info is Map ? info['img'] : null)?.toString();
+      final author = (info is Map ? info['author'] : null)?.toString();
+      if (!mounted) return;
+      // 进详情页：曲目列表 + 播放全部 + 单曲点击，与专辑/歌手 TAB 的交互一致。
+      AdaptiveNav.openDetail(
+        context,
+        (_) => PlaylistPage(
+          playlist: Playlist(
+            id: listId,
+            name: listName,
+            songCount: songs.length,
+            songs: songs,
+            artworkUri: cover,
+            creator: author,
+          ),
+          localSongs: songs,
+        ),
+      );
     } catch (e) {
       if (mounted) _showSnack('打开歌单失败：$e');
     } finally {
