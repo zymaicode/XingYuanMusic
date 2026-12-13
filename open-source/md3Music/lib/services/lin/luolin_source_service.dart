@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../core/config/remote_config.dart';
+import '../../core/services/xy_event.dart';
 import '../kugou_api/kugou_models.dart';
 import '../lin/lin_runtime.dart';
 import 'lin_url_probe.dart';
@@ -496,6 +497,11 @@ class LuolinSourceService {
     final winner = Completer<LinResolveResult>();
     final failLog = <String>[];
     var settled = false;
+    // [XY] v0.1.39：记录参与抢答的源，用于 `lin.dispatch` 埋点。
+    // 此前 resolve 内部完全没有埋点，日志里只能看到**赢家**（fetch.attempt 的 src），
+    // 看不到「有几个源在抢、谁输了、慢多少」——候选池是否真的在并发无从验证。
+    final racedIds = List<String>.unmodifiable(usable);
+    final settleSw = sw;
 
     for (final id in usable) {
       // 每个源独立跑：dispatch → 取 URL → Range 探测；成功则抢占 winner。
@@ -566,6 +572,21 @@ class LuolinSourceService {
                   url: url, contentType: probe.contentType),
                 attemptLog: List.unmodifiable(failLog), // [Luolin] F-017
               ));
+              // [XY] v0.1.39：抢答结果埋点 —— 回答「候选池实际有几个源在抢、谁赢、几个输了」。
+              // 只有真实播放请求才记（观测性调用不污染）。
+              if (chargeFailure) {
+                XyEvent.log('lin.dispatch', {
+                  'song': songId ?? '',
+                  'plat': platform,
+                  'q': effectiveQ,
+                  'raced': racedIds.length,
+                  'winner': id,
+                  'lost': racedIds.length - 1,
+                  'ms': settleSw.elapsedMilliseconds,
+                  // 输掉的源里有没有「也成功但慢」的（用于判断是否值得并发）
+                  'failLog': failLog.length,
+                });
+              }
             }
           }
         } catch (e) {
@@ -580,13 +601,28 @@ class LuolinSourceService {
     try {
       return await winner.future.timeout(
         Duration(milliseconds: remainMs > 0 ? remainMs : 1),
-        onTimeout: () => LinResolveResult(
-          platform: platform, quality: quality, scriptId: '',
-          elapsedMs: sw.elapsedMilliseconds,
-          failure: _classify(failLog.isEmpty ? '预算耗尽' : failLog.last),
-          failureDetail: failLog.isEmpty ? '预算耗尽' : failLog.join(' | '),
-          attemptLog: List.unmodifiable(failLog), // [Luolin] F-017
-        ),
+        onTimeout: () {
+          if (chargeFailure) {
+            XyEvent.log('lin.dispatch', {
+              'song': songId ?? '',
+              'plat': platform,
+              'q': quality,
+              'raced': racedIds.length,
+              'winner': '',
+              'lost': racedIds.length,
+              'ms': sw.elapsedMilliseconds,
+              'failLog': failLog.length,
+              'timeout': true,
+            });
+          }
+          return LinResolveResult(
+            platform: platform, quality: quality, scriptId: '',
+            elapsedMs: sw.elapsedMilliseconds,
+            failure: _classify(failLog.isEmpty ? '预算耗尽' : failLog.last),
+            failureDetail: failLog.isEmpty ? '预算耗尽' : failLog.join(' | '),
+            attemptLog: List.unmodifiable(failLog), // [Luolin] F-017
+          );
+        },
       );
     } catch (_) {
       return LinResolveResult(
