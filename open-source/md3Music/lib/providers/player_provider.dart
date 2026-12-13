@@ -580,6 +580,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   static const int _stallMaxRetries = 3;
   int _stallRetries = 0;
   String? _stallSongId;
+  /// [XY] v0.1.45：调试强制换源是否已触发（每首歌只触发一次）。
+  bool _debugStallFired = false;
   DateTime _rateCheckTime = DateTime.now();
   Duration _rateCheckPos = Duration.zero;
   bool _rateCheckSeenPlay = false;
@@ -2705,6 +2707,40 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         // 把起播拖成 23 秒，期间房间同步的互斥锁一直被占（成员冻结且不再纠偏）。
         final watchdogPos = _lastPlatformPosition;
         final platformPlaying = _audioService?.player.playing ?? _isPlaying;
+
+        // [XY] v0.1.45：调试强制换源。
+        //
+        // 卡顿检测的真实触发条件（速率 <50% 且缓冲余量不足）在正常网络下几乎不可能
+        // 满足：缓冲动辄 50+ 秒，而断网又会让播放器报错停止（platformPlaying=false）。
+        // 这里提供一个**跳过所有判定**的入口，用来验证换源本身是否正确。
+        //
+        // 配 config.json: stall.debugForceStallAfterMs = 12000（12 秒后触发一次）
+        // 设 0 即完全关闭，没有任何副作用。
+        final debugForceMs =
+            RemoteConfig.instance.getInt('stall.debugForceStallAfterMs');
+        if (debugForceMs > 0 &&
+            !_debugStallFired &&
+            platformPlaying &&
+            !insideLoadGuard &&
+            !_handlingCompletion &&
+            _isResolvingUrl == false &&
+            _currentSong?.isOnline == true &&
+            watchdogPos.inMilliseconds >= debugForceMs) {
+          _debugStallFired = true;
+          debugPrint('[CdnStall][DEBUG] 强制触发换源 pos=${watchdogPos.inSeconds}s '
+              'threshold=${debugForceMs}ms');
+          XyEvent.log('stall.debugFire', {
+            'song': _currentSong?.id,
+            'pos': watchdogPos.inMilliseconds,
+            'threshold': debugForceMs,
+            'buffered':
+                (_audioService?.player.bufferedPosition ?? watchdogPos)
+                    .inMilliseconds,
+          });
+          _handleCdnStall();
+          return;
+        }
+
         if (platformPlaying &&
             !insideLoadGuard &&
             !_handlingCompletion &&
@@ -3520,6 +3556,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (_stallSongId != song.id) {
       _stallSongId = song.id;
       _stallRetries = 0;
+      // [XY] v0.1.45：换歌后允许调试强制换源再触发一次。
+      _debugStallFired = false;
     }
     _stallRetries++;
     if (_stallRetries > _stallMaxRetries) {

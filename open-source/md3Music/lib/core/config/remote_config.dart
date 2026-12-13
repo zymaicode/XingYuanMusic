@@ -60,6 +60,7 @@ const Map<String, String> kConfigLabels = <String, String>{
   'import.timeoutMs': '导入超时',
   'stall.minPositionSec': '卡顿检测起始位置（秒）',
   'stall.minBufferedHeadroomMs': '卡顿判定缓冲余量（毫秒）',
+  'stall.debugForceStallAfterMs': '调试：强制换源位置（毫秒，0=关闭）',
 };
 
 /// [XY] v0.1.35：远程配置下发。v0.1.41 起改为**用户确认后生效**。
@@ -128,6 +129,22 @@ class RemoteConfig {
     'playback.maxAbnormalRetries': 3,
     'stall.minPositionSec': 45,
     'stall.minBufferedHeadroomMs': 10000,
+    /// [XY] v0.1.45：**调试用**强制换源位置（毫秒）。0 = 关闭。
+    ///
+    /// ## 为什么需要它
+    ///
+    /// 卡顿换源依赖「播放速率降到 50% 以下 + 缓冲余量不足」两个条件同时成立。
+    /// 正常网络下缓冲动辄 50+ 秒，而断网又会让播放器直接报错停止
+    /// （`platformPlaying == false`，整段逻辑跳过）—— 实测断网 55 秒都打不动它。
+    ///
+    /// 设成非 0 后，播放到该位置会**无条件触发一次** `_handleCdnStall()`，
+    /// 跳过速率/缓冲判定。这样能直接验证换源本身是否正确：
+    /// · 播放位置有没有保留
+    /// · 新 URL 取链是否成功
+    /// · 用户是否真的「无感」
+    ///
+    /// **默认 0（关闭），只用于调试。**
+    'stall.debugForceStallAfterMs': 0,
     // 导入
     'import.timeoutMs': 20000,
   };
