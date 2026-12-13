@@ -115,6 +115,31 @@ class UpdateRoute {
 ///    下载器会把它当普通失败并降权，不会卡住。
 const List<UpdateRoute> kUpdateRoutes = <UpdateRoute>[
   UpdateRoute(id: 'github', label: 'GitHub 直链', kind: RouteKind.direct),
+  // [XY] v0.1.37：Gitee 国内分发（不依赖代理、不受 GitHub 域名影响）。
+  //
+  // ## 为什么用 template 形态
+  //
+  // Gitee 的 Release 下载地址是另一套路径，无法用前缀反代：
+  //   GitHub  https://github.com/<owner>/<repo>/releases/download/<tag>/<file>
+  //   Gitee   https://gitee.com/<owner>/<repo>/releases/download/<tag>/<file>
+  // 好在 `{tag}` 与 `{file}` 都能从 GitHub assetUrl 里解析出来，模板一填即通。
+  //
+  // ## 前提
+  //
+  // **每次发版必须同时传到 Gitee**（同名文件、同 tag），否则这条线路 404。
+  // 下载器会把它当普通失败并降权，不会卡住主流程。
+  //
+  // ## 实测（2026-12-13）
+  //
+  // 匿名下载 55.7MB：1892 KB/s，用时 30.2s；仓库必须设为**公开**，
+  // 否则匿名请求 403（新仓库默认私有，建完要 PATCH 改公开）。
+  UpdateRoute(
+    id: 'gitee',
+    label: 'Gitee（国内）',
+    kind: RouteKind.template,
+    template:
+        'https://gitee.com/zymaicode/XingYuanMusic/releases/download/{tag}/{file}',
+  ),
   UpdateRoute(
     id: 'gh-proxy',
     label: '镜像 gh-proxy.com',

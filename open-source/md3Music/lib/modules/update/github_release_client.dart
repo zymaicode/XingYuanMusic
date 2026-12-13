@@ -49,6 +49,13 @@ static const String owner = 'zymaicode';
   /// 分发仓库名。
 static const String repo = 'XingYuanMusic';
 
+  /// [XY] v0.1.37：Gitee 侧的仓库归属。
+  ///
+  /// 与 GitHub 同名但**独立分发**：每次发版要同时传到两边（同名文件、同 tag），
+  /// Gitee 既是下载线路（[UpdateRoute] id=`gitee`），也是更新检查的最终兜底。
+  static const String giteeOwner = 'zymaicode';
+  static const String giteeRepo = 'XingYuanMusic';
+
   /// GitHub 要求 User-Agent 非空，显式声明产品标识避免被拒。
   ///
   /// ⚠️ **必须是纯 ASCII**（v0.1.2 修）：这里曾经写 `'星缘音乐'`，而 dart:io 的
@@ -100,7 +107,83 @@ static const String latestReleasePageUrl =
   Future<ReleaseInfo?> fetchLatest() async {
     final viaApi = await fetchLatestDetails();
     if (viaApi != null) return viaApi;
-    return _fetchViaRedirect();
+    final viaRedirect = await _fetchViaRedirect();
+    if (viaRedirect != null) return viaRedirect;
+    // [XY] v0.1.37：GitHub 全链失败 → 试 Gitee（国内可达性更好）。
+    return _fetchViaGitee();
+  }
+
+  /// [XY] v0.1.37：Gitee 兜底。
+  ///
+  /// ## 为什么需要
+  ///
+  /// 上面两条链都依赖 GitHub 域（api / github.com 的 302 / 各类镜像）。
+  /// 国内移动网络下这几条**同时**不可用是常态 —— 那时用户看到的是「检查更新失败」，
+  /// 而我们明明在 Gitee 上放了同一版 APK。
+  ///
+  /// ## 关键设计：返回 GitHub 格式的 assetUrl
+  ///
+  /// Gitee 的下载地址是另一套路径，但 [UpdateRoute] 的各线路都以
+  /// **GitHub assetUrl** 为输入（`{tag}`/`{file}` 从里面解析）。
+  /// 所以这里把 Gitee 拿到的 tag/file **重新拼成 GitHub 格式的虚拟 URL**：
+  ///
+  /// ```
+  /// https://github.com/<owner>/<repo>/releases/download/<tag>/<file>
+  /// ```
+  ///
+  /// 这个 URL 本身可能 404（如果 GitHub 那边没这版），但没关系：
+  /// - `gitee` 线路用 template 解析出 tag/file → 拼成真实 Gitee 地址 ✓
+  /// - 其它线路失败只会被降权，不影响 Gitee 线路命中。
+  Future<ReleaseInfo?> _fetchViaGitee() async {
+    try {
+      final uri = Uri.parse(
+        'https://gitee.com/api/v5/repos/$giteeOwner/$giteeRepo/releases/latest',
+      );
+      final resp = await _dio.getUri<Map<String, dynamic>>(
+        uri,
+        options: Options(headers: {'User-Agent': userAgent}),
+      );
+      if (resp.statusCode != 200 || resp.data == null) {
+        debugPrint('[UpdateCheck] Gitee 返回 ${resp.statusCode}');
+        return null;
+      }
+      final tagName = (resp.data!['tag_name'] as String?)?.trim();
+      if (tagName == null || tagName.isEmpty) return null;
+
+      // 找 .apk 资产
+      String? apkName;
+      int? apkSize;
+      final assets = resp.data!['assets'];
+      if (assets is List) {
+        for (final v in assets) {
+          if (v is! Map<String, dynamic>) continue;
+          final n = (v['name'] as String?) ?? '';
+          if (n.toLowerCase().endsWith('.apk')) {
+            apkName = n;
+            apkSize = v['size'] as int?;
+            break;
+          }
+        }
+      }
+      if (apkName == null) {
+        debugPrint('[UpdateCheck] Gitee release 里没有 .apk 资产');
+        return null;
+      }
+
+      final syntheticUrl =
+          'https://github.com/$owner/$repo/releases/download/$tagName/$apkName';
+      debugPrint('[UpdateCheck] 经 Gitee 兜底命中 $tagName / $apkName');
+      return ReleaseInfo.fromTag(
+        tagName: tagName,
+        htmlUrl: 'https://gitee.com/$giteeOwner/$giteeRepo/releases/tag/$tagName',
+        body: (resp.data!['body'] as String?) ?? '',
+        androidApkUrl: syntheticUrl,
+        androidApkSize: apkSize,
+      );
+    } catch (e) {
+      debugPrint('[UpdateCheck] Gitee 兜底失败: $e');
+      return null;
+    }
   }
 
   /// 读取完整 Release 元数据。Windows 自动更新需要更新日志与 ZIP 资产，

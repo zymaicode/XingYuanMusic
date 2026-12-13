@@ -7,6 +7,51 @@
 
 ---
 
+## v0.1.37
+
+### 新：Gitee 国内分发接入更新通道
+
+更新线路增加一条 **Gitee（国内）**，不依赖代理、不受 GitHub 域名影响：
+
+```
+① GitHub 直链
+② Gitee（国内）  https://gitee.com/zymaicode/XingYuanMusic/releases/download/{tag}/{file}
+③ 镜像 gh-proxy.com / ghfast.top / ghproxy.net
+```
+
+**同时补了更新检查的兜底**：原来两条链都依赖 GitHub 域（`api.github.com`、
+`github.com` 的 302、各类镜像），国内移动网络下这几条可能同时不可用 —— 那时用户
+看到「检查更新失败」，而 Gitee 上明明有同一版。
+
+现在 `fetchLatest` 的顺序是：
+```
+GitHub API → gh-proxy API → 302 Location → **Gitee API**
+```
+
+Gitee 返回后会重新拼成 **GitHub 格式的虚拟 assetUrl**，这样所有线路都能用同一套
+`{tag}`/`{file}` 解析逻辑 —— `gitee` 线路解析出真实 Gitee 地址，其它线路失败只降权。
+
+### 实测数据（55.7MB 全量下载）
+
+| 平台 | 状态 | 速度 | 用时 |
+| --- | --- | --- | --- |
+| Gitee（匿名） | 200 | **1,892 KB/s** | 30.2s |
+| GitHub | 200 | 6,729 KB/s | 8.5s |
+
+注：GitHub 那个数字走代理测的，不代表国内直连；Gitee 是匿名直连。
+
+### 配套工具
+
+- `release-both.ps1`（项目根）：一次发版同时铺 GitHub + Gitee
+- `gitee-release.ps1`（`Server/deploy/gitee/`）：对齐 `gh release` 的 Gitee 封装
+
+### 踩坑记录
+
+1. **新仓库默认私有** —— `POST /user/repos` 传 `private=false` 仍建成私有，
+   匿名下载 403。需额外 `PATCH /repos/{owner}/{repo}` 明确改公开。
+2. **空仓库不能建 Release** —— 返回 400（tag 无处可指）。
+   先 `POST /contents/README.md` 产生首个 commit + master 分支。
+
 ## v0.1.36
 
 ### 新：远程配置 + 音源镜像的埋点
