@@ -53,6 +53,7 @@ import 'widgets/md3_lyric_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/config/xy_cloud_playlist_policy.dart';
+import 'core/config/config_update_dialog.dart';
 import 'core/config/remote_config.dart';
 import 'core/services/diagnostic_reporter.dart';
 import 'modules/update/update_route_mode.dart';
@@ -101,6 +102,19 @@ Future<void> _main() async {
       initialThemeMode: initialThemeMode,
     ),
   );
+
+  // [XY] v0.1.41：配置更新确认面板（首帧后弹，避免和开屏动画抢）。
+  // 再等 1.5 秒 —— 冷启动时首页还在加载数据，立刻弹窗会很突兀。
+  if (RemoteConfig.instance.pending != null) {
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      final ctx = appNavigatorKey.currentContext;
+      final pending = RemoteConfig.instance.pending;
+      if (ctx != null && ctx.mounted && pending != null) {
+        // ignore: discarded_futures
+        showConfigUpdateDialog(ctx, pending);
+      }
+    });
+  }
 
   // P0: 权限请求推迟到首帧渲染后执行，避免冷启动期间的系统权限弹窗
   // 阻塞首屏绘制（部分设备上 permission_handler 可能耗时/弹窗）。
@@ -399,6 +413,7 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   });
 
   // [XY] v0.1.35：远程配置（并发/超时/探测块等参数，改配置即生效不发版）。
+  // v0.1.41 起：变更**不再静默应用**，先暂存，首帧后用确认面板问用户。
   // 拉取失败静默用默认值，不阻塞启动。
   await RemoteConfig.instance.load();
 
