@@ -104,6 +104,12 @@ class XyPlaybackBridge {
   /// 确保运行时就绪 + 至少一个源可用。
   Future<bool> ensureReady() async {
     if (_ready) return true;
+    // [XY] v0.1.31：装载耗时埋点。
+    //
+    // 真机日志显示取链端到端 21~47 秒、而单次取链只要 0.6~1.2 秒，
+    // 差额几乎全在这里 —— 9 个 JS 源通过 WebView 分批装载（batchSize=2）。
+    // 7 次黑洞分布在 7 个不同时间点，正好对应 7 次冷启动。
+    final readySw = Stopwatch()..start();
     try {
       // [XY] 直接复用 ll music 的源装载（LuolinSourceBootstrap）
       //
@@ -137,7 +143,13 @@ class XyPlaybackBridge {
       _loadedSources.clear();
       _loadedSources.addAll(LuolinSourceService.instance.enabledScripts);
       _ready = _loadedSources.isNotEmpty;
+      readySw.stop();
       debugPrint('[XyBridge] 共装载 ' + _loadedSources.length.toString() + ' 个源');
+      XyEvent.log('fetch.ready', {
+        'ms': readySw.elapsedMilliseconds,
+        'sources': _loadedSources.length,
+        'ok': _ready,
+      });
       return _ready;
     } catch (e) {
       debugPrint('[XyBridge] 初始化失败: ' + e.toString());
@@ -357,6 +369,25 @@ class XyPlaybackBridge {
           'degraded': q != requestedQ,
           'totalMs': evtSw.elapsedMilliseconds,
         });
+        // [XY] v0.1.31：**超时即止损**。
+        //
+        // 质量降级链（如 320k→128k）尝试的是**同一个源**。若这一档等满 8 秒
+        // 超时，后面几档几乎必然也超时 —— 真机日志里出现过同一首歌连等
+        // 8001ms + 7999ms + 0ms 的情况（第三档才得到立即失败）。
+        // 前两档白等 16 秒，用户以为卡死了。
+        final timedOut = (r.url ?? '').isEmpty &&
+            metricSw.elapsedMilliseconds >= 7500;
+        if (timedOut) {
+          XyEvent.log('fetch.abort', {
+            'song': song8,
+            'src': r.scriptId,
+            'q': q,
+            'ms': metricSw.elapsedMilliseconds,
+            'reason': 'timeout',
+          });
+          onLog?.call('[XyBridge] 源超时，跳过剩余音质档');
+          break;
+        }
         LinMetrics.instance.record(
           source: r.scriptId,
           platform: platform,

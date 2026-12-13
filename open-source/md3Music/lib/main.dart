@@ -55,6 +55,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'core/config/xy_cloud_playlist_policy.dart';
 import 'core/services/diagnostic_reporter.dart';
 import 'modules/update/update_route_mode.dart';
+import 'services/xy_bridge/xy_playback_bridge.dart';
 import 'core/services/xy_event.dart';
 
 /// 顶级 Navigator 的 GlobalKey，预留供后续扩展使用。
@@ -380,6 +381,22 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   //
   // 结构化事件写 JSONL，攒够 64KB 由 DiagnosticReporter gzip 上报到
   // https://chuanyunyunzang.art/xy-logs/ingest。上报失败只影响上报本身。
+  // [XY] v0.1.31：**启动后预热音源装载**。
+  //
+  // ## 为什么
+  //
+  // 真机日志：取链端到端 21~47 秒，而单次取链仅 0.6~1.2 秒。差额全在
+  // `XyPlaybackBridge.ensureReady()` —— 9 个 JS 源要经 WebView 分批装载。
+  // 原来这步发生在**用户点播放的那一刻**，于是第一首歌要干等二三十秒。
+  //
+  // 现在启动后延迟 3 秒（让首屏先把 UI 画出来）在后台装载，
+  // 用户浏览首页/歌单的时间足够装完，点播放时就是就绪状态。
+  //
+  // 失败不影响任何功能：ensureReady() 会在真正需要时再试一次。
+  Future.delayed(const Duration(seconds: 3), () {
+    unawaited(XyPlaybackBridge.instance.ensureReady().catchError((_) => false));
+  });
+
   // [XY] v0.1.25：加载更新下载线路偏好（直链 / 镜像加速）
   await UpdateRouteModeStore.instance.load();
 
