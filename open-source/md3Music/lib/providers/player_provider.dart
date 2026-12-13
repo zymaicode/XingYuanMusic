@@ -7327,6 +7327,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void setAudioQuality(AudioQuality quality) {
     if (_audioQuality == quality) return;
+    // [XY] v0.1.33：音质变更埋点 —— 记录原本值、目标值、映射后的落雪码。
+    // 有了它才能确认「用户选了 Hi-Res」到底有没有真的去请求 flac24bit。
+    XyEvent.log('quality.set', {
+      'from': _audioQuality.value,
+      'to': quality.value,
+      'mapped': XyPlaybackBridge.mapQuality(quality.value),
+      'wifi': _isWifiNetwork,
+    });
     _audioQuality = quality;
     _prefetchedUrlQuality.clear();
     _actualPlayingQuality = null;

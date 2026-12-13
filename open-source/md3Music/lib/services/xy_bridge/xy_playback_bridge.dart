@@ -79,9 +79,41 @@ class XyPlaybackBridge {
   /// 每个源 init 后声明的支持平台（source -> platforms）
   final Map<String, List<String>> _sourcePlatforms = <String, List<String>>{};
 
-  /// 音质映射：md3Music 的音质枚举 -> 落雪的质量字符串
+  /// 音质映射：md3Music 的音质枚举 -> 落雪的质量字符串。
+  ///
+  /// ## 对照表（[AudioQuality.value] → 落雪音质码）
+  ///
+  /// | 用户选择 | 传入 value | 落雪音质码 |
+  /// | --- | --- | --- |
+  /// | 标准音质 | `128` | `128k` |
+  /// | 高音质 | `320` | `320k` |
+  /// | 无损音质 | `flac` | `flac` |
+  /// | Hi-Res | `high` | `flac24bit` |
+  /// | 蝰蛇母带 | `viper_tape` | `flac24bit`（落雪无母带档，按最高档请求） |
+  ///
+  /// ## v0.1.33 修的 bug（违反红线 R-1）
+  ///
+  /// 原来判断只看 `24bit` / `hires` / `flac` / `sq` / `320`，而 `AudioQuality` 枚举里
+  /// **Hi-Res 的 value 是 `high`、蝰蛇母带是 `viper_tape`** —— 两者都不含上述关键字，
+  /// 一路掉进 `return '128k'` 兜底。
+  ///
+  /// 后果：用户选 Hi-Res，界面显示 Hi-Res，**实际请求的是最低的 128k**。
+  /// 这正是真机日志里 73 次取链全部 `q=128k` 的原因之一。
   static String mapQuality(String kugouQuality) {
     final q = kugouQuality.toLowerCase();
+    // 精确匹配枚举 value 优先（避免 contains 把 'high' 之类误判）
+    switch (q) {
+      case 'high': // Hi-Res
+      case 'viper_tape': // 蝰蛇母带（落雪无对应档，取最高）
+        return 'flac24bit';
+      case 'flac':
+        return 'flac';
+      case '320':
+        return '320k';
+      case '128':
+        return '128k';
+    }
+    // 兼容其他写法（如 'hires' / '24bit' / 'sq' / '320k'）
     if (q.contains('24bit') || q.contains('hires')) return 'flac24bit';
     if (q.contains('flac') || q.contains('sq')) return 'flac';
     if (q.contains('320')) return '320k';
@@ -363,10 +395,18 @@ class XyPlaybackBridge {
           'song': song8,
           'src': r.scriptId,
           'plat': platform,
-          'q': q,
+          // 三档音质一次记全，才能回答「源到底支持到哪一档」：
+          //   set  = 用户设置（128/320/flac/high/viper_tape）
+          //   req  = 本次请求的落雪码（降级链中的某一档）
+          //   got  = 源**实际**返回的落雪码（可能低于 req）
+          'set': quality,
+          'req': q,
+          'got': r.quality,
           'ms': metricSw.elapsedMilliseconds,
           'ok': (r.url ?? '').isNotEmpty,
           'degraded': q != requestedQ,
+          // 源给的比要的低 → 该源不支持这一档
+          'downgraded': r.quality != null && r.quality != q,
           'totalMs': evtSw.elapsedMilliseconds,
         });
         // [XY] v0.1.31：**超时即止损**。

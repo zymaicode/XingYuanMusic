@@ -2240,7 +2240,21 @@ class KugouQuality {
     viperTape: '蝰蛇母带',
   };
 
-  static String labelOf(String quality) => labels[quality] ?? quality;
+  /// 音质代号 → 中文标签。
+  ///
+  /// ## v0.1.33 修：兼容落雪音质码
+  ///
+  /// 落雪返回的是 `128k` / `320k` / `flac` / `flac24bit`，而这张表的 key 是酷狗码
+  /// `128` / `320` / `flac` / `high`。原来 `labels[q] ?? q` 匹配不上就**原样返回**，
+  /// 于是播放页音质胶囊显示成「128k」而不是「标准音质」—— 用户看到的就是这个。
+  static String labelOf(String quality) {
+    final q = quality.toLowerCase();
+    // 落雪音质码 → 酷狗标签
+    if (q == 'flac24bit' || q == '24bit' || q == 'hires') return 'Hi-Res';
+    if (q == '128k') return '标准音质';
+    if (q == '320k') return '高音质';
+    return labels[quality] ?? quality;
+  }
 }
 
 class KugouUserDetail {
