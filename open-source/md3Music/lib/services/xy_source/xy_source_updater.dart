@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/services/xy_event.dart';
+
 /// [XY] 落雪音源脚本自更新服务
 ///
 /// ## 为什么要自己做
@@ -110,10 +112,19 @@ class XySourceUpdater {
     for (final e in sources.entries) {
       final name = e.key;
       final url = e.value;
+      final oneSw = Stopwatch()..start();
       try {
         // ① 优先自建镜像；② 失败回退 ghproxy 上游（见 _selfBase 的说明）
         var text = await _fetch('$_selfBase/$name.js');
+        final fromSelf = text != null;
         if (text == null) text = await _fetch(url);
+        oneSw.stop();
+        XyEvent.log('source.update.xy', {
+          'name': name,
+          'ok': text != null,
+          'from': fromSelf ? 'self' : 'ghproxy',
+          'ms': oneSw.elapsedMilliseconds,
+        });
         if (text == null) {
           failed++;
           continue;

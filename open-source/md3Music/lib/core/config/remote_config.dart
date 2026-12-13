@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/xy_event.dart';
+
 /// [XY] v0.1.35：远程配置下发。
 ///
 /// ## 解决什么问题
@@ -66,6 +68,7 @@ class RemoteConfig {
 
   /// 从 prefs + 网络加载配置。任何异常都静默回退默认值。
   Future<void> load({bool force = false}) async {
+    final sw = Stopwatch()..start();
     try {
       final prefs = await SharedPreferences.getInstance();
 
@@ -85,13 +88,39 @@ class RemoteConfig {
 
       // 3. 拉新的
       final fresh = await _fetch();
-      if (fresh == null) return;
+      sw.stop();
+      if (fresh == null) {
+        // 拉取失败：如实记录（这是「配置层是否健康」的唯一信号）
+        XyEvent.log('config.load', {
+          'ok': false,
+          'ms': sw.elapsedMilliseconds,
+          'cached': cachedRaw != null,
+        });
+        return;
+      }
+      final before = Map<String, Object>.from(_values);
       _mergeJson(fresh);
       _loaded = true;
       await prefs.setString(_prefsKey, fresh);
       await prefs.setInt(_prefsAt, DateTime.now().millisecondsSinceEpoch);
+      // 记录这次改动了哪几个键 —— 验证「改配置是否真的生效」
+      final changed = <String>[];
+      for (final k in _values.keys) {
+        if (before[k] != _values[k]) changed.add(k);
+      }
+      XyEvent.log('config.load', {
+        'ok': true,
+        'ms': sw.elapsedMilliseconds,
+        'changed': changed.length,
+        'keys': changed.take(6).join(','),
+      });
     } catch (e) {
       debugPrint('[RemoteConfig] 加载失败（用默认值）: $e');
+      XyEvent.log('config.load', {
+        'ok': false,
+        'ms': sw.elapsedMilliseconds,
+        'errType': e.runtimeType.toString(),
+      });
     }
   }
 

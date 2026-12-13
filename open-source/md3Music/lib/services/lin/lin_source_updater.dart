@@ -35,6 +35,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/services/xy_event.dart';
 import 'github_raw_fetcher.dart';
 
 class LinSourceUpdater {
@@ -118,12 +119,16 @@ class LinSourceUpdater {
     }
     var updated = 0;
     var fromSelf = 0;
+    final refreshSw = Stopwatch()..start();
     for (final e in urls.entries) {
+      final oneSw = Stopwatch()..start();
       // ① 优先自建镜像（快、可控、上游停更也不影响）
       var text = await _fetchSelf(e.key, log);
+      var origin = 'self';
       if (text != null) {
         fromSelf++;
       } else {
+        origin = 'github';
         // ② 回退到 GitHub 链（直连 → gh-proxy → ghfast → ghproxy.net）
         text = await GithubRawFetcher.instance.fetchText(
           e.value,
@@ -132,10 +137,24 @@ class LinSourceUpdater {
           onLog: log,
         );
       }
+      oneSw.stop();
       if (text == null) {
         log('[LinUpdater] ${e.key} 更新失败（自建 + GitHub 链均不可用）');
+        XyEvent.log('source.update', {
+          'name': e.key,
+          'ok': false,
+          'ms': oneSw.elapsedMilliseconds,
+        });
         continue;
       }
+      // 每源来源与耗时 —— 这是判断「自建镜像到底比 GitHub 快多少」的原始数据
+      XyEvent.log('source.update', {
+        'name': e.key,
+        'ok': true,
+        'from': origin,
+        'chars': text.length,
+        'ms': oneSw.elapsedMilliseconds,
+      });
       try {
         await File(dir.path + '/${e.key}.js').writeAsString(text);
         updated++;
@@ -146,7 +165,14 @@ class LinSourceUpdater {
     if (updated > 0) {
       await File(dir.path + '/.stamp').writeAsString(DateTime.now().toIso8601String());
     }
+    refreshSw.stop();
     log('[LinUpdater] 更新 $updated/${urls.length} 个源（其中 $fromSelf 个来自自建镜像）');
+    XyEvent.log('source.refresh', {
+      'total': urls.length,
+      'updated': updated,
+      'fromSelf': fromSelf,
+      'ms': refreshSw.elapsedMilliseconds,
+    });
     return updated;
   }
 

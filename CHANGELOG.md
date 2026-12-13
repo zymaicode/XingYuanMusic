@@ -7,6 +7,21 @@
 
 ---
 
+## v0.1.36
+
+### 新：远程配置 + 音源镜像的埋点
+
+上一版加了「远程配置」和「自建音源镜像」，但看不到实际运行效果。这版补上：
+
+| 事件 | 字段 | 回答什么问题 |
+| --- | --- | --- |
+| `config.load` | `ok` / `ms` / `cached` / `changed` / `keys` | 配置拉到了吗？改的键生效了吗？ |
+| `source.update` | `name` / `ok` / `from` / `chars` / `ms` | **每个源来自自建还是 GitHub？各花多久？** |
+| `source.refresh` | `total` / `updated` / `fromSelf` / `ms` | 一轮更新里自建镜像命中率多少？ |
+| `source.update.xy` | `name` / `ok` / `from` / `ms` | 另一个更新器（`XySourceUpdater`）的实际表现，用于对比两套实现 |
+
+有了 `from` 字段就能直接算「自建镜像 vs GitHub 链」的成功率和耗时差，不用猜。
+
 ## v0.1.35
 
 ### 新：**远程配置下发** —— 改参数不用发版
