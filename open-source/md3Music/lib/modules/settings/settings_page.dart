@@ -1224,7 +1224,12 @@ class _SettingsPageState extends State<SettingsPage>
     setState(() => _updateRouteMode = mode);
     await UpdateRouteModeStore.instance.set(mode);
     if (mounted) {
-      showToast(mode == UpdateRouteMode.direct ? '已切到直链下载' : '已切到镜像加速');
+      final label = switch (mode) {
+      UpdateRouteMode.direct => '直链',
+      UpdateRouteMode.gitee => 'Gitee',
+      UpdateRouteMode.mirror => '镜像加速',
+    };
+    showToast('已切到' + label + '下载');
     }
   }
 
@@ -8032,6 +8037,20 @@ class _SettingsPageState extends State<SettingsPage>
           title: const Text('GitHub 直链下载'),
           subtitle: const Text('开了代理时选它最快'),
           secondary: const Icon(Icons.link),
+          onChanged: (v) {
+            if (v != null) {
+              // ignore: discarded_futures
+              _setUpdateRouteMode(v);
+            }
+          },
+        ),
+        // [XY] v0.1.40：Gitee 国内直连（不依赖任何 gh 反代）
+        RadioListTile<UpdateRouteMode>(
+          value: UpdateRouteMode.gitee,
+          groupValue: _updateRouteMode,
+          title: const Text('Gitee 国内直连下载'),
+          subtitle: const Text('不依赖代理和 gh 镜像，国内网络最稳'),
+          secondary: const Icon(Icons.language),
           onChanged: (v) {
             if (v != null) {
               // ignore: discarded_futures

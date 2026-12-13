@@ -7,6 +7,53 @@
 
 ---
 
+## v0.1.40
+
+### 修：设置页看不到 Gitee 下载线路
+
+v0.1.37 把 Gitee 加进了 `kUpdateRoutes`，但设置页只有两项：
+「GitHub 直链下载」「GitHub 镜像加速下载」—— **完全看不到 Gitee**。
+
+**原因**：`UpdateRouteMode` 只有 `direct` / `mirror` 两个值，而 `_routesForMode` 用
+`isDirect` 二分。Gitee 是 `RouteKind.template`（`isDirect == false`），于是被并进
+`mirror` 与三个 gh 反代混排，UI 上自然没有它的位置。
+
+**修法**：`UpdateRouteMode` 增加 `gitee`，线路表三选一：
+
+| 选项 | 候选线路 |
+| --- | --- |
+| GitHub 直链下载 | `github` |
+| **Gitee 国内直连下载**（新） | `gitee` |
+| GitHub 镜像加速下载 | `gh-proxy` / `ghfast` / `ghproxy.net`（不再含 gitee） |
+
+顺带把 `mirror` 里的 Gitee 排除掉 —— 它有了独立选项后混在镜像里，会让
+「镜像加速」的行为随 Gitee 可用性漂移，不好排查。
+
+### 压测结论：卡顿换源机制无法用「断网」验证
+
+实测两次（设备已装 0.1.40，播放位置越过 45 秒阈值）：
+
+| 断网时长 | 缓冲余量 | 结果 |
+| --- | --- | --- |
+| 8 秒 | 53 秒 | 未触发 |
+| 55 秒 | 20 秒 → 0 | **仍未触发** |
+
+**根因**：看门狗前置条件是 `platformPlaying == true`，而断网会让播放器
+**直接报错停止**，整段逻辑被跳过。
+
+```dart
+if (platformPlaying &&              // ← 停播即跳过
+    watchdogPos.inSeconds >= 45 &&
+    !_insideRateCheckGrace()) {
+  // advanced < elapsed*0.5 且 bufferedHeadroom <= 10s → refreshSource
+}
+```
+
+**结论**：「无感补上」针对的是 **CDN 限速**（仍在播但变慢），不是断网。
+用 adb 关网络制造的是断网，触发路径不同 —— 这不是功能缺陷，是测试手段不对。
+
+后续可用 v0.1.35 的远程配置把 `_stallMinPositionSec` 调低来验证（不走发版）。
+
 ## v0.1.39
 
 ### 新：候选池抢答埋点（`lin.dispatch`）

@@ -122,11 +122,11 @@ class ApkDownloadService {
     }
 
     onLog?.call('[XyUpdate] 开始下载 ' + totalBytes.toString() + 'B，模式=' +
-        (mode == UpdateRouteMode.direct ? '直链' : '镜像加速') +
+        modeLabel(mode) +
         '，候选线路=' + routes.map((r) => r.label).join('/'));
     // [XY] v0.1.27：下载全链路埋点（用户点名要的）
     XyEvent.log('update.start', {
-      'mode': mode == UpdateRouteMode.direct ? 'direct' : 'mirror',
+      'mode': mode.name,
       'bytes': totalBytes,
       'routes': routes.length,
       'segments': segmentCount,
@@ -360,13 +360,35 @@ class ApkDownloadService {
   /// [XY] v0.1.25：按用户选择的模式挑候选线路。
   ///
   /// - 直链：只给 GitHub 直链一条
+  /// - **Gitee：只给 gitee 一条**（v0.1.40 新增，国内不开代理时最稳）
   /// - 镜像加速：给全部镜像线路（按定义顺序，失败自动换下一条）
+  ///
+  /// [gitee] 是 `RouteKind.template`（`isDirect == false`），原先被并进 mirror 与三个
+  /// gh 反代混排 —— 用户在设置里看不到它，也就无法主动选它。
   static List<UpdateRoute> _routesForMode(UpdateRouteMode mode) {
     final all = kUpdateRoutes.where((r) => r.enabled).toList();
-    if (mode == UpdateRouteMode.direct) {
-      return all.where((r) => r.isDirect).toList();
+    switch (mode) {
+      case UpdateRouteMode.direct:
+        return all.where((r) => r.isDirect).toList();
+      case UpdateRouteMode.gitee:
+        return all.where((r) => r.id == 'gitee').toList();
+      case UpdateRouteMode.mirror:
+        // mirror 里排除 gitee：它有自己的独立选项，混进来会让「镜像加速」
+        // 的行为随 Gitee 可用性漂移，不好排查。
+        return all.where((r) => !r.isDirect && r.id != 'gitee').toList();
     }
-    return all.where((r) => !r.isDirect).toList();
+  }
+
+  /// 模式的中文名（日志与 toast 共用）。
+  static String modeLabel(UpdateRouteMode mode) {
+    switch (mode) {
+      case UpdateRouteMode.direct:
+        return '直链';
+      case UpdateRouteMode.gitee:
+        return 'Gitee';
+      case UpdateRouteMode.mirror:
+        return '镜像加速';
+    }
   }
 
   /// 拉取一段。每次尝试按评分板选**当前最快**的线路，失败则排除该线重试。

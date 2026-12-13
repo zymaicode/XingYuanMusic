@@ -22,6 +22,18 @@ enum UpdateRouteMode {
   /// 直连 GitHub（开了代理时用它最快）。
   direct,
 
+  /// Gitee 国内直连（v0.1.40）。
+  ///
+  /// ## 为什么单独拉出来
+  ///
+  /// [gitee] 线路本质是 `RouteKind.template`，`isDirect == false`，
+  /// 所以之前被归进 [mirror] 与三个 gh 镜像混在一起 —— 用户在设置里
+  /// 只能看到「GitHub 直链」和「GitHub 镜像加速」两项，**完全不知道有 Gitee**。
+  ///
+  /// 而 Gitee 恰恰是国内不开代理时最稳的一条（实测匿名下载 1892 KB/s）：
+  /// 它不依赖任何 gh 反代，也不受 GitHub 域名影响，值得让用户直接选。
+  gitee,
+
   /// 镜像加速（没开代理时用它最快）。
   mirror,
 }
@@ -42,6 +54,8 @@ class UpdateRouteModeStore {
       final raw = prefs.getString(_key);
       if (raw == 'direct') {
         _cached = UpdateRouteMode.direct;
+      } else if (raw == 'gitee') {
+        _cached = UpdateRouteMode.gitee;
       } else if (raw == 'mirror') {
         _cached = UpdateRouteMode.mirror;
       }
@@ -53,10 +67,7 @@ class UpdateRouteModeStore {
     _cached = mode;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _key,
-        mode == UpdateRouteMode.direct ? 'direct' : 'mirror',
-      );
+      await prefs.setString(_key, mode.name);
     } catch (_) {}
   }
 }
