@@ -69,6 +69,36 @@ class LinResolveResult {
 
   bool get ok => url != null && url!.isNotEmpty;
 
+  /// [XY] v0.1.38：这次失败是否**与音质档无关**（源层面不可用）。
+  ///
+  /// ## 为什么需要这个判断
+  ///
+  /// [resolve] 有三条**立即返回**的路径，都在真正取链之前就放弃了：
+  ///
+  /// | 条件 | failureDetail | 换音质档有用吗 |
+  /// | --- | --- | --- |
+  /// | `!enabled` | 落雪源已关闭 | 没用 |
+  /// | `candidates.isEmpty` | 无启用的源支持该平台/音质 | **只有这时有用** |
+  /// | `usable.isEmpty` | 所有候选源均熔断中 | 没用（熔断与音质无关） |
+  ///
+  /// 这三条都返回 `scriptId == ''` + `elapsedMs == 0`，上层无法区分。
+  /// 真机日志（2026-12-13，song=0344894D）因此出现了：同一轮里
+  /// `flac24bit / flac / 320k / 128k` 四档全部 `ms=0 src=空` —— 明知
+  /// 一个源都没有，还把降级链空跑四遍；配合调用方重试，单曲累计 568 次。
+  ///
+  /// ## 判据
+  ///
+  /// `没有选中源` + `耗时≈0` = **根本没走到取链**。此时换档只会在同一处再失败一次。
+  /// 用 100ms 而非 0，是为了容忍调用栈抖动（网络请求不可能这么快返回）。
+  ///
+  /// 注意：`candidates.isEmpty` 严格说「换档可能有用」（比如源只支持 128k 而你在求
+  /// flac24bit）。但降级链本身就是**从高到低**逐档尝试，`candidatesFor` 里
+  /// 不支持的档位自然会被过滤 —— 让它继续试是安全的；而 `usable.isEmpty`（熔断）
+  /// 与档位无关，必须立即止损。两者在此统一按「源不可用」处理：
+  /// 熔断是常驻状态，空跑四档省不下任何东西。
+  bool get sourceLevelFailure =>
+      !ok && scriptId.isEmpty && elapsedMs < 100;
+
   @override
   String toString() => ok
       ? 'LinResolve($platform/$quality via $scriptId, ${elapsedMs}ms)'

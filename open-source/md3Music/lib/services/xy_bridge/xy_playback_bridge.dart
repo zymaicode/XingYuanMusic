@@ -437,7 +437,41 @@ class XyPlaybackBridge {
           // 源给的比要的低 → 该源不支持这一档
           'downgraded': r.quality != null && r.quality != q,
           'totalMs': evtSw.elapsedMilliseconds,
+          // [XY] v0.1.38：失败分类。此前只记了 ok=false，分不清是
+          // 「源报错」「全部熔断」还是「没有源支持这一档」——
+          // 三者修复方向完全不同，日志里必须能直接看出。
+          if (r.failure != null) 'fail': r.failure!.name,
+          if (r.failureDetail != null)
+            'detail': r.failureDetail!.length > 40
+                ? r.failureDetail!.substring(0, 40)
+                : r.failureDetail!,
+          if (r.sourceLevelFailure) 'srcLevel': true,
         });
+        // [XY] v0.1.38：**源层面不可用 → 整条音质链立即止损**。
+        //
+        // 降级链（如 flac24bit→flac→320k→128k）解决的是「源支持多档、高档拿不到」；
+        // 而当 `candidates.isEmpty` / `usable.isEmpty` 时，一个源都没有，
+        // 四档只会在同一处空跑四遍。真机日志（song=0344894D）：
+        //
+        // ```
+        // 14:04:34  req=flac24bit  ms=0  src=空
+        // 14:04:34  req=flac       ms=0  src=空
+        // 14:04:34  req=128k       ms=0  src=空
+        // 14:04:34  req=320k       ms=0  src=空   ← 全部 ms=0，纯空转
+        // ```
+        //
+        // 配合调用方重试，单曲累计 568 次 attempt。这里 break 后只发一次。
+        if (r.sourceLevelFailure) {
+          XyEvent.log('fetch.abort', {
+            'song': song8,
+            'q': q,
+            'ms': metricSw.elapsedMilliseconds,
+            'reason': 'source_unavailable',
+            if (r.failureDetail != null) 'detail': r.failureDetail!,
+          });
+          onLog?.call('[XyBridge] 无可用源（${r.failureDetail ?? ''}），跳过剩余音质档');
+          break;
+        }
         // [XY] v0.1.31：**超时即止损**。
         //
         // 质量降级链（如 320k→128k）尝试的是**同一个源**。若这一档等满 8 秒

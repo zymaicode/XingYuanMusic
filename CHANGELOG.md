@@ -7,6 +7,46 @@
 
 ---
 
+## v0.1.38
+
+### 修：源全不可用时，音质降级链空跑四遍（单曲重试 568 次）
+
+日志里抓到一次极端案例：`song=0344894D` 累计 **568 次**取链尝试，**566 次失败**。
+
+```
+14:04:34  req=flac24bit  ms=0  src=空   ┐
+14:04:34  req=flac       ms=0  src=空   │ 同一瞬间，源为空、耗时 0ms
+14:04:34  req=128k       ms=0  src=空   │ 四档全部白跑
+14:04:34  req=320k       ms=0  src=空   ┘
+```
+
+**根因**：`LuolinSourceService.resolve()` 有三条**立即返回**路径（源已关闭 / 无源支持 /
+全部熔断），都返回 `scriptId=''` + `elapsedMs=0`，上层看不出「换音质档没用」。
+于是降级链（flac24bit→flac→320k→128k）在**一个源都没有**的情况下空跑四遍；
+叠加调用方重试，单曲炸到 568 次。
+
+**全局影响**：797 次 attempt 中 **688 次（86.3%）是 `src=空 + ms=0` 的立即失败**，
+672 次耗时 0ms。6 首歌占了 656 次（82.3%）。
+
+**修法**：
+1. `LinResolveResult.sourceLevelFailure` —— `无源 + 耗时<100ms` 判定为「源层面失败」，
+   与音质档无关（零风险推导 getter，不改任何现有构造点）
+2. 命中后**立即 break 整条降级链**，并发一条 `fetch.abort{reason:'source_unavailable'}`
+3. `fetch.attempt` 补 `fail` / `detail` / `srcLevel` 字段 —— 此前只有 `ok=false`，
+   分不清「源报错」「全部熔断」「无源支持」，三者修复方向完全不同
+
+### 查证：`builtin:xinglan` 几乎不用不是故障
+
+| 源 / 平台 | 成功次数 |
+| --- | --- |
+| `builtin:xinghai` / kg | 85 |
+| `builtin:fish` / kg | 19 |
+| `builtin:fish` / kw | 4 |
+| `builtin:xinglan` / **tx** | **1** |
+
+98.7% 流量在 `kg` 平台，而 `xinglan` 只在 `tx` 出现过一次 —— 它没有注册 kg 能力
+（`candidatesFor` 要求该平台 `actions` 含 `musicUrl`）。属于正常分工，不需要处理。
+
 ## v0.1.37
 
 ### 新：Gitee 国内分发接入更新通道
