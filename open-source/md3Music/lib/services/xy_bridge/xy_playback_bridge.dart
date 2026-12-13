@@ -35,6 +35,22 @@ class XyPlaybackBridge {
   static final XyPlaybackBridge instance = XyPlaybackBridge._();
 
   bool _ready = false;
+
+  /// [XY] v0.1.34：装载中的 Future 缓存，防止并发重复装载。
+  ///
+  /// ## 真机问题的成因
+  ///
+  /// 日志显示每次冷启动都有**两条** `fetch.ready`：
+  /// ```
+  /// 13:23:58  ms=0      sources=3    ← 预热那次
+  /// 13:24:17  ms=20902  sources=6    ← 用户点播放又装了一遍
+  /// ```
+  /// 原因是 `_ready` 要等装载完才置 true：启动预热开始装（20 秒）后，
+  /// 用户点播放时 `_ready` 仍是 false，于是**又启动了一次完整装载**。
+  /// 两次并行跑，等于预热白做，用户还是等了 20 秒。
+  ///
+  /// 缓存装载中的 Future，后来者直接 await 同一个，不再重复执行。
+  Future<bool>? _readyFuture;
   final Set<String> _loadedSources = <String>{};
 
   /// 搜索结果缓存（key = 归一化 name|artist）→ 首次匹配到的 (platform, musicInfo)。
@@ -103,6 +119,7 @@ class XyPlaybackBridge {
     final q = kugouQuality.toLowerCase();
     // 精确匹配枚举 value 优先（避免 contains 把 'high' 之类误判）
     switch (q) {
+      case 'auto': // 自动：从最高档起请求，拿不到由降级链下探
       case 'high': // Hi-Res
       case 'viper_tape': // 蝰蛇母带（落雪无对应档，取最高）
         return 'flac24bit';
@@ -134,7 +151,19 @@ class XyPlaybackBridge {
   }
 
   /// 确保运行时就绪 + 至少一个源可用。
-  Future<bool> ensureReady() async {
+  Future<bool> ensureReady() {
+    if (_ready) return Future<bool>.value(true);
+    // 已有装载在进行 → 复用同一个 Future，不重复执行（见 _readyFuture 的说明）
+    final inflight = _readyFuture;
+    if (inflight != null) return inflight;
+    final future = _ensureReadyImpl();
+    _readyFuture = future;
+    // ignore: discarded_futures
+    future.whenComplete(() => _readyFuture = null);
+    return future;
+  }
+
+  Future<bool> _ensureReadyImpl() async {
     if (_ready) return true;
     // [XY] v0.1.31：装载耗时埋点。
     //
@@ -553,6 +582,7 @@ class XyPlaybackBridge {
   /// 重置（切换源或调试用）。
   void reset() {
     _ready = false;
+    _readyFuture = null;
     _loadedSources.clear();
   }
 }

@@ -131,6 +131,18 @@ class _PlayerProviderDisposed implements Exception {
 enum PlaylistSortBy { queue, title, duration }
 
 enum AudioQuality {
+  /// [XY] v0.1.34：自动 = 请求最高档，拿不到由降级链逐级下探。
+  ///
+  /// ## 为什么需要它
+  ///
+  /// 取链本来就有降级链（`flac24bit → flac → 320k → 128k`），但**默认档是 128k**，
+  /// 于是链只剩 `['128k']` —— 只请求最低档，等于把自动降级白写了。
+  /// 用户想听能拿到的最好音质，就得每次手动切到 Hi-Res，且切换网络后
+  /// （WiFi/移动各存一套）又会打回标准。
+  ///
+  /// 选「自动」即从 `flac24bit` 起请求，源给不了就自动降——这才是
+  /// 「请求能拿到的最高音质」的正确语义。
+  auto('auto', '自动（最高可用）'),
   standard('128', '标准音质'),
   high('320', '高音质'),
   flac('flac', '无损音质'),

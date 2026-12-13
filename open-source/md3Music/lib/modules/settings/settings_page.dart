@@ -5987,14 +5987,20 @@ class _SettingsPageState extends State<SettingsPage>
     // 五档；「蝰蛇母带」仅在实验开关开启时出现。
     // 遗留值归一化：'hq'→'320'；开关关闭时 'viper_tape' 按 'high' 显示
     // （与 PlayerProvider 请求侧的钳制一致，不改写存储值）。
-    const all = ['128', '320', 'flac', 'high', 'viper_tape'];
-    final codes = _viperTapeQualityEnabled ? all : all.sublist(0, 4);
+    // [XY] v0.1.34：新增「自动」档（请求能拿到的最高音质，拿不到自动降级）。
+    // 它放在第一位并作为新装默认值 —— 原来默认是「标准」，把取链的降级链
+    // 砍成只剩 128k，用户必须手动切档才可能听到更好的音质。
+    const all = ['auto', '128', '320', 'flac', 'high', 'viper_tape'];
+    final codes = _viperTapeQualityEnabled
+        ? all
+        : all.where((c) => c != 'viper_tape').toList();
     var normalized = value == 'hq' ? '320' : value;
     if (!_viperTapeQualityEnabled && normalized == 'viper_tape') {
       normalized = 'high';
     }
     return M3EToggleButtonGroup(
       actions: [
+        M3EToggleButtonGroupAction(label: Text('自动')),
         M3EToggleButtonGroupAction(label: Text('标准')),
         M3EToggleButtonGroupAction(label: Text('高品质')),
         M3EToggleButtonGroupAction(label: Text('无损')),

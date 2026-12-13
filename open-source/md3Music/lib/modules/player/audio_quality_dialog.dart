@@ -9,6 +9,7 @@ import '../../widgets/m3e_vertical_squish_group.dart';
 /// 与设置页「音质与输出」的五档不同：这里只列实际能一键切换的四档
 /// （标准 / 高品质 / 无损 / Hi-Res），「蝰蛇母带」仍由设置页的实验开关控制。
 const List<AudioQuality> kPlayerAudioQualities = <AudioQuality>[
+  AudioQuality.auto,
   AudioQuality.standard,
   AudioQuality.high,
   AudioQuality.flac,
@@ -18,6 +19,8 @@ const List<AudioQuality> kPlayerAudioQualities = <AudioQuality>[
 /// 音质简短文案：去掉码率 / 格式后缀，与设置页默认音质按钮一致。
 String audioQualityShortLabel(AudioQuality quality) {
   switch (quality) {
+    case AudioQuality.auto:
+      return '自动';
     case AudioQuality.standard:
       return '标准';
     case AudioQuality.high:

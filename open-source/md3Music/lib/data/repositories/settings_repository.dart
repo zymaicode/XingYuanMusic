@@ -553,7 +553,13 @@ class SettingsRepository {
 
   Future<String> getDefaultQuality() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyDefaultQuality) ?? '128';
+    // [XY] v0.1.34：默认改为「自动」。
+    //
+    // 原来是 '128'（标准音质）—— 这让取链的降级链退化成只剩 128k 一档，
+    // 用户必须手动切到 Hi-Res 才可能拿到更好的音质，且换网络后又打回标准。
+    // 改成 'auto' 后从 flac24bit 起请求，源给不了自动降级，语义即
+    // 「请求能拿到的最好音质」。
+    return prefs.getString(_keyDefaultQuality) ?? 'auto';
   }
 
   /// WiFi 网络下的默认音质。从未单独设置过时回退到旧的全局默认音质，
