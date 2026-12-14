@@ -1772,21 +1772,38 @@ class _FavoritesPageState extends State<FavoritesPage>
               ? _reorderingGroup == 1
               : _reorderingGroup == 2);
 
-    // [XY] v0.1.51：管理模式下的勾选要**排除受保护歌单** ——
-    // 否则用户能勾上「我喜欢」，点删除后得到一条误导性的「删除失败」。
-    // 注意 `reordering` 也强制 null：「我喜欢」不参与手动排序。
-    final VoidCallback? tapAction = reordering || _isProtected(playlist)
+    // [XY] v0.1.51（修正 v0.1.51 初版）：**只有「管理模式下的勾选」才排除受保护歌单**。
+    //
+    // ## 初版把什么搞坏了
+    //
+    // 当时写成 `reordering || _isProtected(playlist) ? null : ...`，
+    // 把 `_isProtected`（「我喜欢」永真）接到了整条三元链的**最外层** ——
+    // 于是 `tapAction` 恒为 null，**连正常点击打开详情都点不动了**。
+    // 用户反馈「现在点不进去我喜欢了」。
+    //
+    // ## 正确的边界
+    //
+    // 受保护的只是**写操作**（改名/删除/拖拽/批量勾选），
+    // **读取（打开详情看歌）必须永远可用** —— 那才是这个入口存在的意义。
+    //
+    // 所以 `_isProtected` 只下沉到 `_isManaging` 分支里：
+    // · 正常态 → 打开详情（无条件）
+    // · 管理态 → 受保护歌单不响应勾选
+    // · 拖拽态 → null（拖拽由外层手势接管）
+    final VoidCallback? tapAction = reordering
         ? null
         : _isManaging
-        ? () {
-            setState(() {
-              if (isSelected) {
-                _selectedIndices.remove(index);
-              } else {
-                _selectedIndices.add(index);
-              }
-            });
-          }
+        ? (_isProtected(playlist)
+              ? null
+              : () {
+                  setState(() {
+                    if (isSelected) {
+                      _selectedIndices.remove(index);
+                    } else {
+                      _selectedIndices.add(index);
+                    }
+                  });
+                })
         : () async {
             await _recordPlaylistAccess(playlist);
             if (!mounted) return;
