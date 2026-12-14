@@ -22,7 +22,10 @@ param(
   [Parameter(Mandatory=$true)][string]$Tag,
   [switch]$SkipBuild,
   [switch]$OnlyGitee,
-  [switch]$VerifyOnly
+  [switch]$VerifyOnly,
+  # Gitee 保留几个版本（默认 5）。0 或负数 = 不清理。
+  # Gitee 免费配额 1GB，一个 APK 55.8MB → 约 18 版就满，必须自动清理。
+  [int]$KeepGitee = 5
 )
 $ErrorActionPreference = 'Stop'
 $root     = 'E:\vibe coding\XingYuanMusic'
@@ -144,6 +147,73 @@ try {
   & .\gitee-release.ps1 publish -Tag $Tag -Name $Tag -File $named -Notes $notes
   if ($LASTEXITCODE -ne 0) { throw "Gitee 发布失败，退出码 $LASTEXITCODE" }
 } finally { Pop-Location }
+
+# ---------------- 4.5 Gitee 配额清理 ----------------
+# [XY] 2026-12-14：Gitee 免费仓库附件配额 1GB。一个 APK 55.8MB，约 18 版就满。
+#
+# ## 为什么必须自动清理
+#
+# v0.1.55 发布时踩到了：`上传附件失败 HTTP 400 验证失败：文件大小已超出仓库附件配额`。
+# 当时手动删了 7 个旧版才传上去 —— 这种事不该靠记性。
+#
+# ## 保留策略
+#
+# 只保留最近 `-KeepGitee` 个（默认 5），更早的整条 release 删掉（含附件）。
+#
+# **为什么 5 个够**：用户永远只需要最新版；Gitee 的定位是「国内加速镜像」，
+# 不是归档。GitHub 不限量，历史版本在那里有完整备份。
+# 5 × 55.8MB ≈ 280MB，给未来增长留 700MB 余量。
+#
+# ## 安全边界
+#
+# · **绝不删当前 Tag**（哪怕它排在最后）
+# · 只删 tag 形如 `v0.1.x` 的（不动非版本 tag）
+# · 按版本号排序（不是创建时间）—— 补发旧版时不会误删新版
+Write-Step '4.5/5 Gitee 配额清理'
+$keep = $KeepGitee
+if ($keep -le 0) {
+  Write-Host '      跳过（KeepGitee<=0）'
+} else {
+  Push-Location $giteeDir
+  try {
+    $token = (Get-Content '.token' -Raw).Trim()
+    $api = 'https://gitee.com/api/v5/repos/zymaicode/XingYuanMusic/releases'
+    $raw = curl.exe -s ($api + '?access_token=' + $token + '&per_page=100')
+    $rels = $raw | ConvertFrom-Json
+    # 只考虑版本 tag，按版本号排（大的在前）
+    $vers = @()
+    foreach ($r in $rels) {
+      $t = [string]$r.tag_name
+      if ($t -match '^v(\d+)\.(\d+)\.(\d+)$') {
+        $vers += [PSCustomObject]@{
+          tag = $t
+          id  = [string]$r.id
+          major = [int]$matches[1]; minor = [int]$matches[2]; patch = [int]$matches[3]
+        }
+      }
+    }
+    $sorted = $vers | Sort-Object -Property @{Expression='major';Descending=$true},@{Expression='minor';Descending=$true},@{Expression='patch';Descending=$true}
+    $toDrop = @($sorted | Select-Object -Skip $keep)
+    # 永不删当前 Tag
+    $toDrop = @($toDrop | Where-Object { $_.tag -ne $Tag })
+    if ($toDrop.Count -eq 0) {
+      Write-Host ('      共 ' + $sorted.Count + ' 个版本，保留 ' + $keep + '，无需清理')
+    } else {
+      Write-Host ('      共 ' + $sorted.Count + ' 个版本，清理 ' + $toDrop.Count + ' 个: ' + (($toDrop | ForEach-Object { $_.tag }) -join ', '))
+      foreach ($d in $toDrop) {
+        $resp = curl.exe -s -X DELETE ($api + '/' + $d.id + '?access_token=' + $token)
+        if ($resp -match 'error|message') {
+          Write-Host ('      ⚠ ' + $d.tag + ' 删除返回: ' + $resp.Substring(0, [Math]::Min(120, $resp.Length))) -ForegroundColor Yellow
+        } else {
+          Write-Host ('      ✓ 已删除 ' + $d.tag)
+        }
+      }
+    }
+  } catch {
+    # 清理失败不阻断发布：主流程已经成功，配额问题下次再说
+    Write-Host ('      ⚠ 清理失败（不影响发布）: ' + $_.Exception.Message) -ForegroundColor Yellow
+  } finally { Pop-Location }
+}
 
 # ---------------- 5. 闭环验证 ----------------
 Write-Step '5/5 闭环验证：下载两处文件实算哈希'
