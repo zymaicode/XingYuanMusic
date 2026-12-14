@@ -325,6 +325,35 @@ class _PlaylistPageState extends State<PlaylistPage> {
           _songs = widget.localSongs!;
           _isLoading = false;
           _error = null;
+          // [XY] v0.1.50：**红心初始化必须在这里也做一次**。
+          //
+          // ## 这就是「我喜欢里 4 首歌全是空心」的原因
+          //
+          // 红心真正的初始化在 `_fetchSongs()` 末尾（`isDefaultFavorite` 时把
+          // 全部 hash 喂给 `FavoritesProvider.addFavoriteIds`）。
+          //
+          // 但「我喜欢」是本地歌单，`favorites_page` 打开时传了 `localSongs`，
+          // 于是走**这个分支并提前 return** —— 根本不会执行到 `_fetchSongs()`。
+          // 结果：`FavoritesProvider.isFavorite()` 对每首都是 false，红心全空心，
+          // 而 songs 本身在列表里（数据是好的），只有收藏态没建立。
+          //
+          // ## 为什么不在 `SongListItem` 里兜底
+          //
+          // 那会让「任何歌单」里的歌都被判成已收藏。收藏态必须是全局单一真源
+          // （`FavoritesProvider`），由「我喜欢」页负责在进入时建立映射。
+          //
+          // ## 用 post-frame 而不是直接调用
+          //
+          // `addFavoriteIds` 会 `notifyListeners()`，而这里正处于 `setState` 的
+          // 构建回调中；同帧通知别的 provider 会触发「setState during build」。
+          // 推到下一帧既安全，用户也感知不到（红心在首屏渲染后才变红）。
+          if (widget.isDefaultFavorite && _songs.isNotEmpty) {
+            final ids = _songs.map((s) => s.id).toList();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              context.read<FavoritesProvider>().addFavoriteIds(ids);
+            });
+          }
           // [XY] v0.1.28：**必须失效显示缓存**。
           //
           // ## 这就是「显示 3 首、点进去暂无歌曲」的真正原因
@@ -639,6 +668,28 @@ class _PlaylistPageState extends State<PlaylistPage> {
         isSelectMode: _isMultiSelectMode,
         isSelected: isSelected,
         onMoreTap: () {},
+        // [XY] v0.1.50：「我喜欢」页里的每一首**定义上**就是已收藏的。
+        //
+        // ## 这是「我喜欢里 4 首歌全是空心」的真正修法
+        //
+        // 前面在 `_load` 里补了 `addFavoriteIds`（让 `FavoritesProvider` 认识
+        // 这些 id），但那只是**数据同步**，仍依赖 provider 的时序：
+        // `loadFavorites()` 是异步的，若它在本页之后完成，第 31 行
+        // `_favoriteIds = _favorites.map(...).toSet()` 会**整体覆盖**，
+        // 刚加进去的 id 又没了 —— 红心重新变空心。
+        //
+        // 更根本的是：`_favorites`（FavoritesRepository）与「我喜欢」歌单
+        // （LocalPlaylistRepository）**本来就是两个数据源**，不保证一致。
+        // 让收藏态依赖前者来渲染后者，属于跨源耦合。
+        //
+        // 所以这里用 `forceFavorited`：它本来就为此设计（字段注释写着
+        // 「强制显示已收藏」），但**从 v0.1.x 起一直是死代码，没有任何调用方**。
+        //
+        // ## 取消收藏会怎样
+        //
+        // 仍然正常：点红心会走 toggleFavorite → 从「我喜欢」移除该曲 →
+        // 列表刷新，那首歌直接消失，不会出现「强制红了却已取消」的矛盾态。
+        forceFavorited: widget.isDefaultFavorite,
         // tv: 仅 TV 构建挂整行手势；触屏构建保持 null（列表级手势接管，原样）。
         onTap: kTvBuild ? () => _activateSongRow(index) : null,
         onLongPress: kTvBuild ? () => _enterMultiSelectMode(song.id) : null,

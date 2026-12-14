@@ -7,6 +7,77 @@
 
 ---
 
+## v0.1.50
+
+### 修：「我喜欢」里的歌红心全是空心
+
+进「我喜欢」看到 4 首歌，每首红心都是**空心** —— 但这 4 首就在这个歌单里，
+按定义必然是已收藏的。
+
+### 根因（三层）
+
+**第一层：`localSongs` 分支提前 return**
+
+```dart
+// playlist_page.dart:322
+if (widget.localSongs != null) {
+  setState(() { _songs = widget.localSongs!; ... });
+  return;                    // ← 跳过 _fetchSongs()
+}
+```
+
+红心初始化在 `_fetchSongs()` 末尾（`isDefaultFavorite` 时把全部 hash 喂给
+`FavoritesProvider.addFavoriteIds`）。而「我喜欢」是本地歌单，
+`favorites_page` 打开时传了 `localSongs` → **走这个分支 → 永远执行不到红心初始化**。
+
+**第二层：`loadFavorites()` 会覆盖**
+
+即使补了 `addFavoriteIds`，`FavoritesProvider.loadFavorites()` 第 31 行：
+
+```dart
+_favoriteIds = _favorites.map((s) => s.id).toSet();   // 整体覆盖，不是合并
+```
+
+它是异步的，若在本页之后完成，刚加进去的 id 会被清掉。
+
+**第三层（根本）：两个数据源**
+
+| 用途 | 数据源 |
+| --- | --- |
+| 歌曲列表（你看到的 4 首） | `LocalPlaylistRepository` |
+| 红心状态 | `FavoritesRepository` → `_favoriteIds` |
+
+两者**本来就不保证一致**。让收藏态依赖前者渲染后者，属于跨源耦合。
+
+### 修法
+
+发现 `SongListItem` 有个 `forceFavorited` 参数：
+
+```dart
+// song_list_item.dart:709
+final isFavorited = forceFavorited
+    ? true
+    : (song.isOnline ? ... : ...);
+```
+
+**它从 v0.1.x 起就是死代码 —— 没有任何调用方传过。** 显然当初就是为这个场景设计的。
+
+```dart
+// playlist_page.dart
+SongListItem(
+  song: song,
+  forceFavorited: widget.isDefaultFavorite,   // ← 新增
+  ...
+)
+```
+
+**同时保留** `_load` 里的 `addFavoriteIds`（数据层同步，供其他页面用）。视觉与数据双保险。
+
+### 取消收藏会怎样
+
+仍然正常：点红心 → `toggleFavorite` → 从「我喜欢」移除该曲 → 列表刷新，
+那首歌直接消失。**不会出现「强制红了却已取消」的矛盾态。**
+
 ## v0.1.49
 
 ### 埋点全覆盖：48 → 100+ 处，事件名 36 → 55
