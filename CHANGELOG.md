@@ -7,6 +7,96 @@
 
 ---
 
+## v0.1.55
+
+### 改：源优先级改用动态分数，不再硬编码禁用 + 分层并发让分数真正生效
+
+### 起因：日志暴露两个问题
+
+翻 12-14 的日志发现：
+
+```
+gov.rank top:  xinglan 100 次（64.5%）   ← 调度器认为它最优
+lin.dispatch:  xinglan  13 次（ 5.4%）   ← 实际只赢这么多
+               xinghai 136 次（56.9%）   ← 排第三却赢一半以上
+```
+
+**排名第一的源胜率 5.4%，调度判定与实际结果完全脱节。**
+
+同时 `xinghai2` 在 12-14 当天赢了 **33 次** —— 而它在 `kDefaultDisabledSources` 里
+被硬编码禁用。日志甚至抓到「`source.pool` 显示它禁用」之后 15 分钟它仍在抢答的记录。
+
+### 问题一：硬编码禁用是静态判断，源的表现是动态的
+
+v0.1.9 把 `xinghai2` 加进禁用列表，理由是「与 xinghai 重复、健康度会分散」。
+但实测它在三分之一的取链里生效，**还常常比 xinghai 快**。硬禁用等于白白丢掉一个可用源。
+
+**修法**：`kDefaultDisabledSources` 只保留**确定跑不起来**的源（`helloworld` —— 上游废弃，
+冷启动探活必然 8s 超时）。它是**死**的，不是**差**的。差的那个交给健康度评分。
+
+### 问题二：rank 分数只决定「能否进前 4」，进了就完全平等
+
+```dart
+for (final id in candidates) {
+  usable.add(id);
+  if (usable.length >= 4) break;   // ← 只截取前 4
+}
+for (final id in usable) { /* 全部同时起跑，谁快谁赢 */ }
+```
+
+**改成分层并发**：
+
+```dart
+final l1 = usable.take(2);   // 高分梯队，立即跑
+final l2 = usable.skip(2);   // 补位梯队，延迟 350ms 再起
+```
+
+| 场景 | 旧行为 | 新行为 |
+| --- | --- | --- |
+| 高分源正常 | 4 个全跑，可能被低分源抢先 | L1 赢，**L2 根本不起跑**（省开销） |
+| 高分源慢/失败 | 4 个全跑 | L2 在 350ms 后补位，**容错不丢** |
+
+**350ms 怎么定的**：实测取链 p50 ≈ 787ms、p90 ≈ 1148ms。350ms 让 L1 跑完
+「dispatch + 探测」的前半段，又不至于 L1 全失败时空等太久。
+
+### 附带修的两个地雷
+
+**① `loadScript` 无条件启用**
+
+`loadScript()` 里 `enabledScripts.add(id)` 是不带条件的。它有三个调用方，
+其中 `LinSourceVerifier.verify`（导入/更新源时）**没有禁用过滤** —— 只要走过一次，
+被禁用的源就会永久留在 `enabledScripts` 里参与抢答，直到用户手动去音源页开关一次。
+
+加了统一闸门：`loadScript` 后按禁用集合复核，命中则立即 `enabledScripts.remove(id)`。
+禁用集合由宿主注入（`disabledResolver`），保持 core 层不依赖 SharedPreferences。
+
+**② `_persistState` 可能写入空禁用列表**
+
+`_move` / `_toggle` 在 `_load` 完成前触发时，`_entries` 还是空列表 → `disabledIds`
+算成 `[]` 并写盘 → **等于把所有源全部启用**，用户毫无感知。
+
+加了 `if (_entries.isEmpty) return;` 守卫。
+
+### 新增埋点字段（用于验证分层是否真生效）
+
+`lin.dispatch` 增加：
+
+```json
+{"tier": 1, "l2Fired": false, "l1n": 2, "l2n": 2}
+```
+
+- `tier` = 赢家所在层（1 高分 / 2 补位）→ **tier=1 占比越高，说明分层越有效**
+- `l2Fired` → L2 被拉起说明 L1 不够用，需要观察是否要调 `l2DelayMs`
+
+### 验证方法
+
+装新版本用一段时间后，看这两组数据：
+
+1. **`tier=1` 占比**：理想 > 70%（高分源主导）
+2. **`gov.rank` top 与实际 winner 的一致率**：理想 > 50%（调度判定开始有意义）
+
+如果 `tier=1` 占比低，说明健康度评分还没反映真实情况，需要调 `LinDispatchScheduler.score()` 的权重。
+
 ## v0.1.54
 
 ### 修：收藏歌手/专辑后「我的收藏」页看不到

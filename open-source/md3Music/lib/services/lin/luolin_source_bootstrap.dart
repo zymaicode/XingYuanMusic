@@ -36,11 +36,31 @@ class LuolinSourceBootstrap {
   // TimeoutException after 0:00:07.997）。它排在批次的靠前位置，会拖慢
   // 「首次取链」的就绪时间。默认关掉后用户仍可在「音源管理」页手动启用。
   static const List<String> kDefaultDisabledSources = <String>[
+    // [XY] v0.1.55：**只保留真正跑不起来的源**，不再按「表现差」硬编码禁用。
+    //
+    // ## 为什么移除 xinghai2
+    //
+    // v0.1.9 曾把它加进这个列表（理由是「与 xinghai 重复、健康度会分散」）。
+    // 但 2026-12-14 的日志证明这个判断是错的：
+    //
+    // ```
+    // lin.dispatch 12-14 当天: xinghai 74 次 / xinghai2 33 次
+    // ```
+    //
+    // **它在三分之一的取链里是实际生效的**（还常常比 xinghai 快）。硬禁用等于
+    // 白白丢掉一个可用源，而用户对此毫无感知。
+    //
+    // ## 正确的做法
+    //
+    // 源的表现是**动态**的（今天被限速、明天就恢复），静态清单不该承担这个职责。
+    // 由 `LinDispatchScheduler` 的健康度评分 + 分层并发决定优先级（见 `resolve`）。
+    // 表现差的源自然排后面、自然少被用到，但**不会被一刀切封死**。
+    //
+    // ## 这个列表现在只放「确定跑不起来」的
+    //
+    // `helloworld` 是上游已废弃的脚本，冷启动探活必然 8s 超时（实测
+    // `TimeoutException after 0:00:07.997`）—— 它是**死**的，不是**差**的。
     'builtin:helloworld',
-    // [XY] v0.1.9：`xinghai2.js`(21572B) 与仓库 `xinghai/3.2.18.js` 字节数完全一致，
-    // 是 `xinghai` 的旧版快照。同时加载会让同一个源被跑两遍（健康度分散、
-    // 更新时还会把最新版写成旧文件名）。默认禁用，不删文件（红线 R-3）。
-    'builtin:xinghai2',
   ];
 
   /// [XY] v0.1.1：统一的「禁用源」解析入口。
@@ -94,6 +114,15 @@ class LuolinSourceBootstrap {
       });
 
       final prefs = await SharedPreferences.getInstance();
+      // [XY] v0.1.55：把「禁用集合读取器」装配给 LuolinSourceService，
+      // 让 `loadScript` 有一道统一闸门（详见该方法上的注释）。
+      //
+      // 用**实时读取**而不是快照：用户在音源管理页改了开关后，
+      // 后续任何 `loadScript`（导入验证、更新验证）都会按最新状态复核。
+      LuolinSourceService.disabledResolver = () async {
+        final p = await SharedPreferences.getInstance();
+        return resolveDisabled(p);
+      };
       // [XY] v0.1.1：首次运行会预置默认禁用源（见 resolveDisabled）
       final disabled = await resolveDisabled(prefs);
 

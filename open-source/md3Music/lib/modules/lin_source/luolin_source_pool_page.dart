@@ -250,6 +250,20 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   }
 
   Future<void> _persistState() async {
+    // [XY] v0.1.55：**_entries 未加载完成时绝不写盘**。
+    //
+    // ## 这是个真隐患
+    //
+    // `_move` / `_toggle` 都会调 `_persistState()`。如果它们在 `_load` 完成前触发
+    // （`_entries` 还是空列表），`disabledIds` 会算成 `[]` 并被写进 `_kDisabled`——
+    // 效果等同于**把所有源全部启用**，而用户毫无感知，下次冷启动才会显形。
+    //
+    // 与 `loadScript` 的禁用闸门（v0.1.55）配套：那道闸门挡住「加载后误启用」，
+    // 这道挡住「配置被清空」。
+    if (_entries.isEmpty) {
+      debugPrint('[LinPool] 跳过写盘：_entries 尚未加载');
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_kOrder, _entries.map((e) => e.id).toList());
     final disabledIds =

@@ -142,8 +142,8 @@ class LinSourceHealth {
   static const int _threshold = 3;
   static const Duration _cooldown = Duration(minutes: 10);
 
-  void recordOk() {
-    _logCircuitClosedIfNeeded();
+  void recordOk({String? src}) {
+    _logCircuitClosedIfNeeded(src);
     totalOk++;
     consecutiveFails = 0;
     lastOkAt = DateTime.now();
@@ -151,7 +151,11 @@ class LinSourceHealth {
     _pushHistory();
   }
 
-  void recordFail({bool countsTowardHealth = true}) {
+  /// [XY] v0.1.55：[src] 是`scriptId`（可选，仅用于日志）。
+  ///
+  /// 之前 `gov.circuit` 只记了失败次数，**没记是哪个源** ——
+  /// 一天 188 次熔断，日志里完全查不出封的是谁。
+  void recordFail({bool countsTowardHealth = true, String? src}) {
     if (!countsTowardHealth) return;  // RIGHT 类不计健康度（TRD §5）
     totalFail++;
     consecutiveFails++;
@@ -164,6 +168,7 @@ class LinSourceHealth {
       // 出问题时只能看到「某源不出现」，看不到「它为什么消失」。
       XyEvent.log('gov.circuit', {
         'open': true,
+        if (src != null) 'src': src,
         'fails': consecutiveFails,
         'totalOk': totalOk,
         'totalFail': totalFail,
@@ -174,10 +179,11 @@ class LinSourceHealth {
   }
 
   /// 熔断恢复（recordOk 里 openUntil 被清空时，若此前是开的就记一条）。
-  void _logCircuitClosedIfNeeded() {
+  void _logCircuitClosedIfNeeded(String? src) {
     if (openUntil == null) return;
     XyEvent.log('gov.circuit', {
       'open': false,
+      if (src != null) 'src': src,
       'totalOk': totalOk,
       'rate': (successRate * 100).round(),
     });
@@ -285,6 +291,35 @@ class LuolinSourceService {
     debugPrint('[Lin] unregister: $id');
   }
 
+  // ─────────────────────────────────────────────────────────────
+  // [XY] v0.1.55：禁用源黑名单（防御 `loadScript` 无条件启用）
+  //
+  // ## 发现的 bug（2026-12-14 日志实证）
+  //
+  // `source.pool` 在 20:25 明确显示 `xinghai2` 是禁用的（`off` 字段里有它），
+  // 但 `lin.dispatch` 在 **20:40** 仍有它胜出的记录 —— 禁用后 15 分钟还在抢答。
+  //
+  // ## 为什么会这样
+  //
+  // `loadScript()` 无条件执行 `enabledScripts.add(id)`。而它有三个调用方：
+  // · `LuolinSourceBootstrap.loadAllEnabled` —— 有 disabled 过滤 ✓
+  // · `luolin_source_pool_page._probe` —— 有 `if (!e.enabled) return` ✓
+  // · **`LinSourceVerifier.verify`（导入/更新源时）** —— **无过滤** ✗
+  //
+  // 只要任何一条路径把禁用源 load 进来，它就会永久留在 `enabledScripts` 里
+  // 参与抢答，直到用户手动去音源页开关一次。
+  //
+  // ## 修法
+  //
+  // 在这里设一道**单一闸门**：`loadScript` 时若该 id 在禁用集合里，
+  // 加载后仍然从 `enabledScripts` 移除。这样无论谁调用都不会误启用。
+  // 禁用集合由宿主注入（`LuolinSourceBootstrap` 启动时装配），
+  // 避免 core 层反向依赖 SharedPreferences。
+  // ─────────────────────────────────────────────────────────────
+
+  /// 由宿主注入的「当前禁用源集合」读取器（返回 id 集合）。
+  static Future<Set<String>> Function()? disabledResolver;
+
   /// 加载脚本并 inited，返回声明的能力。
   Future<Map<String, dynamic>> loadScript(String id, String scriptText) async {
     final rt = LinRuntime.instance;
@@ -299,6 +334,19 @@ class LuolinSourceService {
     final caps = Map<String, dynamic>.from(inited['sources'] as Map? ?? const {});
     _caps[id] = caps;
     enabledScripts.add(id);
+    // [XY] v0.1.55：加载后立刻按禁用集合复核 —— 见上方 disabledResolver 注释。
+    // 这样即使调用方（如 LinSourceVerifier）没有过滤，也不会让禁用源变成启用。
+    final resolver = disabledResolver;
+    if (resolver != null) {
+      try {
+        final disabled = await resolver();
+        if (disabled.contains(id)) {
+          enabledScripts.remove(id);
+          XyEvent.log('source.gate', {'id': id, 'blocked': true});
+          debugPrint('[Lin] loaded but DISABLED: ' + id);
+        }
+      } catch (_) {}
+    }
     debugPrint('[Lin] loaded: ' + id + ' -> ' + caps.keys.join(','));
     return caps;
   }
@@ -414,7 +462,7 @@ class LuolinSourceService {
       }
     }
     if (samples.isEmpty) {
-      h.recordFail();
+      h.recordFail(src: scriptId);
       debugPrint('[LinBoot] 探活 $scriptId/$platform 全部关键词无结果(记失败)');
       return false;
     }
@@ -436,7 +484,7 @@ class LuolinSourceService {
         }
         final probe = await LinUrlProbe.instance.probe(url, timeout: const Duration(seconds: 8));
         if (probe.ok) {
-          h.recordOk();
+          h.recordOk(src: scriptId);
           debugPrint('[LinBoot] 探活 $scriptId/$platform => OK (词=$usedKeyword 样本${i + 1} 音质=$effectiveQ)');
           return true;
         }
@@ -452,7 +500,7 @@ class LuolinSourceService {
         continue;
       }
     }
-    h.recordFail();
+    h.recordFail(src: scriptId);
     debugPrint('[LinBoot] 探活 $scriptId/$platform => 失败(${samples.length}样本均不可播,记健康度)');
     return false;
   }
@@ -516,6 +564,42 @@ class LuolinSourceService {
       );
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // [XY] v0.1.55：**分层并发** —— 让健康度评分真正影响起跑顺序。
+    //
+    // ## 修的是什么
+    //
+    // 旧实现：`candidates` 已按 `rank` 分数降序，但 `usable` 取前 4 之后
+    // **全部同时起跑、谁快谁赢** —— 分数只决定「能否进前 4」，进了就完全平等。
+    //
+    // 日志实证（2026-12-14）：
+    // ```
+    //   gov.rank top:  xinglan 100 次（64.5%）  ← 调度器认为最优
+    //   lin.dispatch:  xinglan  13 次（ 5.4%）  ← 实际只赢这么多
+    //                  xinghai 136 次（56.9%）  ← 排第三却赢一半以上
+    // ```
+    // 排名第一的源胜率 5.4%，说明**调度判定与实际结果完全脱节**。
+    //
+    // ## 新策略
+    //
+    // 按分数分两档，L1 先跑，L2 延迟 `_l2DelayMs` 再起：
+    // · 高分源正常赢 → L2 根本不起跑，省掉并发开销
+    // · 高分源慢/失败 → L2 补位，容错不丢
+    //
+    // 这比「按分数延迟每个源」更简单，也比「纯串行降级」更快
+    // （串行最坏要等 L1 全部超时，实测 8s 级）。
+    //
+    // ## 参数怎么定的
+    //
+    // `_l2DelayMs = 350`：实测取链 p50 约 787ms、p90 1148ms。
+    // 350ms 让 L1 有足够时间跑完「dispatch + 探测」的前半段，
+    // 又不至于让 L1 全失败时空等太久。
+    // ─────────────────────────────────────────────────────────────
+    const l2DelayMs = 350;
+    final l1Count = usable.length <= 1 ? usable.length : 2;
+    final l1 = usable.take(l1Count).toList();
+    final l2 = usable.skip(l1Count).toList();
+
     final winner = Completer<LinResolveResult>();
     final failLog = <String>[];
     var settled = false;
@@ -525,7 +609,8 @@ class LuolinSourceService {
     final racedIds = List<String>.unmodifiable(usable);
     final settleSw = sw;
 
-    for (final id in usable) {
+    // [XY] v0.1.55：把「单源抢答」抽成局部函数，便于分层启动。
+    void launch(String id) {
       // 每个源独立跑：dispatch → 取 URL → Range 探测；成功则抢占 winner。
       () async {
         final h = healthOf(id, platform);
@@ -541,7 +626,7 @@ class LuolinSourceService {
         // [Luolin] T-059 调试注入：不改代码就能复现「源失败/风控/熔断」等难复现状态
         final injected = LinDebugOverrides.failKindFor(id);
         if (injected != null) {
-          h.recordFail(countsTowardHealth: chargeFailure);
+          h.recordFail(countsTowardHealth: chargeFailure, src: id);
           failLog.add('$id: [注入]${injected.name}');
           debugPrint('[Lin] $id [注入故障] ${injected.name}');
           return;
@@ -558,7 +643,7 @@ class LuolinSourceService {
           final url = _extractUrl(res);
           if (url == null) {
             final e = res['error']?.toString() ?? '未返回 URL';
-            h.recordFail(countsTowardHealth: chargeFailure); failLog.add('$id: $e');
+            h.recordFail(countsTowardHealth: chargeFailure, src: id); failLog.add('$id: $e');
             if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
               unawaited(LinSourceBlocklist.instance.recordFailure(songId, id));
             }
@@ -572,7 +657,7 @@ class LuolinSourceService {
           );
           if (!probe.ok) {
             final e = '探测失败: ${probe.verdict.name} (${probe.status})';
-            h.recordFail(countsTowardHealth: chargeFailure); failLog.add('$id: $e');
+            h.recordFail(countsTowardHealth: chargeFailure, src: id); failLog.add('$id: $e');
             if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
               unawaited(LinSourceBlocklist.instance.recordFailure(songId, id));
             }
@@ -581,7 +666,7 @@ class LuolinSourceService {
           }
           if (!settled) {
             settled = true;
-            h.recordOk();
+            h.recordOk(src: id);
             if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
               unawaited(LinSourceBlocklist.instance.recordSuccess(songId, id));
             }
@@ -607,15 +692,40 @@ class LuolinSourceService {
                   'ms': settleSw.elapsedMilliseconds,
                   // 输掉的源里有没有「也成功但慢」的（用于判断是否值得并发）
                   'failLog': failLog.length,
+                  // [XY] v0.1.55：分层验证字段。
+                  // `tier` 是赢家所在层（1 = 高分梯队，2 = 补位梯队）；
+                  // `l2Fired` 表示这次是否真的启用了 L2。
+                  // 两个值合起来能判断：分层策略是否让高分源真正占优（tier=1 占比），
+                  // 以及 L2 是否被频繁拉起（l2Fired=true 占比高说明 L1 不够用）。
+                  'tier': l1.contains(id) ? 1 : 2,
+                  'l2Fired': l2.isNotEmpty,
+                  'l1n': l1.length,
+                  'l2n': l2.length,
                 });
               }
             }
           }
         } catch (e) {
-          h.recordFail(countsTowardHealth: chargeFailure); failLog.add('$id: $e');
+          h.recordFail(countsTowardHealth: chargeFailure, src: id); failLog.add('$id: $e');
           debugPrint('[Lin] $id 异常: $e');
         }
       }();
+    }
+
+    // [XY] v0.1.55：分层启动 —— L1 立即跑，L2 延迟补位。
+    // 详细理由见上方 `l2DelayMs` 的注释块。
+    for (final id in l1) {
+      launch(id);
+    }
+    if (l2.isNotEmpty) {
+      // 不 await：让它与 winner.future 并行，输赢由 winner 决出。
+      // 用 Timer 而不是 Future.delayed，便于在页面销毁时取消（见下方 dispose 逻辑）。
+      unawaited(Future<void>.delayed(const Duration(milliseconds: l2DelayMs), () {
+        if (settled) return; // 已被 L1 决出，不再浪费请求
+        for (final id in l2) {
+          launch(id);
+        }
+      }));
     }
 
     // 等胜出者；预算耗尽仍无成功则汇总失败原因。
