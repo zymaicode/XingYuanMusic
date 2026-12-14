@@ -2,6 +2,8 @@
 // 优先级 = 健康度 × 新鲜度 × 失败惩罚 × 冷却衰减，纯 Dart 可单测（铁律10可逆）。
 import 'package:flutter/foundation.dart';
 
+import '../../core/services/xy_event.dart';
+
 /// 单个源的调度评分输入（由 LuolinSourceService 的健康度快照组装）。
 class DispatchCandidate {
   final String id;
@@ -68,6 +70,9 @@ class LinDispatchScheduler {
     final t = now ?? DateTime.now();
     final ranked = candidates.map((c) => (c.id, score(c, now: t))).toList()
       ..sort((a, b) => b.$2.compareTo(a.$2));
+    // [XY] v0.1.49：被剔除的候选（分数≤0）也要记 —— 它们是「为什么这个源没参与」
+    // 的唯一解释。不加这条，日志里只能看到参与者，看不到被排除者。
+    final dropped = ranked.where((e) => e.$2 <= 0).map((e) => e.$1).toList();
     ranked.removeWhere((e) => e.$2 <= 0);
     if (ranked.isNotEmpty) {
       final top = ranked.first;
@@ -76,6 +81,27 @@ class LinDispatchScheduler {
         reason: '健康度优先' + (top.$2 < 50 ? '（候选普遍偏弱，仍择优尝试）' : ''),
       ));
       if (_history.length > _maxHistory) _history.removeRange(_maxHistory, _history.length);
+      // 调度决策埋点：一次取链的候选池全貌
+      XyEvent.log('gov.rank', {
+        'plat': platform,
+        'cand': candidates.length,
+        'kept': ranked.length,
+        'drop': dropped.length,
+        if (dropped.isNotEmpty) 'dropIds': dropped.take(4).join(','),
+        'top': top.$1,
+        'topScore': top.$2.round(),
+        // 前 4 名的分数，用来判断「主力源是否真的领先」
+        'scores': ranked.take(4).map((e) => '${e.$1}:${e.$2.round()}').join('|'),
+      });
+    } else if (candidates.isNotEmpty) {
+      // 全部被剔除 = 所有源都在熔断/冷却 → 这是「无源可用」的直接证据
+      XyEvent.log('gov.rank', {
+        'plat': platform,
+        'cand': candidates.length,
+        'kept': 0,
+        'drop': dropped.length,
+        'allDropped': true,
+      });
     }
     return ranked;
   }

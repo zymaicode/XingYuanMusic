@@ -18,6 +18,7 @@ import '../update/release_version.dart';
 import '../update/github_release_client.dart';
 import '../update/update_web_links.dart';
 import '../../core/services/usb_audio_service.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/services/accompany/accompany_source.dart';
 import '../../core/services/stem_separation_service.dart';
 import '../../core/services/windows_app_lifecycle.dart';
@@ -583,6 +584,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   void _setCarModePanelSuppressed(bool suppressed) {
+    XyEvent.setting('car_panel_suppressed', null, suppressed);
     if (_holdsCarModePanelSuppression == suppressed) return;
     if (suppressed) {
       suppressCarModePanel();
@@ -1198,6 +1200,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   void _setSecondaryPlayerOpacity(double value) {
+    XyEvent.setting('secondary_opacity', null, value);
     setState(() => _secondaryPlayerOpacity = value);
     kSecondaryPlayerOpacity.value = value;
     // ignore: discarded_futures
@@ -1218,6 +1221,7 @@ class _SettingsPageState extends State<SettingsPage>
 
   /// 新版本提醒开关：写入后下次启动生效（本次运行已排期的检查不撤销）。
   Future<void> _setUpdateReminderEnabled(bool value) async {
+    XyEvent.setting('update_reminder', null, value);
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() {
       _updateReminderEnabled = value;
@@ -1263,6 +1267,7 @@ class _SettingsPageState extends State<SettingsPage>
 
   /// [XY] v0.1.25：切换更新下载线路。
   Future<void> _setUpdateRouteMode(UpdateRouteMode mode) async {
+    XyEvent.setting('update_route', null, mode);
     setState(() => _updateRouteMode = mode);
     await UpdateRouteModeStore.instance.set(mode);
     if (mounted) {
@@ -1277,6 +1282,7 @@ class _SettingsPageState extends State<SettingsPage>
 
   /// [XY] v0.1.24：诊断日志上报开关。
   Future<void> _setDiagUploadEnabled(bool value) async {
+    XyEvent.setting('diag_upload', null, value);
     setState(() => _diagUploadEnabled = value);
     await DiagnosticReporter.instance.setEnabled(value);
     if (mounted) showToast(value ? '已开启日志上报' : '已关闭日志上报');
@@ -1303,6 +1309,7 @@ class _SettingsPageState extends State<SettingsPage>
 
   /// 通过 Android activity-alias 切换桌面图标；失败时保持开关原值。
   Future<void> _setLegacyAppIconEnabled(bool value) async {
+    XyEvent.setting('legacy_icon', null, value);
     AppHaptics.lightImpact(HapticCategory.control);
     try {
       await _appIconChannel.invokeMethod<void>('setLegacyIcon', value);
@@ -2806,6 +2813,7 @@ class _SettingsPageState extends State<SettingsPage>
 
   /// 切换实时歌词推送协议（三选一 + 关闭）：先全部关闭，再启用选中协议。
   Future<void> _setLyricPushProtocol(String protocol) async {
+    XyEvent.setting('lyric_push_protocol', null, protocol);
     if (protocol == _lyricPushProtocol) return;
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() => _lyricPushProtocol = protocol);
@@ -2815,6 +2823,7 @@ class _SettingsPageState extends State<SettingsPage>
 
   /// LyricInfo 的 ColorOS Bridge 兼容模式开关：持久化 + 同步到歌词服务（即时重推）。
   Future<void> _setLyricInfoColorOs(bool value) async {
+    XyEvent.setting('lyric_color_os', null, value);
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() => _lyricInfoColorOs = value);
     await _settingsRepository.setLyricInfoColorOs(value);
@@ -2869,6 +2878,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Future<void> _setLyricPushTranslation(bool value) async {
+    XyEvent.setting('lyric_translation', null, value);
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() => _lyricPushTranslation = value);
     await _settingsRepository.setLyricPushTranslation(value);
@@ -2888,6 +2898,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Future<void> _setLyricPushRoma(bool value) async {
+    XyEvent.setting('lyric_roma', null, value);
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() => _lyricPushRoma = value);
     await _settingsRepository.setLyricPushRoma(value);
@@ -2906,6 +2917,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Future<void> _setLyricPushPreferTranslation(bool value) async {
+    XyEvent.setting('lyric_prefer_translation', null, value);
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() => _lyricPushPreferTranslation = value);
     await _settingsRepository.setLyricPushPreferTranslation(value);
@@ -7711,6 +7723,7 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Future<void> _setEnable32bitOutput(bool value) async {
+    XyEvent.setting('output_32bit', null, value);
     AppHaptics.lightImpact(HapticCategory.control);
     setState(() => _enable32bitOutput = value);
     await UsbAudioService.instance.setEnable32bit(value);

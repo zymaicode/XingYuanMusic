@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../core/layout/adaptive_navigator.dart';
+import '../../core/services/xy_event.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dpad/dpad.dart';
 import 'package:material_ui/material_ui.dart';
@@ -173,6 +174,8 @@ class _SearchPageState extends State<SearchPage>
     final newType = kSearchTabs[_tabController.index].$1;
     if (newType != _currentSearchType && _query.isNotEmpty) {
       _currentSearchType = newType;
+      // [XY] v0.1.49：TAB 切换埋点 —— 能看出用户最关心哪一类结果。
+      XyEvent.log('search.tab', {'tab': newType, 'qh': _queryHash(_query)});
       // 云盘分支随「云盘」页签一并下线(2026-10-10):云盘是本地过滤,
       // 未加载过才触发懒加载。恢复页签时连同 TabBar/TabBarView 一起解开。
       // if (newType == 'cloud') {
@@ -289,6 +292,18 @@ class _SearchPageState extends State<SearchPage>
     });
   }
 
+  /// [XY] 搜索词指纹：只用于日志关联，**不可反推原文**（R-5）。
+  ///
+  /// FNV-1a 取 6 位十六进制 —— 足够区分不同词，且碰撞对统计无影响。
+  static String _queryHash(String q) {
+    var h = 0x811C9DC5;
+    for (final c in q.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    return h.toRadixString(16).padLeft(8, '0').substring(0, 6);
+  }
+
   Future<void> _performSearch(String query) async {
     final q = query.trim();
     if (q.isEmpty) return;
@@ -309,6 +324,15 @@ class _SearchPageState extends State<SearchPage>
     _tabController.animateTo(0);
     _saveSearchHistory(_query);
 
+    // [XY] v0.1.49：搜索埋点。**词只记 hash 与长度**（R-5：搜索词不得上报原文）。
+    // 有了 hash 仍能判断「同一词被搜了几次」，只是还原不出原文。
+    final searchSw = Stopwatch()..start();
+    XyEvent.log('search.begin', {
+      'qh': _queryHash(q),
+      'len': q.length,
+      'hist': 0,
+    });
+
     // [Luolin] R35：落雪源与酷狗**并发**发起，晚到就追加，绝不阻塞酷狗首屏。
     // 两源同级，不 await 落雪的完成 —— 某源慢/失败只影响它自己那几条。
     unawaited(_searchLuolin(_query));
@@ -318,6 +342,15 @@ class _SearchPageState extends State<SearchPage>
     final kugouProvider = context.read<KugouProvider>();
     await kugouProvider.search(_query, type: 'song');
     if (_searchInFlight == q) _searchInFlight = null; // [Luolin] 允许下次同词重搜
+    // 搜索结束：耗时 + 两源结果数（这是「搜索到底有没有工作」的唯一量化依据）
+    searchSw.stop();
+    XyEvent.log('search.end', {
+      'qh': _queryHash(q),
+      'ms': searchSw.elapsedMilliseconds,
+      'kg': kugouProvider.searchResults?.songs.length ?? 0,
+      'lin': _linResults.length,
+      'pl': _linPlaylists.length,
+    });
   }
 
   Future<void> _performSearchByType(String query, String type) async {

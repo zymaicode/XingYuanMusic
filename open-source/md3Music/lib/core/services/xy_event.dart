@@ -62,6 +62,95 @@ class XyEvent {
     }
   }
 
+  // ─────────────────────────────────────────────────────────────
+  // [XY] v0.1.49：全量覆盖用的便捷 API
+  //
+  // ## 为什么要收口
+  //
+  // 之前 48 个埋点散在 18 个文件里，每个都手写 `XyEvent.log('xxx', {...})`。
+  // 要做到「任何操作都能还原」，需要补几百处 —— 手写会有三类问题：
+  //   1. 事件名飘（`page.open` / `pageOpen` / `open.page` 混着来，无法聚合）
+  //   2. 字段名飘（`ms` / `elapsed` / `cost` 混用）
+  //   3. 忘记判空把 null 写进 JSON（变成字符串 "null"，聚合时炸）
+  //
+  // 下面这几个收口方法固定了命名与字段，调用方只关心业务值。
+  // ─────────────────────────────────────────────────────────────
+
+  /// 页面生命周期：进入。
+  ///
+  /// 覆盖所有模块页 —— 这是「用户去过哪」的唯一来源。
+  /// [from] 记来源（tab / push / deep_link），用于还原导航路径。
+  static void pageOpen(String page, {String? from, Map<String, Object?> extra = const {}}) {
+    log('page.open', {'page': page, if (from != null) 'from': from, ...extra});
+  }
+
+  /// 页面生命周期：离开。[ms] 停留时长。
+  static void pageClose(String page, {int? ms, Map<String, Object?> extra = const {}}) {
+    log('page.close', {'page': page, if (ms != null) 'ms': ms, ...extra});
+  }
+
+  /// 用户动作（点击/切换/提交）。
+  ///
+  /// [target] 是被操作的对象标识（按钮 id / 条目 id），**不要传用户输入原文**
+  /// （R-5：搜索词、账号等只能记 hash 或长度）。
+  static void action(String name, {String? target, Map<String, Object?> extra = const {}}) {
+    log('action', {'act': name, if (target != null) 'target': target, ...extra});
+  }
+
+  /// 设置项变更。只用于枚举/数值型设置（音质、线路、开关）。
+  static void setting(String key, Object? from, Object? to) {
+    log('settings.change', {
+      'key': key,
+      'from': _safe(from),
+      'to': _safe(to),
+    });
+  }
+
+  /// 异步链路：开始。返回的 Stopwatch 交给 [spanEnd] 收尾。
+  static Stopwatch spanStart(String name, {Map<String, Object?> fields = const {}}) {
+    log('$name.begin', fields);
+    return Stopwatch()..start();
+  }
+
+  /// 异步链路：结束。[ok] 为 null 表示成功（只记耗时）。
+  static void spanEnd(
+    String name,
+    Stopwatch sw, {
+    bool? ok,
+    Map<String, Object?> fields = const {},
+    Object? error,
+  }) {
+    sw.stop();
+    log('$name.end', {
+      'ms': sw.elapsedMilliseconds,
+      if (ok != null) 'ok': ok,
+      if (error != null) 'err': _errName(error),
+      ...fields,
+    });
+  }
+
+  /// 失败事件（统一字段名 `err`）。
+  static void fail(String name, Object error, {Map<String, Object?> fields = const {}}) {
+    log(name, {'ok': false, 'err': _errName(error), ...fields});
+  }
+
+  /// 把任意值规整成可安全写进 JSON 的基础类型。
+  ///
+  /// 枚举取 `name`、Duration 取毫秒、其他对象取 runtimeType —— **绝不 toString**
+  /// （避免把用户数据带进日志）。
+  static Object? _safe(Object? v) {
+    if (v == null) return null;
+    if (v is String || v is num || v is bool) return v;
+    if (v is Enum) return v.name;
+    if (v is Duration) return v.inMilliseconds;
+    return v.runtimeType.toString();
+  }
+
+  static String _errName(Object error) {
+    if (error is String) return error.length > 80 ? error.substring(0, 80) : error;
+    return error.runtimeType.toString();
+  }
+
   /// 记一条事件。[name] 用点分层（`fetch.attempt` / `player.play`）。
   ///
   /// 字段值建议只用 String/int/bool/double；嵌套结构会被 jsonEncode 展开，

@@ -1,4 +1,5 @@
 import '../../core/layout/page_layout.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/utils/app_text_context_menu.dart';
 import '../../widgets/glass/glass_sheet.dart';
 import 'dart:async';
@@ -68,6 +69,7 @@ class _LoginPageState extends State<LoginPage>
   }
 
   void _switchTab(int idx) {
+    XyEvent.log('login.tab', {'to': idx});
     if (_tabIndex == idx) return;
     _stopPolling();
     _qrGeneration++;
@@ -575,8 +577,18 @@ class _LoginPageState extends State<LoginPage>
     final phone = _phoneCtrl.text.trim();
     final kugou = context.read<KugouProvider>();
     setState(() => _sendingCode = true);
+    // [XY] v0.1.49：登录埋点 —— **绝不记手机号原文**（R-5），只记长度。
+    final sw = Stopwatch()..start();
     final ok = await kugou.sendLoginCaptcha(phone);
     if (!mounted) return;
+    XyEvent.log('login.captcha', {
+      'ok': ok,
+      'ms': sw.elapsedMilliseconds,
+      'len': phone.length,
+      if (!ok) 'err': (kugou.error ?? '').toString().length > 40
+          ? (kugou.error ?? '').toString().substring(0, 40)
+          : (kugou.error ?? '').toString(),
+    });
     setState(() => _sendingCode = false);
     if (ok) {
       setState(() => _statusText = '验证码已发送');
@@ -637,6 +649,8 @@ class _LoginPageState extends State<LoginPage>
   /// 停轮询 → 同步收藏 → 提示 → 关闭登录页。
   Future<void> _onLoginSuccess() async {
     if (!mounted) return;
+    // [XY] v0.1.49：登录成功埋点（记方式：扫码/微信/QQ/验证码）。
+    XyEvent.log('login.success', {'tab': _tabIndex});
     _stopPolling();
     // 登录后重新从云端同步「我喜欢的」，让红心立即生效
     unawaited(context.read<FavoritesProvider>().loadFavorites());

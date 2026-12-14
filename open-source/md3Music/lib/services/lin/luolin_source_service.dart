@@ -143,6 +143,7 @@ class LinSourceHealth {
   static const Duration _cooldown = Duration(minutes: 10);
 
   void recordOk() {
+    _logCircuitClosedIfNeeded();
     totalOk++;
     consecutiveFails = 0;
     lastOkAt = DateTime.now();
@@ -158,7 +159,28 @@ class LinSourceHealth {
     _pushHistory();
     if (consecutiveFails >= _threshold) {
       openUntil = DateTime.now().add(_cooldown);
+      // [XY] v0.1.49：**熔断开启**是最该被记录的状态变更 —— 一个源被判死之后，
+      // 接下来 10 分钟内它根本不参与抢答，而日志里此前完全没有这条。
+      // 出问题时只能看到「某源不出现」，看不到「它为什么消失」。
+      XyEvent.log('gov.circuit', {
+        'open': true,
+        'fails': consecutiveFails,
+        'totalOk': totalOk,
+        'totalFail': totalFail,
+        'rate': (successRate * 100).round(),
+        'cooldownMs': _cooldown.inMilliseconds,
+      });
     }
+  }
+
+  /// 熔断恢复（recordOk 里 openUntil 被清空时，若此前是开的就记一条）。
+  void _logCircuitClosedIfNeeded() {
+    if (openUntil == null) return;
+    XyEvent.log('gov.circuit', {
+      'open': false,
+      'totalOk': totalOk,
+      'rate': (successRate * 100).round(),
+    });
   }
 }
 

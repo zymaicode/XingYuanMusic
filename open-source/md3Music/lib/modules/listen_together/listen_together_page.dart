@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../../core/build_flags.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/glass/glass_mode.dart';
 import '../../core/glass/glass_style.dart';
 import '../../core/layout/bottom_chrome_scope.dart';
@@ -173,6 +174,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   }
 
   Future<void> _createRoom() async {
+    XyEvent.log('together.create', {'stage': 'begin'});
     final created = await showGlassM3EModalSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -187,6 +189,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   }
 
   Future<void> _joinById() async {
+    XyEvent.log('together.join', {'stage': 'begin'});
     final id = await showGlassM3EModalSheet<String>(
       context: context,
       isScrollControlled: true,

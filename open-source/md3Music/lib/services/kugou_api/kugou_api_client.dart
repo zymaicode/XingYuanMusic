@@ -412,6 +412,12 @@ class KugouApiClient {
     Map<String, dynamic>? queryParameters,
     bool noCache = false,
   }) async {
+    // [XY] v0.1.49：登录域网络埋点（此前完全无记录）。
+    //
+    // 这个出口专给登录用：上游把业务错误（如「手机号绑定多账号」34175）
+    // 包装成 HTTP 502 并塞数据在 body 里。所以**状态码不是成败判据**，
+    // 额外记 `hasBody` —— 那才是登录流程真正关心的。
+    final allowSw = Stopwatch()..start();
     try {
       final response = await _dio.get(
         path,
@@ -421,11 +427,29 @@ class KugouApiClient {
           validateStatus: (_) => true,
         ),
       );
-      if (response.data is Map<String, dynamic>) {
+      allowSw.stop();
+      final hasBody = response.data is Map<String, dynamic>;
+      XyEvent.log('net', {
+        'path': path,
+        'status': response.statusCode ?? 0,
+        'ms': allowSw.elapsedMilliseconds,
+        'ok': hasBody,
+        'm': 'GET_NONOK',
+        'hasBody': hasBody,
+      });
+      if (hasBody) {
         return response.data as Map<String, dynamic>;
       }
       return null;
     } on DioException catch (e) {
+      allowSw.stop();
+      XyEvent.log('net.fail', {
+        'path': path,
+        'status': e.response?.statusCode ?? 0,
+        'ms': allowSw.elapsedMilliseconds,
+        'm': 'GET_NONOK',
+        'err': e.type.name,
+      });
       // 连接类错误无响应体 → null；有响应体则返回（如 502 业务包装）
       final body = e.response?.data;
       if (body is Map<String, dynamic>) {
@@ -447,6 +471,18 @@ class KugouApiClient {
     Map<String, dynamic>? queryParameters,
     bool noCache = false,
   }) async {
+    // [XY] v0.1.49：**写操作网络埋点**。
+    //
+    // ## 为什么之前全裸
+    //
+    // `_get` 有 net / net.fail 两个埋点，但 `_post` 一个都没有。
+    // 而所有能改后台状态的操作都走 POST：登录、收藏/取消收藏、关注歌手、
+    // 建/改名/删歌单、加歌进歌单。
+    //
+    // 结果：用户说「收藏没成功」时，日志里查不出「请求发出去了吗、返回什么码」。
+    //
+    // 字段与 `net` 对齐（path/status/ms/ok），另加 `m: 'POST'` 便于区分。
+    final postSw = Stopwatch()..start();
     try {
       final response = await _dio.post(
         path,
@@ -454,6 +490,14 @@ class KugouApiClient {
         queryParameters: queryParameters,
         options: Options(extra: {'noCache': noCache}),
       );
+      postSw.stop();
+      XyEvent.log('net', {
+        'path': path,
+        'status': response.statusCode ?? 0,
+        'ms': postSw.elapsedMilliseconds,
+        'ok': response.statusCode == 200,
+        'm': 'POST',
+      });
       if (response.statusCode == 200) {
         if (response.data is Map<String, dynamic>) {
           return response.data as Map<String, dynamic>;
@@ -464,6 +508,14 @@ class KugouApiClient {
       );
       return null;
     } on DioException catch (e) {
+      postSw.stop();
+      XyEvent.log('net.fail', {
+        'path': path,
+        'status': e.response?.statusCode ?? 0,
+        'ms': postSw.elapsedMilliseconds,
+        'm': 'POST',
+        'err': e.type.name,
+      });
       debugPrint(
         '[API _post] DioException: ${e.type} ${e.message} response=${e.response?.statusCode} ${e.response?.data}',
       );

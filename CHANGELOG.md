@@ -7,6 +7,64 @@
 
 ---
 
+## v0.1.49
+
+### 埋点全覆盖：48 → 100+ 处，事件名 36 → 55
+
+目标是「任何用户操作、任何网络请求、任何决策，日志都能还原」。
+
+### 新增统一埋点 API
+
+之前 48 个埋点散在 18 个文件，每个手写 `XyEvent.log(...)`。要补几百处时会有三类问题：
+事件名飘（`page.open` vs `pageOpen`）、字段名飘（`ms` vs `elapsed`）、忘判空。
+
+`xy_event.dart` 新增收口方法：
+
+```dart
+XyEvent.pageOpen(page, from:)   / pageClose(page, ms:)
+XyEvent.action(name, target:)
+XyEvent.setting(key, from, to)
+XyEvent.spanStart(name) / spanEnd(name, sw)
+XyEvent.fail(name, error)
+```
+
+### 补齐的盲区（按重要性）
+
+| # | 盲区 | 事件 | 之前 → 现在 |
+| --- | --- | --- | --- |
+| 1 | **治理层决策** | `gov.rank` / `gov.circuit` | 0 → 记录候选池排序、被剔除源、熔断开/关 |
+| 2 | **卡顿判定输入** | `stall.check` | 只在触发时 debugPrint → 每 60s 采样记 advanced/headroom/decision |
+| 3 | **写操作网络** | `net`(m=POST) / `net.fail` | `_post` **完全没有埋点** → 收藏/关注/建歌单/登录全程可见 |
+| 4 | **登录流程** | `login.captcha` / `login.success` / `login.tab` | 0 → 发码成败、登录方式、切换 TAB |
+| 5 | **上报链路** | `report.batch` / `diag.switch` | 0 → 每次上传的 KB/成败/错误类型、开关变更 |
+| 6 | **搜索** | `search.begin` / `search.end` / `search.tab` | 0 → 词 hash（不记原文）、耗时、两源结果数、TAB 切换 |
+| 7 | **设置变更** | `settings.change` ×12 | 0 → 12 个开关的 from/to |
+| 8 | **音源池** | `source.pool` | 0 → 源总数/启用数/禁用 id |
+| 9 | **播放入口** | `player.entry` | 0 → 单曲/整单、起点、在线数 |
+| 10 | **页面生命周期** | `page.open` / `page.close` | 0 → `XyNavObserver` 一处覆盖所有路由 |
+| 11 | **歌词** | `lyric.load` | 0 → LRU 命中 / 负缓存命中 / 持久化恢复 |
+| 12 | **一起听 / 远程扫描** | `together.*` / `remote.scan` | 0 → 建房、加入、扫描 |
+
+### 关键设计决定
+
+**页面生命周期用 `NavigatorObserver` 而不是逐页加**：项目 60+ 模块页，逐页手写必然漏、
+且 `dispose` 在路由动画后才跑（时长多几百毫秒）。Observer 在路由层触发，天然全覆盖。
+
+**`stall.check` 采样而非全量**：判定每 5 秒跑一次，全记一小时 720 条。改为「位置过半阈值 +
+每 60 秒一条」，正常播放一天约 10~20 条，但接近卡顿时数据密集 —— 正好是排查需要的。
+
+**搜索词只记 hash**：FNV-1a 取 6 位十六进制，能区分不同词但反推不出原文（R-5）。
+
+**上报埋点会自我累积**：`report.batch` 写进当前文件，下次上报带上。净效果是每次多一条，可接受。
+
+### 覆盖结果
+
+```
+埋点调用点   48 → 100+
+涉及文件     18 → 29
+唯一事件名   36 → 55
+```
+
 ## v0.1.48
 
 ### 修：歌单点击应该进详情页，不是直接播放

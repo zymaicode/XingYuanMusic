@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/layout/page_layout.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/utils/app_text_context_menu.dart';
 import '../../services/lin/luolin_source_service.dart';
@@ -127,6 +128,10 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
 
   /// 扫描内置（asset）+ 导入（私有目录），再应用持久化的顺序与启停。
   Future<void> _load() async {
+    // [XY] v0.1.49：音源池加载埋点 —— 记录「用户实际启用了几个源」。
+    // 这是排查「为什么只有 xinghai 在抢答」的第一手数据：
+    // 如果 total 是 6 但 enabled 只有 1，问题在用户配置而非调度器。
+    final loadSw = Stopwatch()..start();
     try {
       final loaded = <_SourceEntry>[];
 
@@ -200,6 +205,14 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
           ..addAll(loaded);
         _loading = false;
       });
+      // [XY] v0.1.49：源池快照（数量 + 启用数 + 耗时）。
+      loadSw.stop();
+      XyEvent.log('source.pool', {
+        'total': loaded.length,
+        'on': loaded.where((e) => e.enabled).length,
+        'ms': loadSw.elapsedMilliseconds,
+        'off': loaded.where((e) => !e.enabled).map((e) => e.id).take(6).join(','),
+      });
 
       for (final e in loaded) {
         unawaited(_probe(e));
@@ -239,10 +252,17 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   Future<void> _persistState() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_kOrder, _entries.map((e) => e.id).toList());
-    await prefs.setStringList(
-      _kDisabled,
-      _entries.where((e) => !e.enabled).map((e) => e.id).toList(),
-    );
+    final disabledIds =
+        _entries.where((e) => !e.enabled).map((e) => e.id).toList();
+    await prefs.setStringList(_kDisabled, disabledIds);
+    // [XY] v0.1.49：**音源启停 / 排序变更** —— 用户最关键的治理配置。
+    // 之前完全无记录：源被意外禁用后，日志里只能看到「某源不参与」，查不出原因。
+    XyEvent.log('source.pool', {
+      'act': 'persist',
+      'total': _entries.length,
+      'on': _entries.length - disabledIds.length,
+      'off': disabledIds.take(6).join(','),
+    });
   }
 
   /// 读取脚本正文（内置走 asset，导入走文件）。
@@ -275,6 +295,7 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   // ---------------- 导入 ----------------
 
   Future<void> _importFromFile() async {
+    XyEvent.log('source.import', {'stage': 'begin'});
     setState(() => _busy = true);
     try {
       final picked = await FilePicker.pickFiles(

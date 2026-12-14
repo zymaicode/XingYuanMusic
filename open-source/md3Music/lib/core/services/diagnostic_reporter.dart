@@ -68,6 +68,11 @@ class DiagnosticReporter {
   Future<void> setEnabled(bool v) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_enabledKey, v);
+    // [XY] v0.1.49：上报开关变更 —— **必须记**，因为它是元数据本身。
+    //
+    // 之后所有 `report.*` 事件都在关掉时消失，若不知道「用户何时关的」，
+    // 会误判成「设备失联」（此前 c7f4b257179f 那台 12-12 停止上报就是这类疑问）。
+    XyEvent.log('diag.switch', {'on': v});
   }
 
   /// 稳定的设备标识（哈希后的安装 ID，不含任何用户信息）。
@@ -203,6 +208,21 @@ class DiagnosticReporter {
           sentAny = true;
           lastResult =
               '已上报 ${(gz.length / 1024).toStringAsFixed(1)} KB（${DateTime.now().hour.toString().padLeft(2, '0')}:${DateTime.now().minute.toString().padLeft(2, '0')}）';
+          // [XY] v0.1.49：上报成功埋点 —— 这是「设备在线且链路通」的唯一硬证据。
+          //
+          // ## 为什么必须记（即使它自己也会被下次上报带上去）
+          //
+          // 服务端只能看到「收到了数据」，看不到「客户端尝试了几次、每次多大」。
+          // 之前 c7f4b257179f 那台 12-12 后停止上报，完全无法判断是：
+          //   · 用户关了开关（现在有 `diag.switch` 了）
+          //   · 网络失败（现在有这条的 `ok:false`）
+          //   · 进程没起来（没有任何 report.* 事件）
+          // 三种情况现在可区分。
+          XyEvent.log('report.batch', {
+            'kb': (gz.length / 1024).round(),
+            'off': end,
+            'ok': true,
+          });
           await _maybeDeleteOld(file, prefs, offsetKey);
         }
       } catch (e) {
@@ -215,9 +235,20 @@ class DiagnosticReporter {
           lastResult = '上报失败: ${e.type} / ${inner.runtimeType}';
           debugPrint('[XyDiagUpload] $detail');
           debugPrint('[XyDiagUpload] uri=${e.requestOptions.uri}');
+          XyEvent.log('report.batch', {
+            'kb': (gz.length / 1024).round(),
+            'ok': false,
+            'err': e.type.name,
+            'status': e.response?.statusCode ?? 0,
+          });
         } else {
           lastResult = '上报失败: ${e.toString().split('\n').first}';
           debugPrint('[XyDiagUpload] 失败: $e');
+          XyEvent.log('report.batch', {
+            'kb': (gz.length / 1024).round(),
+            'ok': false,
+            'err': e.runtimeType.toString(),
+          });
         }
         return false;
       }

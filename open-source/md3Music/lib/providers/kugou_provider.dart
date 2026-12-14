@@ -1124,6 +1124,12 @@ class KugouProvider extends ChangeNotifier {
         _lyric = cached;
         _error = null;
         notifyListeners();
+        // [XY] v0.1.49：歌词 LRU 命中 —— 能算出「歌词缓存命中率」。
+        XyEvent.log('lyric.load', {
+          'hit': true,
+          'ms': clock.elapsedMilliseconds,
+          'fmt': fmt,
+        });
         return LyricLookupResult.found(cached);
       }
     }
@@ -1136,6 +1142,12 @@ class KugouProvider extends ChangeNotifier {
       _lyric = null;
       _error = null;
       notifyListeners();
+      // [XY] v0.1.49：负缓存命中（之前查无此歌词）
+      XyEvent.log('lyric.load', {
+        'hit': 'negative',
+        'ms': clock.elapsedMilliseconds,
+        'fmt': fmt,
+      });
       return const LyricLookupResult.notFound();
     }
 
@@ -1167,7 +1179,10 @@ class KugouProvider extends ChangeNotifier {
             // 持久化不可用时仍可由在线请求恢复歌词。
           }
         }
-        if (restored != null) return LyricLookupResult.found(restored);
+        if (restored != null) {
+          XyEvent.log('lyric.load', {'hit': 'persist', 'fmt': fmt});
+          return LyricLookupResult.found(restored);
+        }
         return _apiClient.getLyricResult(
           hash,
           songName: songName,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/remote/remote_storage_config.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/utils/app_toast.dart';
 import '../../widgets/glass/glass_sheet.dart';
 import '../../providers/remote_storage_provider.dart';
@@ -44,6 +45,7 @@ class RemoteStoragePage extends StatelessWidget {
     RemoteStorageProvider provider,
     String startMsg,
   ) async {
+    XyEvent.log('remote.scan', {'stage': 'begin'});
     showToast(startMsg, long: true);
     await provider.scanAll();
     await provider.saveRemoteSongs();

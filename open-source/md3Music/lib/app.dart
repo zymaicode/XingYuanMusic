@@ -13,6 +13,7 @@ import 'package:provider/single_child_widget.dart';
 import 'package:quick_actions/quick_actions.dart';
 
 import 'core/build_flags.dart';
+import 'core/services/xy_nav_observer.dart';
 import 'core/glass/glass_layer.dart';
 import 'core/glass/glass_localizations.dart';
 import 'core/glass/glass_mode.dart';
@@ -1094,6 +1095,9 @@ class _AppViewState extends State<_AppView> {
         );
       },
       navigatorKey: appNavigatorKey,
+      // [XY] v0.1.49：全局页面生命周期埋点（一处覆盖所有 Navigator 路由）。
+      // 只覆盖路由级变化；Tab 内切换与页面内部状态由各模块的 action 埋点补。
+      navigatorObservers: [XyNavObserver()],
       // 优先级：未同意协议 → 协议页；否则未完成新手引导 → 引导页；否则主页
       initialRoute: widget.showUserAgreement
           ? '/user_agreement'

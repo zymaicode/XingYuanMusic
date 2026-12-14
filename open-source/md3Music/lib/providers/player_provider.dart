@@ -582,6 +582,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? _stallSongId;
   /// [XY] v0.1.45：调试强制换源是否已触发（每首歌只触发一次）。
   bool _debugStallFired = false;
+  /// [XY] v0.1.49：`stall.check` 上次采样时刻（60 秒节流，避免刷屏）。
+  DateTime? _lastStallCheckLogAt;
   DateTime _rateCheckTime = DateTime.now();
   Duration _rateCheckPos = Duration.zero;
   bool _rateCheckSeenPlay = false;
@@ -2763,6 +2765,36 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
               minimumBufferedHeadroom: _minBufferedHeadroomForStallWait,
               minimumPlaybackRate: _minPlaybackRate,
             );
+            // [XY] v0.1.49：**卡顿判定输入埋点**。
+            //
+            // ## 为什么需要
+            //
+            // 这个分支此前只有 `refreshSource` 时会 debugPrint；**不触发时零记录**。
+            // 于是「换源从未触发」这个现象查了很久：无法回答「是位置没到阈值、
+            // 还是缓冲一直充足、还是速率正常」——三者对应完全不同的修法。
+            //
+            // ## 采样策略
+            //
+            // 判定每 5 秒跑一次，全记会刷屏（一小时 720 条）。只在**接近判定条件**时记：
+            // 位置过半阈值 + 每 60 秒一条。这样正常播放一天约 10~20 条，
+            // 但一旦快要卡顿就有密集数据。
+            if (_rateCheckSeenPlay &&
+                watchdogPos.inSeconds >= _stallMinPositionSec ~/ 2 &&
+                (_lastStallCheckLogAt == null ||
+                    now.difference(_lastStallCheckLogAt!) >=
+                        const Duration(seconds: 60))) {
+              _lastStallCheckLogAt = now;
+              XyEvent.log('stall.check', {
+                'pos': watchdogPos.inSeconds,
+                'adv': advanced.inMilliseconds,
+                'el': elapsed.inMilliseconds,
+                'buf': bufferedHeadroom.inMilliseconds,
+                'need': _minBufferedHeadroomForStallWait.inMilliseconds,
+                'minPos': _stallMinPositionSec,
+                'dec': stallDecision.name,
+                'rate': _minPlaybackRate,
+              });
+            }
             if (_rateCheckSeenPlay &&
                 stallDecision == CdnStallWindowDecision.refreshSource) {
               debugPrint(
@@ -4486,6 +4518,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// （表现为「进房从 0 开始播，手动暂停再播放才跟上」）。只有
   /// `initialPosition` 是无竞态的。
   Future<void> playSong(Song song, {Duration? seekTo}) async {
+    // [XY] v0.1.49：单曲播放入口 —— 与 `player` 事件（播放过程）区分。
+    // 这个只记「谁被点了」，用于还原行为链：搜索 → 点哪首 → 播放结果。
+    XyEvent.log('player.entry', {
+      'kind': 'single',
+      'song': song.id,
+      'online': song.isOnline,
+      if (seekTo != null) 'seek': seekTo.inMilliseconds,
+    });
     // [XY] T-027 切歌作废校准窗口，避免粘到下一首
     _cancelLyricCalibration();
     // 一起听听众：房间内点播其他歌曲时先弹确认窗。取消/点歌 → 直接返回，
@@ -4812,6 +4852,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     String? playingSourcePlaylistId,
   }) async {
     if (songs.isEmpty) return;
+    // [XY] v0.1.49：整单播放入口。`src` 区分起点（专辑详情页 / 歌手页 /
+    // 歌单详情页 / 搜索页「播放全部」），配合 `player` 事件可还原完整体验链。
+    XyEvent.log('player.entry', {
+      'kind': 'playlist',
+      'n': songs.length,
+      'start': startIndex,
+      if (playingSourcePlaylistId != null) 'src': playingSourcePlaylistId,
+      'online': songs.where((s) => s.isOnline).length,
+    });
     // 过滤 Live/现场——起播点校正（放在一起听门控之前，让判定基于最终
     // 起播的那首）
     startIndex = _liveFilteredStartIndex(songs, startIndex);
