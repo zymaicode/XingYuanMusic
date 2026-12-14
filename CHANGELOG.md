@@ -7,6 +7,92 @@
 
 ---
 
+## v0.1.54
+
+### 修：收藏歌手/专辑后「我的收藏」页看不到
+
+**读写使用了两个完全不同的数据源。**
+
+| | 写入 | 读取 |
+| --- | --- | --- |
+| 歌手 | `LocalFollowRepository.toggle(id)` → **本机** | `api.getAllUserFollow()` → **酷狗云端** |
+| 专辑 | `LocalFavStore.toggle('album', id)` → **本机** | `_fetchCollections()` → **酷狗云端** |
+
+v0.1.22 把写接口置空（不再写酷狗），改为存本机；但**读取端没跟着改**。
+写本地、读云端，两个数据源毫无交集 —— 所以永远是空的。
+
+### 还有第二个问题：只存了 id
+
+两个仓库都只有 `Set<String>`。「我的收藏 → 歌手」页要展示**名字和头像**，
+「专辑」页要展示**名字和封面**。拿一堆裸 id 渲染不出来 —— 即使改读本地也只能显示一串乱码。
+
+### 修法：id 集合 + 详情快照
+
+```dart
+saveDetail(id, {name, avatar/cover, ...})   // 写入时连同展示字段
+details()                                   // 读取：按 id 集合过滤
+clearDetail(id)                             // 取消收藏时清掉
+```
+
+**id 集合仍是唯一真值**，快照只是展示缓存：
+
+- 可缺失：老数据只有 id → 显示「未知歌手」/「未知专辑」占位，不崩不丢
+- 会过滤：`details()` 只返回仍在收藏列表里的条目，取消后的残留快照不会漏出来
+
+### 六处改动
+
+| # | 位置 | 改动 |
+| --- | --- | --- |
+| 1 | `LocalFollowRepository` | + saveDetail / details / clearDetail |
+| 2 | `LocalFavStore` | 同上 |
+| 3 | `artist_detail_page._toggleFollow` | 关注时存 name/avatar，取消时清 |
+| 4 | `album_favorite_button._toggle` | 收藏时存 name/artist/cover/songCount，取消时清 |
+| 5 | `favorites_page._loadArtists` | `!kKugouCloudPlaylistSync` 时读本地 |
+| 6 | `favorites_page._loadAlbums` | 同上 |
+
+### 老数据
+
+已收藏但只有 id 的：`details()` 补一条 `{id, name:'', missing:true}`，显示「未知」。
+**用户重新点一次关注/收藏即可补全**（快照覆盖写）。
+
+### 与账号口径一致
+
+关注/收藏彻底落在本机（`xy_followed_artists_<account>` 等键，按账号隔离），
+完全不碰酷狗云端 —— 与 CLAUDE.md §5 账号策略一致。
+
+## v0.1.53
+
+### chore：落雪内核 v2.12.6 → v2.12.7
+
+上游检查结果：
+
+| 项目 | 本地 | 上游最新 | 处理 |
+| --- | --- | --- | --- |
+| md3Music | v6.5.0 基线 | v6.5.0 + 30 commit | 不合并 |
+| lx-music-desktop | 2.12.7 | 2.12.7 | 已最新 |
+| lx-music-mobile | 1.9.3 | 1.9.4 | 已更新 |
+| 落雪内核 | v2.12.6 | v2.12.7 | **已更新** |
+
+内核改动（musicSdk 只改了 4 个文件）：
+
+| 文件 | 改动 | 价值 |
+| --- | --- | --- |
+| `kg/musicSearch.js` | `item.Audioid` → `childItem.Audioid` | 变量名笔误的真 bug |
+| `kg/songList.js` | `getSongListDetailByGlobalSpecialId` 从注释恢复为实现 + 分页上限 300 + `while` 循环 | **歌单解析修复**（98.7% 流量在 kg） |
+| `wy/songList.js` | +6/-17 | 网易云歌单 |
+| `wy/utils/index.js` | `eapiRequest` 支持 `cookie` | 网易云登录态 |
+
+`NOTICE.md` 写明「原样复制，未修改任何一行」→ 无本地 patch，安全覆盖。
+
+执行：下载 4 文件覆盖 vendor → `npm run build` 重新打包 → `verify-lin-bundle.mjs` 全过
+（导出面齐全、KRC 解码真实实现、平台 getLyric 实现数 13）。
+
+**md3Music 上游为什么不合**：30 个 commit 集中在 Windows 桌面歌词（6）、a11y（7）、
+电台页（2）等，而我们是深度 fork（47 文件改动）且定位 Android lite，重叠少、冲突成本高。
+
+**顺带修**：`gitee-release.ps1` 的 `target_commitish` 曾被误改为 `main`。
+实测 Gitee 镜像仓库 `default_branch` **就是 master**（与 GitHub 的 main 不同），已改回并加注释。
+
 ## v0.1.52
 
 ### 修：「我喜欢」点不进去（v0.1.51 修过头）

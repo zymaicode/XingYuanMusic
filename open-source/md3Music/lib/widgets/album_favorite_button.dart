@@ -116,7 +116,23 @@ class _AlbumFavoriteButtonState extends State<AlbumFavoriteButton> {
     if (!kKugouCloudPlaylistSync) {
       setState(() => _busy = true);
       try {
-        final nowOn = await LocalFavStore.instance.toggle('album', widget.album.id);
+        final store = LocalFavStore.instance;
+        final nowOn = await store.toggle('album', widget.album.id);
+        // [XY] v0.1.54：**连带写展示快照**（同歌手的 bug 修法）。
+        //
+        // 旧逻辑只存 albumId，而「我的收藏 → 专辑」页（`_loadAlbums`）
+        // 走 `_fetchCollections()` 读酷狗云端 —— 写本地读云端，永远为空。
+        if (nowOn) {
+          await store.saveDetail('album', widget.album.id, {
+            'name': widget.album.name,
+            'artist': widget.album.artist,
+            'cover': widget.album.artworkUri ?? '',
+            'songCount': widget.album.songCount,
+            'year': widget.album.year ?? 0,
+          });
+        } else {
+          await store.clearDetail('album', widget.album.id);
+        }
         if (!mounted) return;
         setState(() => _listId = nowOn ? 'local:album' : null);
         showToast(nowOn ? '已收藏专辑' : '已取消收藏');

@@ -27,6 +27,8 @@ import '../../widgets/glass/glass_sheet.dart';
 import '../../widgets/glass/glass_tab_bar.dart';
 import '../../widgets/glass_floating_header.dart';
 import '../../data/repositories/favorite_lists_cache.dart';
+import '../../data/repositories/local_follow_repository.dart';
+import '../../data/repositories/local_fav_store.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../providers/favorites_provider.dart';
 import '../../providers/player_provider.dart';
@@ -816,6 +818,45 @@ class _FavoritesPageState extends State<FavoritesPage>
     if (!mounted) return;
     if (showLoading) setState(() => _isLoadingAlbums = true);
 
+    // [XY] v0.1.54：**本地模式读本机**（与歌手同一个 bug）。
+    //
+    // 写入端 `album_favorite_button._toggle` 在 v0.1.22 改成
+    // `LocalFavStore.toggle('album', id)` —— 只写本机。
+    // 而这里一直走 `_fetchCollections()`（酷狗云端）→ 永远为空。
+    if (!kKugouCloudPlaylistSync) {
+      try {
+        final rows = await LocalFavStore.instance.details('album');
+        if (!mounted) return;
+        final albums = rows.map((m) {
+          return KugouPlaylistBrief(
+            id: (m['id'] ?? '').toString(),
+            name: (m['name'] ?? '').toString().isEmpty
+                ? '未知专辑'
+                : (m['name'] ?? '').toString(),
+            coverUrl: (m['cover'] ?? '').toString().isEmpty
+                ? null
+                : (m['cover'] ?? '').toString(),
+            songCount: int.tryParse('${m['songCount'] ?? 0}') ?? 0,
+            listId: (m['id'] ?? '').toString(),
+            sort: 0,
+            type: 1,
+            source: 2,
+          );
+        }).toList();
+        setState(() {
+          _albums = albums;
+          _isLoadingAlbums = false;
+          _lastSyncTime = DateTime.now();
+        });
+        FavoriteListsCache.saveAlbums(albums);
+        FavoriteListsCache.saveLastSyncTime(DateTime.now());
+      } catch (e) {
+        debugPrint('[FavoritesSync] 本地专辑读取失败: $e');
+        if (mounted) setState(() => _isLoadingAlbums = false);
+      }
+      return;
+    }
+
     try {
       final result = await _fetchCollections(noCache: noCache);
       if (!mounted) return;
@@ -873,6 +914,36 @@ class _FavoritesPageState extends State<FavoritesPage>
   }) async {
     if (!mounted) return;
     if (showLoading) setState(() => _isLoadingArtists = true);
+
+    // [XY] v0.1.54：**本地模式读本机，不读云端**。
+    //
+    // ## 这就是「收藏歌手后我的收藏页看不到」的根因
+    //
+    // 写入端（`artist_detail_page._toggleFollow`）在 v0.1.22 就改成
+    // `LocalFollowRepository.toggle()` —— 只写本机。
+    //
+    // 但读取端这里一直走 `api.getAllUserFollow()` —— **读酷狗云端**。
+    // 写本地、读云端，两个数据源毫无交集，所以永远返回空。
+    //
+    // v0.1.54 同时给 LocalFollowRepository 加了展示快照（name/avatar），
+    // 所以这里能直接渲染，无需为每个 id 再发请求。
+    if (!kKugouCloudPlaylistSync) {
+      try {
+        final rows = await LocalFollowRepository.instance.details();
+        if (!mounted) return;
+        setState(() {
+          _artists = rows;
+          _isLoadingArtists = false;
+          _lastSyncTime = DateTime.now();
+        });
+        FavoriteListsCache.saveArtists(rows);
+        FavoriteListsCache.saveLastSyncTime(DateTime.now());
+      } catch (e) {
+        debugPrint('[Follow] 本地读取失败: $e');
+        if (mounted) setState(() => _isLoadingArtists = false);
+      }
+      return;
+    }
 
     try {
       final api = KugouApiClient();

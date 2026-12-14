@@ -816,8 +816,26 @@ class _ArtistDetailPageState extends State<ArtistDetailPage> {
     // [XY] v0.1.22：关注歌手存在本机（酷狗侧已置空，不再写入）。
     if (!kKugouCloudPlaylistSync) {
       try {
-        final nowFollowing =
-            await LocalFollowRepository.instance.toggle(widget.artistId);
+        final repo = LocalFollowRepository.instance;
+        final nowFollowing = await repo.toggle(widget.artistId);
+        // [XY] v0.1.54：**连带写展示快照**。
+        //
+        // ## 修的 bug：「收藏歌手后我的收藏页看不到」
+        //
+        // 旧逻辑只存了 artistId。而「我的收藏 → 歌手」页（`_loadArtists`）
+        // 走的是 `api.getAllUserFollow()` —— **读酷狗云端**。
+        // 写本地、读云端，两个数据源毫无交集，所以永远为空。
+        //
+        // 现在两头都对齐到本地；这里补上展示所需的 name/avatar，
+        // 否则页面只能显示「未知歌手」。
+        if (nowFollowing) {
+          await repo.saveDetail(widget.artistId, {
+            'name': widget.artistName,
+            'avatar': widget.avatarUrl ?? '',
+          });
+        } else {
+          await repo.clearDetail(widget.artistId);
+        }
         if (!mounted) return;
         setState(() => _isFollowing = nowFollowing);
         showToast(nowFollowing ? '已关注' : '已取消关注');
