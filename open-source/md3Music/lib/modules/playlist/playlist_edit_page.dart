@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/build_flags.dart';
+import '../../data/repositories/local_playlist_repository.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/utils/app_text_context_menu.dart';
 import '../../core/utils/app_toast.dart';
@@ -226,6 +227,36 @@ class _PlaylistEditPageState extends State<PlaylistEditPage> {
         changedPic != null;
     if (!hasChange) {
       showToast('歌单没有变化');
+      return;
+    }
+
+    // [XY] v0.1.56：**本地歌单只改本机**（与 `playlist_edit_dialog` 对齐）。
+    //
+    // ## 修的是什么
+    //
+    // 同一个「编辑歌单」功能有两个页面：
+    //   · `playlist_edit_dialog`（从收藏页进）—— v0.1.22 已加 `isLocalId` 分支 ✓
+    //   · `playlist_edit_page`（本页，从歌单详情页进）—— **漏了**，仍然写酷狗云端
+    //
+    // 结果：改本地歌单的名字 → 请求发到酷狗，返回 404/失败 → 用户看到「保存失败」，
+    // 而本地根本没改。同一个动作两个入口两种结果。
+    if (LocalPlaylistRepository.isLocalId(_listid)) {
+      setState(() => _saving = true);
+      try {
+        final repo = LocalPlaylistRepository.instance;
+        // 与 `playlist_edit_dialog` 完全对齐：本地歌单只有 name 可改，
+        // tags / 简介 / 封面在 Playlist 模型里没有承载字段，直接忽略。
+        if (changedName != null) await repo.rename(_listid, changedName);
+        repo.invalidateCache();
+        if (!mounted) return;
+        setState(() => _saving = false);
+        showToast('歌单已更新');
+        Navigator.of(context).pop(true);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        showToast('保存失败: $e', long: true);
+      }
       return;
     }
 

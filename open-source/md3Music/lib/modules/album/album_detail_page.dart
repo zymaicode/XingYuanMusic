@@ -1,4 +1,6 @@
 import '../../core/layout/adaptive_navigator.dart';
+import '../../core/config/xy_cloud_playlist_policy.dart';
+import '../../data/repositories/local_fav_store.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -326,6 +328,52 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
     if (!api.isLoggedIn) {
       if (mounted) {
         showToast('请先登录', long: true);
+      }
+      return;
+    }
+
+    // [XY] v0.1.56：**本地模式只存本机**（与 `album_favorite_button` 对齐）。
+    //
+    // ## 修的是什么
+    //
+    // v0.1.22 把「列表页的收藏按钮」(`album_favorite_button._toggle`) 改成
+    // `LocalFavStore` 存本机，但**专辑详情页这条路径漏了** —— 它仍然调
+    // `api.collectAlbum()` 往酷狗云端建歌单。
+    //
+    // 结果：同一个「收藏专辑」动作，两个入口行为完全不同：
+    //   · 列表页点星 → 只存本地
+    //   · 专辑详情页点星 → 写酷狗云端（用户酷狗账号里凭空多一个专辑歌单）
+    //
+    // ## 为什么不用 `_listId` 哨兵
+    //
+    // 本页用 `_isCollected` + `_collectedListId` 表达状态（不是 `_listId != null`），
+    // 所以本地模式只需置 `_isCollected`，`_collectedListId` 保持 null 即可
+    // （null 表示「没有云端 listid」，取消收藏时也不会去调云端删除）。
+    if (!kKugouCloudPlaylistSync) {
+      setState(() => _isCollected = true);
+      try {
+        await LocalFavStore.instance.toggle('album', widget.album.id);
+        // toggle 可能是「取消」，以最新值为准
+        final on = await LocalFavStore.instance.contains('album', widget.album.id);
+        if (!mounted) return;
+        setState(() => _isCollected = on);
+        if (on) {
+          await LocalFavStore.instance.saveDetail('album', widget.album.id, {
+            'name': widget.album.name,
+            'artist': widget.album.artist,
+            'cover': widget.album.artworkUri ?? '',
+            'songCount': widget.album.songCount,
+            'year': widget.album.year ?? 0,
+          });
+        } else {
+          await LocalFavStore.instance.clearDetail('album', widget.album.id);
+        }
+        showToast(on ? '已收藏专辑' : '已取消收藏');
+      } catch (e) {
+        if (mounted) {
+          setState(() => _isCollected = false);
+          showToast('操作失败: $e', long: true);
+        }
       }
       return;
     }

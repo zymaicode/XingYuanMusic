@@ -1202,6 +1202,21 @@ class _FavoritesPageState extends State<FavoritesPage>
       // 而且用户能勾选它，以为删得掉 —— 实际既删不掉又给一条误导性报错。
       // 直接跳过：不计成功也不计失败，删完提示里那 N 个就是真正可删的。
       if (listId == LocalPlaylistRepository.sysFavoriteId) continue;
+      // [XY] v0.1.56：**本地歌单删本机**，不发云端请求。
+      //
+      // 旧逻辑对本地歌单（id 形如 `local:<微秒>`）也调 `api.deletePlaylist`，
+      // 云端不认识这个 id → 必然失败 → 用户看到「删除失败」，而本地歌单没删。
+      // 这是「写本地、读云端」那类不一致的又一例（同一个 v0.1.56 批次）。
+      if (LocalPlaylistRepository.isLocalId(listId)) {
+        try {
+          await LocalPlaylistRepository.instance.delete(listId);
+          okCount++;
+        } catch (e) {
+          debugPrint('[DeletePlaylist] 本地删除失败 $listId: $e');
+          failCount++;
+        }
+        continue;
+      }
       // type 语义（与 JS playlist_del.js 及歌单详情页/专辑页一致）：
       //   type=1 删除自己创建的歌单，type=0 取消收藏别人的歌单。
       // 检查删除结果：status==1 或 error_code==0 视为成功，失败不再静默。
@@ -1254,6 +1269,21 @@ class _FavoritesPageState extends State<FavoritesPage>
       final listId = album.listId;
       if (listId.isEmpty) {
         failCount++;
+        continue;
+      }
+      // [XY] v0.1.56：**本地收藏的专辑删本机**（与 `_loadAlbums` 的本地分支配套）。
+      //
+      // 本地模式下 `_albums` 来自 `LocalFavStore.details('album')`，
+      // 其 `listId` 就是专辑 id（不是酷狗 listid）—— 发给云端必然失败。
+      if (!kKugouCloudPlaylistSync) {
+        try {
+          await LocalFavStore.instance.toggle('album', listId);
+          await LocalFavStore.instance.clearDetail('album', listId);
+          okCount++;
+        } catch (e) {
+          debugPrint('[DeleteAlbum] 本地取消收藏失败 $listId: $e');
+          failCount++;
+        }
         continue;
       }
       // 专辑都是「收藏别人的」，取消收藏固定用 type=0（与专辑详情页一致）。

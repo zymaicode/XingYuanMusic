@@ -363,7 +363,21 @@ class FavoritesProvider extends ChangeNotifier {
 
     if (_favoriteIds.contains(song.id)) {
       // 先调 API，成功后再更新本地状态
-      if (isLoggedIn) {
+      // [XY] v0.1.56：**本地模式禁止写酷狗云端**。
+      //
+      // ## 这是一个真实的数据污染漏洞
+      //
+      // 旧条件只有 `isLoggedIn` —— 于是用户在星缘点红心取消收藏时，
+      // 会同时调 `deletePlaylistTracks` 去改**酷狗账号的「我喜欢」**。
+      //
+      // 反过来也一样：在星缘收藏一首歌，酷狗 App 里立刻多出这首歌。
+      //
+      // CLAUDE.md §5 写的是「酷狗歌单不读取」，但**写比读更严重** ——
+      // 读只是看到别人的数据，写是改了用户的云端资产。
+      //
+      // 本文件里 `loadFavorites` 的云端同步一直有 `kKugouCloudPlaylistSync`
+      // 守卫（L35/L43/L114），只有这两处写操作漏了。
+      if (kKugouCloudPlaylistSync && isLoggedIn) {
         try {
           final fileIds = await _resolveFavoriteRecordFileId(listid, song);
           final resp = await api.deletePlaylistTracks(listid, fileIds);
@@ -393,7 +407,8 @@ class FavoritesProvider extends ChangeNotifier {
       _favoriteRecordFileIds.remove(song.id);
       invalidateCloudFavoriteSongs();
 
-      if (isLoggedIn) {
+      // [XY] v0.1.56：同上 —— 本地模式不写酷狗「我喜欢」。
+      if (kKugouCloudPlaylistSync && isLoggedIn) {
         final data = buildTrackAddData(song);
         // 后台同步，不阻塞 UI；失败时静默记录，下次启动时重试
         api.addPlaylistTracks(listid, data).then((result) {

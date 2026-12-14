@@ -1,3 +1,4 @@
+import 'package:md3music/core/config/xy_cloud_playlist_policy.dart';
 import 'package:md3music/modules/mcp/mcp_ports.dart';
 import 'package:md3music/services/kugou_api/kugou_api_client.dart';
 import 'package:md3music/services/kugou_api/kugou_models.dart';
@@ -329,13 +330,40 @@ class _KugouApiClientWriteGateway implements KugouLibraryWriteGateway {
   Future<KugouSongDetail?> songDetail(String hash) =>
       client.getSongDetail(hash);
 
+  // [XY] v0.1.56：**本地模式下拒绝写酷狗云端**。
+  //
+  // ## 为什么这里也要拦
+  //
+  // 审计（2026-12-14）发现：`favorites_provider` 的红心写操作、`album_detail_page`
+  // 的收藏、`playlist_edit_page` 的保存都没判 `kKugouCloudPlaylistSync` ——
+  // 它们会往用户酷狗账号里写数据。MCP 这两个方法是同类问题的第四条路径：
+  // AI 通过工具建歌单/加歌时，直接 `client.createPlaylist()` 打到云端。
+  //
+  // ## 为什么不改成写本地
+  //
+  // MCP 工具层的契约是「操作酷狗歌单」（`isMutating: true`，返回 listid），
+  // 而本地歌单体系（`LocalPlaylistRepository`）的 id 形态是 `local:<micros>`，
+  // 两者语义不同。强行映射会让工具返回值变成「有时是酷狗 listid、有时是本地 id」，
+  // 调用方无法区分。
+  //
+  // 所以本地模式下**明确拒绝并说明原因**，比静默写云端或静默失败都好。
+  // 如果以后要让 MCP 支持本地歌单，应该新增独立的工具（如 `create_local_playlist`），
+  // 而不是让同一个工具在两套体系间摇摆。
   @override
-  Future<Map<String, dynamic>?> addPlaylistTracks(String listid, String data) =>
-      client.addPlaylistTracks(listid, data);
+  Future<Map<String, dynamic>?> addPlaylistTracks(String listid, String data) {
+    if (!kKugouCloudPlaylistSync) {
+      throw StateError('星缘当前为本地歌单模式，不支持写入酷狗云端歌单');
+    }
+    return client.addPlaylistTracks(listid, data);
+  }
 
   @override
-  Future<Map<String, dynamic>?> createPlaylist(String name) =>
-      client.createPlaylist(name);
+  Future<Map<String, dynamic>?> createPlaylist(String name) {
+    if (!kKugouCloudPlaylistSync) {
+      throw StateError('星缘当前为本地歌单模式，不支持创建酷狗云端歌单');
+    }
+    return client.createPlaylist(name);
+  }
 }
 
 /// [McpLibraryWriteSource] 的真实实现：全部走 [KugouApiClient] 既有的

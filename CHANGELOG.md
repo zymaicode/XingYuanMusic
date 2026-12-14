@@ -7,6 +7,85 @@
 
 ---
 
+## v0.1.56
+
+### 修：6 处本应只写本地、却写了酷狗云端的漏洞
+
+审计 `KugouApiClient` 的所有云写接口，逐个查调用方是否有
+`kKugouCloudPlaylistSync` / `isLocalId` 守卫。**6 处漏网。**
+
+### ① `favorites_provider` 红心 —— 最严重
+
+```dart
+if (isLoggedIn) {                                    // ← 只判登录
+  await api.deletePlaylistTracks(listid, fileIds);   // ← 写酷狗「我喜欢」
+}
+```
+
+**后果**：用户在星缘点红心 → **酷狗 App 里也多出这首歌**。
+
+CLAUDE.md §5 写的是「酷狗歌单不读取」，但**写比读更严重** —— 读只是看到别人的数据，
+写是改了用户的云端资产。
+
+同一个文件里 `loadFavorites` 的云端同步一直有守卫，只有这两处写操作漏了。
+
+### ② `album_detail_page._collectAlbum` 收藏专辑
+
+`album_favorite_button`（列表页入口）v0.1.22 已改本地，**详情页这条路径漏了**：
+
+| 入口 | 行为 |
+| --- | --- |
+| 列表页点星 | 只存本地 ✓ |
+| **专辑详情页点星** | **写酷狗云端** ❌ |
+
+### ③ `playlist_edit_page._save` 改歌单信息
+
+同上，两个编辑入口只改了一个：
+
+| 入口 | 行为 |
+| --- | --- |
+| `playlist_edit_dialog`（收藏页进） | 有 `isLocalId` 分支 ✓ |
+| **`playlist_edit_page`（详情页进）** | **写云端** ❌ |
+
+### ④ `mcp_library_source` 写方法
+
+AI 通过 MCP 建歌单/加歌 → 直接 `client.createPlaylist()` 打到云端。
+
+**为什么改成拒绝而不是改本地**：MCP 工具的契约是「操作酷狗歌单」（返回 listid），
+而本地歌单 id 形态是 `local:<micros>`。强行映射会让返回值「有时是酷狗 listid、
+有时是本地 id」，调用方无法区分。本地模式下**明确拒绝**比静默写云端或静默失败都好。
+
+### ⑤⑥ `favorites_page` 删歌单 / 删专辑
+
+本地模式下 `_playlists` / `_albums` 来自本地仓库，`listId` 是 `local:` 前缀或专辑 id，
+发给云端必然失败 → 用户看到「删除失败」，而本地没删。
+
+### 规律：几乎所有漏洞都长一个样
+
+**同一个功能有两条入口，只改了一条。**
+
+| 功能 | 改过的入口 | 漏掉的入口 |
+| --- | --- | --- |
+| 收藏专辑 | `album_favorite_button` | `album_detail_page` |
+| 编辑歌单 | `playlist_edit_dialog` | `playlist_edit_page` |
+
+这与 v0.1.52「我喜欢点不进去」是同一类问题 —— **改一处时没有全局搜索同类调用**。
+
+### 两个假警报（已确认无害）
+
+**`cloud_outbox_runner`**：有云端写调用，但 `start()` **从未被调用**，整个 runner 是
+死代码。`main.dart` 只借用了它的 `currentAccountId()` 静态方法作账号解析器。
+
+**`playlist_page` 的 4 处云端写**：收藏/取消收藏**酷狗歌单**，本来就在云端，合理。
+
+### 验证方法
+
+装新版后测这三个场景，**酷狗 App 里不应该有任何变化**：
+
+1. 在星缘点红心收藏一首歌
+2. 从专辑详情页收藏一个专辑
+3. 编辑一个本地歌单的名字
+
 ## v0.1.55
 
 ### 改：源优先级改用动态分数，不再硬编码禁用 + 分层并发让分数真正生效
