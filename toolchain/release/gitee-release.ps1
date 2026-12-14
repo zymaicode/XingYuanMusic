@@ -48,6 +48,11 @@ function New-Release($t, $nm, $notes) {
     tag_name         = $t
     name             = $nm
     body             = $notes
+    # [XY] 2026-12-14：Gitee 镜像仓库的默认分支实测就是 **master**
+    # （`GET /repos/...` 返回 `default_branch: master`，`/branches` 也只有 master），
+    # 与 GitHub 侧的 main 不同 —— 这是 Gitee 镜像同步时自建的分支名。
+    # 所以这里保持 master。改成 main 也能创建成功（tag_name 优先），
+    # 但语义上应指向真实存在的分支。
     target_commitish = 'master'
     prerelease       = $false
   } | ConvertTo-Json -Depth 3
