@@ -7,6 +7,120 @@
 
 ---
 
+## v0.1.51
+
+### 修：「我喜欢」可以被删/改名/重排（常驻歌单保护）
+
+「我喜欢」是**常驻歌单**：不可删、不可改名、不可重排，**空了也不消失**。
+查下来发现**七处**没保护。
+
+### 根因
+
+`favorites_page.dart:509`：
+
+```dart
+bool _isCreated(KugouPlaylistBrief p) {
+  ...
+  if (p.name == '我喜欢' || p.name == '默认收藏') return true;   // ← 这一行
+  ...
+}
+```
+
+这行是为了让「我喜欢」出现在「我创建的歌单」分组里。但**同一个 `true` 把
+所有写操作一起放开了**：删除、改名、编辑、拖拽重排。
+
+而「我喜欢」是 `asBriefs()` 每次**硬插**的虚拟歌单（存储里没有实体）：
+
+```dart
+briefs.insert(0, KugouPlaylistBrief(id: sysFavoriteId, name: '我喜欢', ...));
+```
+
+所以：
+
+| 操作 | 实际后果 |
+| --- | --- |
+| **改名** | 存储里多一条「我的最爱」，列表再硬插「我喜欢」→ **看到两条收藏歌单** |
+| **删除** | 调 `deletePlaylist('sys:favorite')` → 云端必报错 → toast「删除失败」 |
+| **拖拽排序** | 排了没效果（无持久化），但 UI 表现得像成功了 |
+| **勾选批量删** | 能勾上、能点删、得到误导性报错 |
+
+### 修法：把「能否写」与「归到哪个分组」分开
+
+```dart
+bool _isProtected(KugouPlaylistBrief p) =>
+    p.listId == LocalPlaylistRepository.sysFavoriteId ||
+    p.name == '我喜欢';
+```
+
+| # | 位置 | 修法 |
+| --- | --- | --- |
+| 1 | `LocalPlaylistRepository.delete` | `sysFavoriteId` 直接 return（不删） |
+| 2 | `LocalPlaylistRepository.rename` | 同上（不改） |
+| 3 | `_deleteSelectedPlaylists` | 跳过，不计成功也不计失败 |
+| 4 | 编辑按钮 | `_isCreated && !_isProtected` |
+| 5 | 管理态勾选 `tapAction` | `_isProtected → null` |
+| 6 | 长按进管理 `longPressAction` | `_isProtected → null` |
+| 7 | 拖拽 `reordering` ×2 | `_isProtected → false` |
+
+**另外** `isDefaultFavorite` 从「名字等于我喜欢」改为 **id 判定**
+（`listId == sysFavoriteId || name == '我喜欢'`）—— 名字可变，id 才是真值。
+
+### 为什么仓储层也要断言
+
+UI 已经藏了入口，但当前「删不掉」只是**偶然安全**（因为它不在存储里）。
+一旦将来改成真实存储（比如要支持离线缓存排序），旧代码会立刻变成真删，
+用户无感知。显式断言把这个隐患封死。
+
+### 第二轮：不误伤曲目操作（用户指出）
+
+第一轮修保护时把「写操作」全禁了，但**曲目级操作必须照常**。复查发现两处被误伤：
+
+**① 取消红心点了没反应**（v0.1.50 引入）
+
+`forceFavorited: true` 让红心永远红，而 `_onFavoritesChanged` 只重载落雪成员：
+
+```dart
+void _onFavoritesChanged() {
+  unawaited(_reloadLinFavorites());   // 只更新 _linFavSongs，不动 _songs
+}
+```
+
+`_songs` 来自父页传入的 `localSongs` 快照，不会自己变 → **取消收藏后歌还在、心还红**。
+
+修法：
+· `forceFavorited` 改为「只在 `_songs` 非空且 `favoriteIds` 为空时」兜底（provider 未同步）；
+· `_onFavoritesChanged` 里按**活跃收藏集合**过滤 `_songs`（只移除，不重建 —— 避免
+  `loadFavorites` 覆盖时把列表删光；加 `favIds.isEmpty` 兜底）。
+
+**② 曲目排序要求登录**
+
+```dart
+final showTrackOrder =
+    (widget.isUserCreated || widget.isDefaultFavorite) &&
+    KugouApiClient().isLoggedIn &&   // ← 未登录就没有排序按钮
+    _songs.isNotEmpty;
+```
+
+这个 `isLoggedIn` 是为「排序同步到酷狗云端」准备的，但「我喜欢」的排序是**纯本地偏好**，
+从不写云端。未登录看不到按钮，与「听歌/收藏不需登录」的定位冲突。
+
+修法：`isDefaultFavorite` 跳过登录校验。
+
+### 曲目操作最终状态
+
+| 操作 | 状态 | 说明 |
+| --- | --- | --- |
+| 改名 / 删歌单 / 歌单拖拽 | ❌ 禁止 | 常驻虚拟歌单 |
+| **加歌** | ✅ 点红心 | 「添加到歌单」对话框有意排除它（`add_to_playlist_dialog:151`） |
+| **删歌** | ✅ 取消红心 | 修好「点了没反应」 |
+| **曲目排序** | ✅ 可用 | 修好登录依赖 |
+
+### 空歌单不会消失
+
+`asBriefs()` 每次 `insert(0, ...)` 强制插入，`songCount` 取自
+`FavoritesRepository` 实际条数 —— **0 首时显示「0 首」，歌单仍在列表**。
+这条本来就对，无需改动。
+
 ## v0.1.50
 
 ### 修：「我喜欢」里的歌红心全是空心

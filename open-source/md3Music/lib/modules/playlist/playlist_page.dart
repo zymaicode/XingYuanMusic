@@ -498,6 +498,33 @@ class _PlaylistPageState extends State<PlaylistPage> {
   void _onFavoritesChanged() {
     if (!widget.isDefaultFavorite) return;
     unawaited(_reloadLinFavorites());
+    // [XY] v0.1.51：**取消收藏后从列表移除**。
+    //
+    // ## 为什么必须在这里做
+    //
+    // v0.1.50 给本页加了 `forceFavorited: true`（修「全空心」），但带来新问题：
+    // 红心永远红 + `_songs` 不刷新 → **用户点红心取消收藏，界面毫无反应**。
+    //
+    // `_reloadLinFavorites()` 只重载落雪成员，酷狗/本地成员（`_songs`）不动。
+    // 而本页 `_songs` 来自 `localSongs`（父页传入的快照），也不会自己变。
+    //
+    // ## 只「移除」不「重建」
+    //
+    // 不用 `_songs = favIds.where(...)` 重建的理由：`FavoritesProvider` 有两个
+    // 覆盖点（`loadFavorites` 第 31 行 `_favoriteIds = _favorites...`），若它恰好
+    // 在此时把集合清空，重建会**把整个列表删光**。
+    //
+    // 只按「当前活跃的收藏集合」过滤掉**已确认取消**的那些，风险最小；
+    // 且加 `favIds.isNotEmpty` 兜底：provider 空态时一律不动。
+    if (!mounted) return;
+    final favIds = context.read<FavoritesProvider>().favoriteIds;
+    if (favIds.isEmpty) return;
+    final kept = _songs.where((s) => favIds.contains(s.id)).toList();
+    if (kept.length == _songs.length) return;
+    setState(() {
+      _songs = kept;
+      _invalidateDisplaySongs();
+    });
   }
 
   Future<void> _reloadLinFavorites() async {
@@ -689,7 +716,28 @@ class _PlaylistPageState extends State<PlaylistPage> {
         //
         // 仍然正常：点红心会走 toggleFavorite → 从「我喜欢」移除该曲 →
         // 列表刷新，那首歌直接消失，不会出现「强制红了却已取消」的矛盾态。
-        forceFavorited: widget.isDefaultFavorite,
+        // [XY] v0.1.51：`forceFavorited` 只在**收藏集合明显未同步**时兜底。
+        //
+        // ## 为什么不能直接用 `_isLoading`
+        //
+        // 「我喜欢」走 `localSongs` 分支时 `_isLoading` 立刻被置 false，
+        // 此时 `addFavoriteIds` 还在 post-frame 里没跑 —— 用它等于永远不强制，
+        // 首帧会闪一下空心。
+        //
+        // ## 为什么不能无条件 `true`（v0.1.50 的做法）
+        //
+        // 那样用户点红心取消收藏，红心**永远红**、列表也不变 —— 点了像没反应。
+        //
+        // ## 现在的判据
+        //
+        // `_songs` 非空但 `favoriteIds` 为空 = provider 还没被喂过数据，
+        // 这时强制红是正确的兜底；一旦 `addFavoriteIds` 跑完（哪怕只喂了一条），
+        // 就交回真实态，取消收藏立刻可见。
+        //
+        // 边界：真正 0 收藏时 `_songs` 也为空（列表无行），不会误判。
+        forceFavorited: widget.isDefaultFavorite &&
+            _songs.isNotEmpty &&
+            context.watch<FavoritesProvider>().favoriteIds.isEmpty,
         // tv: 仅 TV 构建挂整行手势；触屏构建保持 null（列表级手势接管，原样）。
         onTap: kTvBuild ? () => _activateSongRow(index) : null,
         onLongPress: kTvBuild ? () => _enterMultiSelectMode(song.id) : null,
@@ -1899,11 +1947,21 @@ class _PlaylistPageState extends State<PlaylistPage> {
     bool useBackgroundImage,
     bool collapsed,
   ) {
+    // [XY] v0.1.51：**「我喜欢」的曲目排序不需要登录**。
+    //
+    // 旧条件对所有歌单都要求 `isLoggedIn` —— 那是为「把排序结果同步到酷狗云端」
+    // （`_syncPlaylistOrderToCloud`）准备的。但：
+    //   · 「我喜欢」的排序是**纯本地偏好**（prefs 里的 sort_by / sort_asc），
+    //     从不写云端；
+    //   · 它是本地收藏，游客也应该能按自己的习惯排。
+    //
+    // 结果旧逻辑让**未登录用户看不到排序按钮** —— 这与「我喜欢不依赖账号」
+    // 的定位冲突（CLAUDE.md §5：听歌/搜索不需登录）。
     final showTrackOrder =
         !widget.isAlbum &&
-        (widget.isUserCreated || widget.isDefaultFavorite) &&
-        KugouApiClient().isLoggedIn &&
-        _songs.isNotEmpty;
+        _songs.isNotEmpty &&
+        (widget.isDefaultFavorite ||
+            (widget.isUserCreated && KugouApiClient().isLoggedIn));
     return SliverAppBar(
       expandedHeight: DetailPaneContent.headerHeight(context, 280),
       pinned: true,

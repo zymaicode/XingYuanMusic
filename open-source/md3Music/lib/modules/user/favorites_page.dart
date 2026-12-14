@@ -499,6 +499,25 @@ class _FavoritesPageState extends State<FavoritesPage>
 
   String? get _currentUserId => KugouApiClient().userid;
 
+  /// [XY] v0.1.51：**受保护的系统歌单**（目前只有「我喜欢」）。
+  ///
+  /// ## 为什么单独一个判定
+  ///
+  /// `_isCreated()` 第 509 行把「我喜欢」判成「我创建的」—— 那是为了让它在
+  /// 「我创建的歌单」分组里、并参与排序。但同一个 true 也把**所有写操作**
+  /// 一起放开了：删除、改名、编辑、拖拽重排。
+  ///
+  /// 「我喜欢」是 `asBriefs()` 每次硬插的**虚拟歌单**，存储里没有实体。
+  /// 一旦被改名，列表里会同时出现「我的最爱」（存储）和「我喜欢」（硬插）
+  /// 两条；一旦被删除/重排，也不会有任何持久化效果，只会让 UI 与实际不符。
+  ///
+  /// 所以这里把「能否写」与「归到哪个分组」彻底分开：
+  /// · `_isCreated`  → 只决定分组与排序归属（保持原行为）
+  /// · `_isProtected` → 决定是否允许一切写操作（本方法）
+  bool _isProtected(KugouPlaylistBrief p) =>
+      p.listId == LocalPlaylistRepository.sysFavoriteId ||
+      p.name == '我喜欢';
+
   bool _isCreated(KugouPlaylistBrief p) {
     final uid = _currentUserId;
     if (uid == null) return false;
@@ -1100,6 +1119,18 @@ class _FavoritesPageState extends State<FavoritesPage>
         failCount++;
         continue;
       }
+      // [XY] v0.1.51：**跳过「我喜欢」** —— 它是常驻歌单，不可删除。
+      //
+      // ## 旧行为（有 bug）
+      //
+      // `_isCreated()` 第 509 行把名字为「我喜欢」的判成「我创建的」（为了让
+      // 它出现在「我创建的歌单」分组），于是这里会：
+      //   type = 1  →  api.deletePlaylist('sys:favorite', type: 1)
+      // 云端对这个 id 必然报错 → failCount++ → toast「删除失败，请稍后重试」。
+      //
+      // 而且用户能勾选它，以为删得掉 —— 实际既删不掉又给一条误导性报错。
+      // 直接跳过：不计成功也不计失败，删完提示里那 N 个就是真正可删的。
+      if (listId == LocalPlaylistRepository.sysFavoriteId) continue;
       // type 语义（与 JS playlist_del.js 及歌单详情页/专辑页一致）：
       //   type=1 删除自己创建的歌单，type=0 取消收藏别人的歌单。
       // 检查删除结果：status==1 或 error_code==0 视为成功，失败不再静默。
@@ -1659,10 +1690,13 @@ class _FavoritesPageState extends State<FavoritesPage>
     int index,
     ColorScheme cs,
   ) {
-    final isMyFavorite = playlist.name == '我喜欢';
-    final reordering = _isCreated(playlist)
-        ? _reorderingGroup == 1
-        : _reorderingGroup == 2;
+    final isMyFavorite = _isProtected(playlist);
+    // [XY] v0.1.51：受保护歌单不参与拖拽重排（排序对它无持久化意义）。
+    final reordering = _isProtected(playlist)
+        ? false
+        : (_isCreated(playlist)
+              ? _reorderingGroup == 1
+              : _reorderingGroup == 2);
     final loading = _coverPlayingIndices.contains(index);
 
     final Widget cover = isMyFavorite
@@ -1731,11 +1765,17 @@ class _FavoritesPageState extends State<FavoritesPage>
     final colorScheme = Theme.of(context).colorScheme;
     final isSelected = _selectedIndices.contains(index);
     // 排序模式下禁用点击跳转与长按管理，长按留给 M3E 列表的整行拖拽
-    final reordering = _isCreated(playlist)
-        ? _reorderingGroup == 1
-        : _reorderingGroup == 2;
+    // [XY] v0.1.51：受保护歌单永不进入拖拽态。
+    final reordering = _isProtected(playlist)
+        ? false
+        : (_isCreated(playlist)
+              ? _reorderingGroup == 1
+              : _reorderingGroup == 2);
 
-    final VoidCallback? tapAction = reordering
+    // [XY] v0.1.51：管理模式下的勾选要**排除受保护歌单** ——
+    // 否则用户能勾上「我喜欢」，点删除后得到一条误导性的「删除失败」。
+    // 注意 `reordering` 也强制 null：「我喜欢」不参与手动排序。
+    final VoidCallback? tapAction = reordering || _isProtected(playlist)
         ? null
         : _isManaging
         ? () {
@@ -1791,12 +1831,18 @@ class _FavoritesPageState extends State<FavoritesPage>
                 playlist: playlist.toPlaylist(),
                 isInMyFavorites: true,
                 isUserCreated: _isCreated(playlist),
-                isDefaultFavorite: playlist.name == '我喜欢',
+                // [XY] v0.1.51：改用 **id 判定**，不再靠名字匹配。
+                // 名字是可变的（虽然现在已禁止改名）；id 才是稳定真值。
+                isDefaultFavorite:
+                    playlist.listId == LocalPlaylistRepository.sysFavoriteId ||
+                        playlist.name == '我喜欢',
                 localSongs: localSongs,
               ),
             );
           };
-    final VoidCallback? longPressAction = reordering || _isManaging
+    // [XY] v0.1.51：长按「我喜欢」不再进管理模式并自动勾选它。
+    final VoidCallback? longPressAction =
+        reordering || _isManaging || _isProtected(playlist)
         ? null
         : () {
             _enterManageMode(0);
@@ -1864,7 +1910,18 @@ class _FavoritesPageState extends State<FavoritesPage>
             // 已按需求不再放编辑按钮。
             // tv: 不在此处提供——TV 整行是单个 DpadFocusable 停点
             // （excludeChildFocus），行内图标收不到焦点，故 TV 侧暂无入口。
-            else if (!kTvBuild && !_isManaging && _isCreated(playlist))
+            // [XY] v0.1.51：**「我喜欢」不显示编辑按钮**。
+            //
+            // 它是虚拟歌单：`asBriefs()` 每次硬插一条 `name: '我喜欢'`。
+            // 一旦允许改名，存储里多出「我的最爱」，列表再插「我喜欢」→
+            // **用户看到两条收藏歌单**，其中一条是空壳。
+            //
+            // 另外改名后 `PlaylistPage(isDefaultFavorite: name == '我喜欢')`
+            // 会失效 —— 红心又变空心（v0.1.50 刚修的那个 bug 会复发）。
+            else if (!kTvBuild &&
+                !_isManaging &&
+                _isCreated(playlist) &&
+                playlist.listId != LocalPlaylistRepository.sysFavoriteId)
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 20),
                 visualDensity: VisualDensity.compact,

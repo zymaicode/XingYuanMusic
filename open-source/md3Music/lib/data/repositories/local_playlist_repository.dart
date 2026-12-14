@@ -154,6 +154,20 @@ class LocalPlaylistRepository {
   }
 
   Future<void> rename(String id, String newName) async {
+    // [XY] v0.1.51：「我喜欢」是**常驻虚拟歌单，禁止重命名**。
+    //
+    // ## 为什么不只是 UI 藏按钮
+    //
+    // `asBriefs()` 每次都硬插一条 `name: '我喜欢'` 的条目。若允许改名，
+    // 存储里会多出一条「我的最爱」，而列表再插入一条「我喜欢」——
+    // 用户会看到**两条收藏歌单**，其中一条是空壳。
+    //
+    // UI 已经藏了入口，但仓储层必须有断言：同类问题在 v0.1.20 已经因为
+    // 「只靠调用方自觉」踩过一次。
+    if (id == sysFavoriteId) {
+      XyEvent.log('playlist.rename', {'id': id, 'rejected': true});
+      return;
+    }
     XyEvent.log('playlist.rename', {'id': id});
     final list = await _fullList();
     _cache = list.map((p) => p.id == id ? p.copyWith(name: newName) : p).toList();
@@ -161,6 +175,15 @@ class LocalPlaylistRepository {
   }
 
   Future<void> delete(String id) async {
+    // [XY] v0.1.51：「我喜欢」**不可删除**（常驻歌单，空也保留）。
+    //
+    // 当前它不在存储里（虚拟歌单），所以旧代码「恰好删不掉」——
+    // 但那是偶然安全：一旦将来改成真实存储（比如要支持离线缓存排序），
+    // 这里会立刻变成真删，且用户无感知。显式断言把这个隐患封死。
+    if (id == sysFavoriteId) {
+      XyEvent.log('playlist.delete', {'id': id, 'rejected': true});
+      return;
+    }
     XyEvent.log('playlist.delete', {'id': id});
     final list = await _fullList();
     _cache = list.where((p) => p.id != id).toList();
