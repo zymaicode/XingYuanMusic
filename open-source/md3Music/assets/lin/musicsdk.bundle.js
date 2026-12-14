@@ -1073,16 +1073,14 @@ var __linMusicSdk = (() => {
     //     }
     //   })
     // },
-    // async getSongListDetailByGlobalSpecialId(id, page, limit = 100, retry = 0) {
-    //   if (++retry > 2) throw new Error('failed')
-    //   console.log(id)
-    //   const params = `specialid=0&need_sort=1&module=CloudMusic&clientver=11409&pagesize=${limit}&global_collection_id=${id}&userid=0&page=${page}&type=1&area_code=1&appid=1005`
-    //   return httpFetch(`http://pubsongscdn.tx.kugou.com/v2/get_other_list_file?${params}&signature=${signatureParams(params)}`).promise.then(({ body }) => {
-    //     // console.log(body)
-    //     if (body.data?.info == null) return this.getSongListDetailByGlobalSpecialId(id, page, limit, retry)
-    //     return body.data.info
-    //   })
-    // },
+    async getSongListDetailByGlobalSpecialId(id, page, limit = 100, retry = 0) {
+      if (++retry > 2) throw new Error("failed");
+      const params = `specialid=0&need_sort=1&module=CloudMusic&clientver=11409&pagesize=${limit}&global_collection_id=${id}&userid=0&page=${page}&type=1&area_code=1&appid=1005`;
+      return httpFetch(`http://pubsongscdn.tx.kugou.com/v2/get_other_list_file?${params}&signature=${signatureParams(params)}`).promise.then(({ body }) => {
+        if (body.data?.info == null) return this.getSongListDetailByGlobalSpecialId(id, page, limit, retry);
+        return body.data.info;
+      });
+    },
     parseHtmlDesc(html) {
       const prefix = '<div class="pc_specail_text pc_singer_tab_content" id="specailIntroduceWrap">';
       let index = html.indexOf(prefix);
@@ -1410,20 +1408,11 @@ var __linMusicSdk = (() => {
     createGetListDetail2Task(id, total) {
       let tasks = [];
       let page = 0;
-      while (total) {
-        const limit = total > 300 ? 300 : total;
+      const limit = total > 300 ? 300 : total;
+      while (total > 0) {
         total -= limit;
         page += 1;
-        const params = "appid=1058&global_specialid=" + id + "&specialid=0&plat=0&version=8000&page=" + page + "&pagesize=" + limit + "&srcappid=2919&clientver=20000&clienttime=1586163263991&mid=1586163263991&uuid=1586163263991&dfid=-";
-        tasks.push(this.createHttp(`https://mobiles.kugou.com/api/v5/special/song_v2?${params}&signature=${signatureParams(params, "web")}`, {
-          headers: {
-            mid: "1586163263991",
-            Referer: "https://m3ws.kugou.com/share/index.php",
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 11_0 like Mac OS X) AppleWebKit/604.1.38 (KHTML, like Gecko) Version/11.0 Mobile/15A372 Safari/604.1",
-            dfid: "-",
-            clienttime: "1586163263991"
-          }
-        }).then((data) => data.info));
+        tasks.push(this.getSongListDetailByGlobalSpecialId(id, page, limit));
       }
       return Promise.all(tasks).then(([...datas]) => datas.flat());
     },
@@ -2001,7 +1990,7 @@ var __linMusicSdk = (() => {
         ids.add(key);
         list.push(this.filterData(item));
         for (const childItem of item.Grp) {
-          const key2 = item.Audioid + item.FileHash;
+          const key2 = childItem.Audioid + childItem.FileHash;
           if (ids.has(key2)) continue;
           ids.add(key2);
           list.push(this.filterData(childItem));
@@ -6072,12 +6061,6 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
       encSecKey: rsaEncrypt(secretKey.reverse(), publicKey).toString("hex")
     };
   };
-  var linuxapi = (object) => {
-    const text = JSON.stringify(object);
-    return {
-      eparams: aesEncrypt(Buffer.from(text), "aes-128-ecb", linuxapiKey, "").toString("hex").toUpperCase()
-    };
-  };
   var eapi = (url, object) => {
     const text = typeof object === "object" ? JSON.stringify(object) : object;
     const message = `nobody${url}use${text}md5forencrypt`;
@@ -6600,14 +6583,16 @@ ${result.lyric}`;
 
   // vendor/lx-kernel-desktop/utils/musicSdk/wy/utils/index.js
   init_process_shim();
-  var eapiRequest2 = (url, data) => {
+  var eapiRequest2 = (url, data, cookie) => {
+    const headers2 = {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36",
+      origin: "https://music.163.com"
+      // cookie: 'os=pc; deviceId=A9C064BB4584D038B1565B58CB05F95290998EE8B025AA2D07AE; osver=Microsoft-Windows-10-Home-China-build-19043-64bit; appver=2.5.2.197409; channel=netease; MUSIC_A=37a11f2eb9de9930cad479b2ad495b0e4c982367fb6f909d9a3f18f876c6b49faddb3081250c4980dd7e19d4bd9bf384e004602712cf2b2b8efaafaab164268a00b47359f85f22705cc95cb6180f3aee40f5be1ebf3148d888aa2d90636647d0c3061cd18d77b7a0; __csrf=05b50d54082694f945d7de75c210ef94; mode=Z7M-KP5(7)GZ; NMTID=00OZLp2VVgq9QdwokUgq3XNfOddQyIAAAF_6i8eJg; ntes_kaola_ad=1',
+    };
+    if (cookie) headers2.cookie = cookie;
     return httpFetch("http://interface.music.163.com/eapi/batch", {
       method: "post",
-      headers: {
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36",
-        origin: "https://music.163.com"
-        // cookie: 'os=pc; deviceId=A9C064BB4584D038B1565B58CB05F95290998EE8B025AA2D07AE; osver=Microsoft-Windows-10-Home-China-build-19043-64bit; appver=2.5.2.197409; channel=netease; MUSIC_A=37a11f2eb9de9930cad479b2ad495b0e4c982367fb6f909d9a3f18f876c6b49faddb3081250c4980dd7e19d4bd9bf384e004602712cf2b2b8efaafaab164268a00b47359f85f22705cc95cb6180f3aee40f5be1ebf3148d888aa2d90636647d0c3061cd18d77b7a0; __csrf=05b50d54082694f945d7de75c210ef94; mode=Z7M-KP5(7)GZ; NMTID=00OZLp2VVgq9QdwokUgq3XNfOddQyIAAAF_6i8eJg; ntes_kaola_ad=1',
-      },
+      headers: headers2,
       form: eapi(url, data)
     });
   };
@@ -6764,22 +6749,11 @@ ${result.lyric}`;
       if (tryNum > 2) return Promise.reject(new Error("try max num"));
       const { id, cookie } = await this.getListId(rawId);
       if (cookie) this.cookie = cookie;
-      const requestObj_listDetail = httpFetch("https://music.163.com/api/linux/forward", {
-        method: "post",
-        headers: {
-          "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36",
-          Cookie: this.cookie
-        },
-        form: linuxapi({
-          method: "POST",
-          url: "https://music.163.com/api/v3/playlist/detail",
-          params: {
-            id,
-            n: this.limit_song,
-            s: 8
-          }
-        })
-      });
+      const requestObj_listDetail = eapiRequest2("/api/v3/playlist/detail", {
+        id,
+        n: this.limit_song,
+        s: 8
+      }, this.cookie);
       const { statusCode, body } = await requestObj_listDetail.promise;
       if (statusCode !== 200 || body.code !== this.successCode) return this.getListDetail(id, page, ++tryNum);
       let limit = 1e3;
