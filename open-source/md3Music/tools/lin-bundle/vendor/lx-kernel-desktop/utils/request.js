@@ -66,17 +66,43 @@ function normalizeError(err) {
 }
 
 async function fetchData(url, method, opts, callback) {
-  const { headers = {}, format = 'json', timeout = 15000, signal, body, ...rest } = opts
+  const { headers = {}, format = 'json', timeout = 15000, signal, body, form, qs, ...rest } = opts
   const h = await buildHeaders(url, headers)
+  let reqUrl = url
+  if (qs && typeof qs === 'object') {
+    const sp = new URLSearchParams()
+    Object.keys(qs).forEach((k) => { if (qs[k] != null) sp.append(k, String(qs[k])) })
+    const s = sp.toString()
+    if (s) reqUrl += (reqUrl.includes('?') ? '&' : '?') + s
+  }
   const init = { method: String(method || 'get').toUpperCase(), headers: h, redirect: 'follow' }
-  if (body != null) init.body = typeof body === 'string' ? body : JSON.stringify(body)
+  // [XY] v0.2.2：上游 needle 的 options.form 会以 x-www-form-urlencoded 发送；
+  // 本 shim 之前只处理 body，导致 tx 评论等 POST 表单接口必然失败。
+  if (form != null) {
+    let formBody = ''
+    if (typeof form === 'string') {
+      formBody = form
+    } else if (form instanceof URLSearchParams) {
+      formBody = form.toString()
+    } else if (typeof form === 'object') {
+      const sp = new URLSearchParams()
+      Object.keys(form).forEach((k) => { if (form[k] != null) sp.append(k, String(form[k])) })
+      formBody = sp.toString()
+    }
+    init.body = formBody
+    if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) {
+      h['content-type'] = 'application/x-www-form-urlencoded'
+    }
+  } else if (body != null) {
+    init.body = typeof body === 'string' ? body : JSON.stringify(body)
+  }
   // 超时与外部取消合并
   const signals = []
   if (signal) signals.push(signal)
   if (timeout > 0) signals.push(AbortSignal.timeout(timeout))
   if (signals.length) init.signal = signals.length === 1 ? signals[0] : AbortSignal.any(signals)
   try {
-    const res = await fetch(url, init)
+    const res = await fetch(reqUrl, init)
     const raw = Buffer.from(await res.arrayBuffer())
     const text = raw.toString('utf8')
     let parsed = text

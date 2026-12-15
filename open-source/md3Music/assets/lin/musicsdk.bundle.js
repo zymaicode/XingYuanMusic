@@ -293,9 +293,12 @@ var __linMusicSdk = (() => {
   // entry.js
   var entry_exports = {};
   __export(entry_exports, {
+    getComment: () => getComment,
+    getHotComment: () => getHotComment,
     getLyric: () => getLyric,
     getPic: () => getPic,
     getPlaylist: () => getPlaylist,
+    getReplyComment: () => getReplyComment,
     search: () => search,
     searchPlaylists: () => searchPlaylists,
     sources: () => sources2
@@ -429,16 +432,44 @@ var __linMusicSdk = (() => {
     return err;
   }
   async function fetchData(url, method, opts, callback) {
-    const { headers: headers2 = {}, format = "json", timeout = 15e3, signal, body, ...rest } = opts;
+    const { headers: headers2 = {}, format = "json", timeout = 15e3, signal, body, form, qs, ...rest } = opts;
     const h = await buildHeaders(url, headers2);
+    let reqUrl = url;
+    if (qs && typeof qs === "object") {
+      const sp = new URLSearchParams();
+      Object.keys(qs).forEach((k) => {
+        if (qs[k] != null) sp.append(k, String(qs[k]));
+      });
+      const s = sp.toString();
+      if (s) reqUrl += (reqUrl.includes("?") ? "&" : "?") + s;
+    }
     const init = { method: String(method || "get").toUpperCase(), headers: h, redirect: "follow" };
-    if (body != null) init.body = typeof body === "string" ? body : JSON.stringify(body);
+    if (form != null) {
+      let formBody = "";
+      if (typeof form === "string") {
+        formBody = form;
+      } else if (form instanceof URLSearchParams) {
+        formBody = form.toString();
+      } else if (typeof form === "object") {
+        const sp = new URLSearchParams();
+        Object.keys(form).forEach((k) => {
+          if (form[k] != null) sp.append(k, String(form[k]));
+        });
+        formBody = sp.toString();
+      }
+      init.body = formBody;
+      if (!Object.keys(h).some((k) => k.toLowerCase() === "content-type")) {
+        h["content-type"] = "application/x-www-form-urlencoded";
+      }
+    } else if (body != null) {
+      init.body = typeof body === "string" ? body : JSON.stringify(body);
+    }
     const signals = [];
     if (signal) signals.push(signal);
     if (timeout > 0) signals.push(AbortSignal.timeout(timeout));
     if (signals.length) init.signal = signals.length === 1 ? signals[0] : AbortSignal.any(signals);
     try {
-      const res = await fetch(url, init);
+      const res = await fetch(reqUrl, init);
       const raw = Buffer.from(await res.arrayBuffer());
       const text = raw.toString("utf8");
       let parsed = text;
@@ -8429,6 +8460,32 @@ ${result.lyric}`;
     if (requestObj && typeof requestObj.then === "function") return await requestObj;
     if (requestObj && requestObj.promise) return await requestObj.promise;
     return requestObj;
+  }
+  function unwrapWaitable(requestObj) {
+    if (requestObj && typeof requestObj.then === "function") return requestObj;
+    if (requestObj && requestObj.promise) return requestObj.promise;
+    return Promise.resolve(requestObj);
+  }
+  async function getComment(platform, songInfo, page = 1, limit = 20) {
+    const s = platformOf(platform);
+    if (!s || !s.comment || typeof s.comment.getComment !== "function") {
+      throw new Error("getComment not supported: " + platform);
+    }
+    return await unwrapWaitable(s.comment.getComment(songInfo, page, limit));
+  }
+  async function getHotComment(platform, songInfo, page = 1, limit = 20) {
+    const s = platformOf(platform);
+    if (!s || !s.comment || typeof s.comment.getHotComment !== "function") {
+      throw new Error("getHotComment not supported: " + platform);
+    }
+    return await unwrapWaitable(s.comment.getHotComment(songInfo, page, limit));
+  }
+  async function getReplyComment(platform, songInfo, replyId, page = 1, limit = 100) {
+    const s = platformOf(platform);
+    if (!s || !s.comment || typeof s.comment.getReplyComment !== "function") {
+      throw new Error("getReplyComment not supported: " + platform);
+    }
+    return await unwrapWaitable(s.comment.getReplyComment(songInfo, replyId, page, limit));
   }
   return __toCommonJS(entry_exports);
 })();

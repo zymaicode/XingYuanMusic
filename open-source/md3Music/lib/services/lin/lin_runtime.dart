@@ -455,6 +455,54 @@ class LinRuntime {
             jsonEncode(musicInfo) + ', __CALLID__)',
       );
 
+  /// [XY] v0.2.2：落雪内核评论读取。
+  ///
+  /// 对应 musicSdk[platform].comment.getComment / getHotComment / getReplyComment。
+  /// 平台来源：Song.sourceTag（lin:<platform>:<platform>）或酷狗默认 kg。
+  Future<Map<String, dynamic>> getComment(
+    String platform,
+    Map<String, dynamic> musicInfo, {
+    int page = 1,
+    int limit = 20,
+  }) =>
+      _call(
+        '__linComment(' +
+            jsonEncode(platform) + ', ' +
+            jsonEncode(musicInfo) + ', ' +
+            page.toString() + ', ' +
+            limit.toString() + ', __CALLID__)',
+      );
+
+  Future<Map<String, dynamic>> getHotComment(
+    String platform,
+    Map<String, dynamic> musicInfo, {
+    int page = 1,
+    int limit = 20,
+  }) =>
+      _call(
+        '__linHotComment(' +
+            jsonEncode(platform) + ', ' +
+            jsonEncode(musicInfo) + ', ' +
+            page.toString() + ', ' +
+            limit.toString() + ', __CALLID__)',
+      );
+
+  Future<Map<String, dynamic>> getReplyComment(
+    String platform,
+    Map<String, dynamic> musicInfo,
+    String replyId, {
+    int page = 1,
+    int limit = 100,
+  }) =>
+      _call(
+        '__linReplyComment(' +
+            jsonEncode(platform) + ', ' +
+            jsonEncode(musicInfo) + ', ' +
+            jsonEncode(replyId) + ', ' +
+            page.toString() + ', ' +
+            limit.toString() + ', __CALLID__)',
+      );
+
   Future<void> dispose() async {
     _controller = null;
     _ready = false;

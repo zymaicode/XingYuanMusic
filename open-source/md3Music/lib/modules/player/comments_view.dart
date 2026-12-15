@@ -28,6 +28,7 @@ import '../../providers/song_match_provider.dart';
 import '../../services/kugou_api/comment_thread.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
 import '../../services/kugou_api/kugou_models.dart';
+import '../../services/lin/lin_comment_service.dart';
 import 'comment_sort_filter_bar.dart';
 
 /// 统一的评论面板入口。
@@ -174,6 +175,10 @@ class _CommentsViewState extends State<CommentsView> {
   /// 评论区 id，「最热」接口必需，只能从 /comment/music 的响应里取。
   String _childrenId = '';
 
+  /// [XY] v0.2.2：当前数据是否来自落雪内核（包括酷狗接口失败后的兜底）。
+  /// 后续分页/楼层回复必须沿用同一数据源。
+  bool _linData = false;
+
   /// 当前回复目标（非空即输入框处于回复模式）。
   /// 同时表达「楼层根评论」（tid）与「被回复的那条回复」（pid，楼中楼）。
   CommentReplyTarget? _replyTarget;
@@ -277,6 +282,24 @@ class _CommentsViewState extends State<CommentsView> {
   String? get _effectiveAlbumAudioId =>
       _resolvedAlbumAudioId ?? widget.albumAudioId;
 
+  /// [XY] v0.2.2：落雪来源的歌曲走落雪 musicSdk 评论接口。
+  ///
+  /// 落雪搜索结果 / 落雪歌单里的歌曲 sourceTag = lin:<platform>:<platform>，
+  /// 其 songmid/hash 属于对应平台（kw/wy/tx/kg/mg）；用酷狗 /comment/music
+  /// 按 mixsongid 查不到，表现为「暂无评论/加载失败」。故这类歌曲改用
+  /// 落雪内核自带的 comment 模块；酷狗官方歌曲仍走原接口。
+  bool get _useLinComments {
+    final tag = widget.song?.sourceTag ?? '';
+    return tag.startsWith('lin:');
+  }
+
+  ({String platform, Map<String, dynamic> info}) get _linSource =>
+      LinCommentService.resolveSource(
+        song: widget.song,
+        effectiveHash: _effectiveHash,
+        effectiveAlbumAudioId: _effectiveAlbumAudioId,
+      );
+
   /// 本地/云盘歌曲是否未匹配在线歌曲（空态提示文案用）。
   bool get _isUnmatchedLocal =>
       (widget.songHash.startsWith('local_') ||
@@ -332,6 +355,7 @@ class _CommentsViewState extends State<CommentsView> {
     if (oldWidget.songHash != widget.songHash) {
       _resolveLocalMatch();
       _childrenId = '';
+      _linData = false;
       _toplikedList.clear();
       _toplikedPage = 1;
       _toplikedHasMore = true;
@@ -357,6 +381,11 @@ class _CommentsViewState extends State<CommentsView> {
   Future<void> _fetchComments({bool silent = false}) async {
     if (_effectiveHash.isEmpty) return;
 
+    if (_useLinComments) {
+      await _fetchLinComments(silent: silent);
+      return;
+    }
+
     if (!silent) {
       setState(() {
         _isLoading = true;
@@ -371,12 +400,22 @@ class _CommentsViewState extends State<CommentsView> {
       page: 1,
     );
 
+    // [XY] v0.2.2：酷狗评论接口失败 / 返回空结果时，兜底走落雪 kg 评论
+    // （kernel 的 kg 评论只需 hash，不依赖酷狗账号云端）。
+    if (result == null ||
+        (result.comments.isEmpty && result.hotComments.isEmpty)) {
+      if (silent && result == null) return;
+      await _fetchLinComments(silent: silent);
+      return;
+    }
+
     // 静默刷新失败（拿不到数据）时保留现有列表，不切错误页
     if (silent && result == null) return;
 
     // 这一次 /comment/music 请求同时提供两样只有它才有的东西：歌手评论/精彩评论，
     // 以及「最热」接口必需的评论区 id。
     _childrenId = result?.childrenId ?? '';
+    _linData = false;
 
     if (mounted) {
       setState(() {
@@ -411,11 +450,76 @@ class _CommentsViewState extends State<CommentsView> {
     }
   }
 
+  /// [XY] v0.2.2：落雪来源歌曲的评论首屏加载。
+  ///
+  /// 同时拉「最新/全部」与「最热」两页（与酷狗路径同构），归一到 KugouComment 后
+  /// 直接复用现有排序/渲染逻辑；落雪不提供歌手评论栏，_hotComments 置空。
+  Future<void> _fetchLinComments({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
+    final src = _linSource;
+    final recent = await LinCommentService.instance.fetchComments(
+      platform: src.platform,
+      musicInfo: src.info,
+      page: 1,
+      limit: 20,
+    );
+    final hot = await LinCommentService.instance.fetchHotComments(
+      platform: src.platform,
+      musicInfo: src.info,
+      page: 1,
+      limit: 20,
+    );
+    if (silent && recent == null && hot == null) return;
+    if (!mounted) return;
+    final recentComments = recent?.comments ?? const <KugouComment>[];
+    final hotComments = hot?.comments ?? const <KugouComment>[];
+    // 默认排序是「最热」：若内核热门接口不可用但最新列表有数据，
+    // 用最新列表按热度排序顶上，避免首屏误显示空评论区。
+    final usedRecentAsHot = hotComments.isEmpty && recentComments.isNotEmpty;
+    setState(() {
+      _isLoading = false;
+      _linData = true;
+      _childrenId = '';
+      _hotComments = const [];
+      if (recent != null) {
+        _recentList
+          ..clear()
+          ..addAll(recentComments);
+        _recentPage = 1;
+        _recentHasMore = recent.hasMore;
+      } else {
+        _recentHasMore = false;
+      }
+      if (hotComments.isNotEmpty || usedRecentAsHot) {
+        _toplikedList
+          ..clear()
+          ..addAll(sortCommentsByHotness(
+            hotComments.isNotEmpty ? hotComments : recentComments,
+          ));
+        _toplikedPage = 1;
+        _toplikedHasMore = !usedRecentAsHot && (hot?.hasMore ?? false);
+      } else {
+        _toplikedHasMore = false;
+      }
+      _error = (recent == null && hot == null) ? '获取评论失败' : null;
+    });
+  }
+
   Future<void> _loadMore() async {
     if (_isLoadingMore || _isLoading) return;
     if (!_activeHasMore) return;
 
     setState(() => _isLoadingMore = true);
+
+    if (_useLinComments || _linData) {
+      await _loadMoreLin();
+      return;
+    }
 
     if (_sortMode == CommentSortMode.hottest) {
       final result = await KugouApiClient().getToplikedComments(
@@ -459,6 +563,47 @@ class _CommentsViewState extends State<CommentsView> {
     }
   }
 
+  Future<void> _loadMoreLin() async {
+    final src = _linSource;
+    if (_sortMode == CommentSortMode.hottest) {
+      final res = await LinCommentService.instance.fetchHotComments(
+        platform: src.platform,
+        musicInfo: src.info,
+        page: _toplikedPage + 1,
+        limit: 20,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoadingMore = false;
+        if (res != null && res.comments.isNotEmpty) {
+          _toplikedList.addAll(sortCommentsByHotness(res.comments));
+          _toplikedPage++;
+          _toplikedHasMore = res.hasMore;
+        } else {
+          _toplikedHasMore = false;
+        }
+      });
+      return;
+    }
+    final res = await LinCommentService.instance.fetchComments(
+      platform: src.platform,
+      musicInfo: src.info,
+      page: _recentPage + 1,
+      limit: 20,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isLoadingMore = false;
+      if (res != null && res.comments.isNotEmpty) {
+        _recentList.addAll(res.comments);
+        _recentPage++;
+        _recentHasMore = res.hasMore;
+      } else {
+        _recentHasMore = false;
+      }
+    });
+  }
+
   // ---- 长评论展开/收起 ----
 
   bool _needsTruncate(String content) {
@@ -498,6 +643,11 @@ class _CommentsViewState extends State<CommentsView> {
     }
 
     if (!silent) setState(() => state.loading = true);
+
+    if (_useLinComments || _linData) {
+      await _fetchLinFloorReplies(comment, state, reset: reset, silent: silent);
+      return;
+    }
 
     final specialId = comment.specialId ?? '';
     final tid = comment.tid ?? comment.id;
@@ -539,6 +689,60 @@ class _CommentsViewState extends State<CommentsView> {
         state.message = '楼层评论暂不可用';
         state.hasMore = false;
       }
+    } catch (_) {
+      state.message = '加载失败，点击重试';
+    } finally {
+      state.initialized = true;
+      if (mounted) {
+        if (!silent) setState(() => state.loading = false);
+      }
+    }
+  }
+
+  /// [XY] v0.2.2：落雪来源歌曲的楼层回复。
+  ///
+  /// 1) 评论自带 inlineReplies（部分平台一次带回）→ 直接使用；
+  /// 2) 没有内嵌回复时调用内核 getReplyComment（kg/mg 实现）;
+  /// 3) 平台未提供 getReplyComment → 显示「楼层评论暂不可用」。
+  Future<void> _fetchLinFloorReplies(
+    KugouComment comment,
+    _FloorState state, {
+    required bool reset,
+    required bool silent,
+  }) async {
+    try {
+      final src = _linSource;
+      // kg/mg 内核提供 getReplyComment，优先分页拉全；
+      // kw/wy/tx 没有该实现，只能用评论对象自带的 inlineReplies。
+      if (src.platform == 'kg' || src.platform == 'mg') {
+        final res = await LinCommentService.instance.fetchReplies(
+          platform: src.platform,
+          musicInfo: src.info,
+          replyId: comment.tid ?? comment.id,
+          page: state.page,
+          limit: _floorPageSize,
+        );
+        if (res != null) {
+          state.replies = reset ? res.comments : [...state.replies, ...res.comments];
+          if (res.total > 0) state.total = res.total;
+          state.hasMore = res.comments.length >= _floorPageSize &&
+              (state.total <= 0 || state.replies.length < state.total);
+          if (state.hasMore) state.page++;
+          if (state.replies.isEmpty) state.message = '暂无回复';
+          return;
+        }
+      }
+      if (comment.inlineReplies.isNotEmpty) {
+        state.replies = reset
+            ? List<KugouComment>.from(comment.inlineReplies)
+            : [...state.replies, ...comment.inlineReplies];
+        state.total = state.replies.length;
+        state.hasMore = false;
+        if (state.replies.isEmpty) state.message = '暂无回复';
+        return;
+      }
+      state.message = '楼层评论暂不可用';
+      state.hasMore = false;
     } catch (_) {
       state.message = '加载失败，点击重试';
     } finally {

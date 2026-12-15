@@ -60,3 +60,36 @@ export async function getLyric(platform, songInfo) {
   if (requestObj && requestObj.promise) return await requestObj.promise;
   return requestObj;
 }
+
+// [XY] v0.2.2：评论读取（musicSdk[platform].comment）。
+// 落雪内核已实现 kg/kw/tx/wy/mg 的评论接口，直接走各平台公开接口，
+// 不依赖酷狗账号云端的 /comment/music 代理。
+function unwrapWaitable(requestObj) {
+  if (requestObj && typeof requestObj.then === 'function') return requestObj;
+  if (requestObj && requestObj.promise) return requestObj.promise;
+  return Promise.resolve(requestObj);
+}
+
+export async function getComment(platform, songInfo, page = 1, limit = 20) {
+  const s = platformOf(platform);
+  if (!s || !s.comment || typeof s.comment.getComment !== 'function') {
+    throw new Error('getComment not supported: ' + platform);
+  }
+  return await unwrapWaitable(s.comment.getComment(songInfo, page, limit));
+}
+
+export async function getHotComment(platform, songInfo, page = 1, limit = 20) {
+  const s = platformOf(platform);
+  if (!s || !s.comment || typeof s.comment.getHotComment !== 'function') {
+    throw new Error('getHotComment not supported: ' + platform);
+  }
+  return await unwrapWaitable(s.comment.getHotComment(songInfo, page, limit));
+}
+
+export async function getReplyComment(platform, songInfo, replyId, page = 1, limit = 100) {
+  const s = platformOf(platform);
+  if (!s || !s.comment || typeof s.comment.getReplyComment !== 'function') {
+    throw new Error('getReplyComment not supported: ' + platform);
+  }
+  return await unwrapWaitable(s.comment.getReplyComment(songInfo, replyId, page, limit));
+}

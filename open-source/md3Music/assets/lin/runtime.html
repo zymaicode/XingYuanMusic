@@ -487,6 +487,32 @@
     });
   };
 
+  // [XY] v0.2.2：落雪 musicSdk 评论读取（新评论 / 最热评论 / 楼层回复）。
+  function linCommentCall(method, platform, songInfo, page, limit, extraArgs, callId) {
+    var sdk = window.__linMusicSdk;
+    if (!sdk || typeof sdk[method] !== 'function') {
+      reply(callId, JSON.stringify({ ok: false, error: method + ' unavailable' }));
+      return;
+    }
+    var args = [platform, songInfo];
+    if (extraArgs && extraArgs.length) args = args.concat(extraArgs);
+    args.push(page, limit);
+    Promise.resolve(sdk[method].apply(sdk, args)).then(function (res) {
+      reply(callId, JSON.stringify({ ok: true, data: res }));
+    }).catch(function (err) {
+      reply(callId, JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }));
+    });
+  }
+  window.__linComment = function (platform, songInfo, page, limit, callId) {
+    linCommentCall('getComment', platform, songInfo, page, limit, null, callId);
+  };
+  window.__linHotComment = function (platform, songInfo, page, limit, callId) {
+    linCommentCall('getHotComment', platform, songInfo, page, limit, null, callId);
+  };
+  window.__linReplyComment = function (platform, songInfo, replyId, page, limit, callId) {
+    linCommentCall('getReplyComment', platform, songInfo, page, limit, [replyId], callId);
+  };
+
   // [Luolin] 歌单搜索：调 bundle 各平台 songList.search（返回 {list,total,source}）。
   window.__linPlaylistSearch = function (platform, keyword, page, limit, callId) {
     var sdk = window.__linMusicSdk;

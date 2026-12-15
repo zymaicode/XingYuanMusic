@@ -1252,6 +1252,10 @@ class KugouComment {
   /// 评论附带图片（可能多张）。
   final List<CommentImage> images;
 
+  /// [XY] v0.2.2：落雪内核评论自带的内嵌回复（不经过酷狗楼层接口）。
+  /// 酷狗官方接口的评论该字段为空，行为不变。
+  final List<KugouComment> inlineReplies;
+
   const KugouComment({
     required this.id,
     required this.username,
@@ -1269,6 +1273,7 @@ class KugouComment {
     this.mixSongId,
     this.userId,
     this.images = const [],
+    this.inlineReplies = const [],
   });
 
   factory KugouComment.fromJson(

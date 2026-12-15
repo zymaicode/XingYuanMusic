@@ -20,15 +20,22 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const lin = join(here, '../../open-source/md3Music/assets/lin')
 const bundle = readFileSync(join(lin, 'musicsdk.bundle.js'), 'utf8')
+const runtime = readFileSync(join(lin, 'runtime.html'), 'utf8')
 
 const checks = []
 
 // 1. 关键导出必须在 bundle 里
-const requiredExports = ['getLyric', 'getPic', 'getPlaylist', 'search', 'searchPlaylists', 'sources']
+const requiredExports = ['getLyric', 'getPic', 'getPlaylist', 'search', 'searchPlaylists', 'getComment', 'getHotComment', 'getReplyComment', 'sources']
 for (const name of requiredExports) {
   const ok = bundle.includes(name + ': () => ' + name)
   checks.push([ok, '导出 ' + name])
 }
+
+// 1b. [XY] v0.2.2 评论桥接函数必须在 runtime.html 里
+checks.push([
+  ['__linComment', '__linHotComment', '__linReplyComment'].every((n) => runtime.includes(n)),
+  'runtime 评论桥接函数（新/热/楼中楼）',
+])
 
 // 2. KRC 解码必须是真实实现，不能是 throw 占位
 const placeholder = bundle.includes('歌词解码尚未移植') || bundle.includes('\\u6B4C\\u8BCD\\u89E3\\u7801\\u5C1A\\u672A\\u79FB\\u690D')
