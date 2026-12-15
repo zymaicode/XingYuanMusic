@@ -149,6 +149,7 @@ class LinSourceHealth {
     lastOkAt = DateTime.now();
     openUntil = null;
     _pushHistory();
+    LuolinSourceService.healthRevision.value++;
   }
 
   /// [XY] v0.1.55：[src] 是`scriptId`（可选，仅用于日志）。
@@ -161,6 +162,7 @@ class LinSourceHealth {
     consecutiveFails++;
     lastFailAt = DateTime.now();
     _pushHistory();
+    LuolinSourceService.healthRevision.value++;
     if (consecutiveFails >= _threshold) {
       openUntil = DateTime.now().add(_cooldown);
       // [XY] v0.1.49：**熔断开启**是最该被记录的状态变更 —— 一个源被判死之后，
@@ -211,6 +213,11 @@ class LinHealthSnapshot {
 class LuolinSourceService {
   LuolinSourceService._();
   static final LuolinSourceService instance = LuolinSourceService._();
+
+  /// [XY] v0.2.3：健康度变更通知。
+  /// 音源页监听它实时刷新；没有它时，后台巡检推进期间页面会一直显示
+  /// 「前 10 个组合」的半成品健康分，看起来像整体评分很低。
+  static final ValueNotifier<int> healthRevision = ValueNotifier<int>(0);
 
   /// scriptId -> 声明的能力 { platform: {actions, qualitys} }
   final Map<String, Map<String, dynamic>> _caps = {};

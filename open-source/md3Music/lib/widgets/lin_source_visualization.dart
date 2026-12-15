@@ -14,43 +14,170 @@ class LinHealthGauge extends StatelessWidget {
   final String label;
   final String grade;
   final bool hasData; // 无数据时用中性色，不制造焦虑
-  const LinHealthGauge({super.key, required this.score, required this.label, required this.grade, this.hasData = true});
 
-  @override Widget build(BuildContext context) {
+  /// [XY] v0.2.3：探测是否已覆盖当前启用的全部源×平台。
+  /// 巡检是逐组合推进的，未完成时只显示「探测中」，不展示半成品低分。
+  final bool complete;
+  final int online;
+  final int combos;
+  final int probed;
+  final int available;
+
+  /// 最近真实播放取链的成功率；与源池巡检分开显示，避免「能播却 19 分」的误解。
+  final double? playbackRate;
+  final int playbackSamples;
+
+  const LinHealthGauge({
+    super.key,
+    required this.score,
+    required this.label,
+    required this.grade,
+    this.hasData = true,
+    this.complete = true,
+    this.online = 0,
+    this.combos = 0,
+    this.probed = 0,
+    this.available = 0,
+    this.playbackRate,
+    this.playbackSamples = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final color = !hasData ? cs.primary
-        : score >= 80 ? Colors.teal.shade700 : score >= 60 ? Colors.amber.shade700 : cs.error;
+    final showScore = hasData && complete;
+    final color = !showScore
+        ? cs.primary
+        : score >= 80
+        ? Colors.teal.shade700
+        : score >= 60
+        ? Colors.amber.shade700
+        : cs.error;
+    final coverage = hasData
+        ? '已探测 $probed/$combos · $available 个可用'
+        : '等待首次探测数据';
+    final playLine = playbackRate != null && playbackSamples > 0
+        ? '近 $playbackSamples 次播放成功率 ${(playbackRate! * 100).round()}%'
+        : null;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [cs.surface, cs.surfaceContainerHighest.withValues(alpha: .30)]),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [cs.surface, cs.surfaceContainerHighest.withValues(alpha: .30)],
+        ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: cs.outlineVariant.withValues(alpha: .45)),
       ),
-      child: Row(children: [
-        SizedBox(width: 100, height: 100, child: Stack(alignment: Alignment.center, children: [
-          CustomPaint(painter: _GaugePainter(hasData ? score / 100 : 0, color, cs.surfaceContainerHighest)),
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(hasData ? score.round().toString() : '—',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
-            Text(label, style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant)),
-          ]),
-        ])),
-        const SizedBox(width: 18),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(9)),
-            child: Text(grade, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color))),
-          const SizedBox(height: 8),
-          const Text('落雪源状态', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 5),
-          Text(hasData ? '2 源在线 · 10 个源×平台' : '等待首次探测数据',
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-          const SizedBox(height: 3),
-          Text('调度器每 15 分钟自动巡检', style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant)),
-        ])),
-      ]),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 100,
+            height: 100,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  painter: _GaugePainter(
+                    showScore ? score / 100 : 0,
+                    color,
+                    cs.surfaceContainerHighest,
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      showScore ? score.round().toString() : '—',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
+                    ),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    grade,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  '落雪源状态',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '$online 源在线 · $combos 个源×平台',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  coverage,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                if (playLine != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    playLine,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 3),
+                Text(
+                  '调度器每 15 分钟自动巡检',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

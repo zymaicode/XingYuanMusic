@@ -116,7 +116,19 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   @override
   void initState() {
     super.initState();
+    LuolinSourceService.healthRevision.addListener(_onHealthRevision);
     _load();
+  }
+
+  /// [XY] v0.2.3：后台巡检/取链更新健康度后立即刷新可视化。
+  void _onHealthRevision() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    LuolinSourceService.healthRevision.removeListener(_onHealthRevision);
+    super.dispose();
   }
 
   Future<Directory> _importDir() async {
@@ -1092,28 +1104,49 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
 
   List<Widget> _buildVisualization(BuildContext context, dynamic svc) {
     final cs = Theme.of(context).colorScheme;
-    final health = (svc.healthSnapshot() as List<LinHealthSnapshot>);
+    final healthAll = (svc.healthSnapshot() as List<LinHealthSnapshot>);
     final pool = CandidatePool.instance.snapshot();
     final healthByKey = {
-      for (final h in health) h.scriptId + '|' + h.platform: h,
+      for (final h in healthAll) h.scriptId + '|' + h.platform: h,
     };
-    // 声明的全部源×平台（不只探测到的）
+    // 全部已加载源（列表展示用，含已禁用源）
     final declared = svc.loadedScripts as Map<String, Map<String, dynamic>>;
-    // 健康分：只统计已探测的组合，避免未探测/单源失败拉出误导分
+    final activeIds = svc.enabledScripts as Set<String>;
+    // [XY] v0.2.3：健康分只统计「当前启用」的源×平台。
+    // 之前把已禁用源的旧失败也平均进来，用户关掉坏源后分数仍不回升。
+    final activeDeclared = <String, Map<String, dynamic>>{
+      for (final e in declared.entries)
+        if (activeIds.contains(e.key)) e.key: e.value,
+    };
+    final health = healthAll
+        .where(
+          (h) =>
+              activeIds.contains(h.scriptId) &&
+              (declared[h.scriptId]?.containsKey(h.platform) ?? false),
+        )
+        .toList();
+    // 健康分：只统计已探测的组合，避免未探测组合被当成 0 分。
+    // 但在巡检尚未覆盖全部组合时，页面会把它标成「探测中」，不显示半成品分数。
     final probed = health.where((h) => h.totalOk + h.totalFail > 0).toList();
     final avg = probed.isEmpty
         ? 0.0
         : probed.map((h) => h.successRate).reduce((a, b) => a + b) /
               probed.length;
     final score = avg * 100;
+    final combos = activeDeclared.values.fold<int>(
+      0,
+      (n, caps) => n + caps.length,
+    );
+    final coverageComplete = combos > 0 && probed.length >= combos;
     final grade = probed.isEmpty
         ? '● 暂无数据'
+        : !coverageComplete
+        ? '● 探测中'
         : score >= 80
         ? '● 运行良好'
         : score >= 60
         ? '● 基本可用'
         : '● 需关注';
-    final combos = declared.values.fold<int>(0, (n, caps) => n + caps.length);
     // [Luolin] 步3 导入引导：把「源不够用」变成可操作的自救出口，而不是只显示红字。
     final okCombos = health
         .where(
@@ -1123,20 +1156,23 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
               h.successRate >= 0.6,
         )
         .length;
-    final totalCombos = combos;
-    final needHelp = LinSourceGuidance.needed(
+    // [XY] v0.2.3：巡检未完成时不弹「当前可用音源不足」。
+    // 旧逻辑拿「已探测的 3 个可用」比「声明的 29 个组合」，会把探测中的正常状态误报成短缺。
+    final guidanceNeeded = LinSourceGuidance.needed(
       okCombos: okCombos,
-      totalCombos: totalCombos,
+      totalCombos: combos,
       probedEmpty: probed.isEmpty,
     );
+    final needHelp = guidanceNeeded && (probed.isEmpty || coverageComplete);
     final guidance = needHelp
         ? _buildGuidanceCard(
             cs,
             okCombos: okCombos,
-            totalCombos: totalCombos,
+            totalCombos: combos,
             probedEmpty: probed.isEmpty,
           )
         : null;
+    final metrics = LinMetrics.instance.snapshot();
     return [
       if (guidance != null) guidance,
       Padding(
@@ -1180,12 +1216,19 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
           label: '健康分',
           grade: grade,
           hasData: probed.isNotEmpty,
+          complete: coverageComplete,
+          online: activeIds.length,
+          combos: combos,
+          probed: probed.length,
+          available: okCombos,
+          playbackRate: metrics.isEmpty ? null : metrics.okRate,
+          playbackSamples: metrics.sampleCount,
         ),
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: LinHealthStats(
-          online: svc.enabledScripts.length,
+          online: activeIds.length,
           combos: combos,
           circuits: health.where((h) => h.isOpen).length,
           candidates: pool.entryCount,
@@ -1210,7 +1253,7 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
           ),
         ),
       ...declared.entries.map((e) {
-        final scriptHealth = health.where((h) => h.scriptId == e.key).toList();
+        final scriptHealth = healthAll.where((h) => h.scriptId == e.key).toList();
         // 该源的趋势：取历史最长的一条（探测多次的源）
         final trend = scriptHealth.fold<List<double>>(
           <double>[],
