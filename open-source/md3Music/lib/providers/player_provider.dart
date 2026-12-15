@@ -2447,20 +2447,38 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _restoreState() async {
     if (_stateRestored) return;
     _stateRestored = true;
+    final restoreSw = Stopwatch()..start();
     try {
       // 开关关闭：不恢复上次播放，并清除历史持久化数据，避免残留旧状态
       if (!_restoreMemoryEnabled) {
         await _stateRepo.clearState();
+        XyEvent.log('startup.restore', {
+          'ms': restoreSw.elapsedMilliseconds,
+          'ok': false,
+          'reason': 'memory_off',
+        });
         return;
       }
       final state = await _stateRepo.restoreState();
       _ensureNotDisposed();
-      if (state == null) return;
+      if (state == null) {
+        XyEvent.log('startup.restore', {
+          'ms': restoreSw.elapsedMilliseconds,
+          'ok': false,
+          'reason': 'no_state',
+        });
+        return;
+      }
 
       // 外部调用歌曲（localPath 指向私有缓存拷贝）文件可能已被清理：
       // 跳过恢复并清掉持久化状态，避免恢复出无法播放的「幽灵歌曲」
       if (shouldSkipRestoredSong(state.currentSong)) {
         await _stateRepo.clearState();
+        XyEvent.log('startup.restore', {
+          'ms': restoreSw.elapsedMilliseconds,
+          'ok': false,
+          'reason': 'missing_local',
+        });
         return;
       }
 
@@ -2520,12 +2538,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         play: false,
       );
       _ensureNotDisposed();
+      var prefetchCount = 0;
       if (result.succeeded) {
         _updatePosition(state.position);
         // [XY] v0.2.5：恢复当前歌曲后立刻预取后面 3 首，
         // 不让用户冷启动后点下一首时才重新走搜索+取链。
-        _prefetchNextSongs(_currentIndex);
+        prefetchCount = _prefetchNextSongs(_currentIndex);
       }
+      XyEvent.log('startup.restore', {
+        'ms': restoreSw.elapsedMilliseconds,
+        'ok': result.succeeded,
+        'queue': _playlist.length,
+        'index': _currentIndex,
+        'prefetch': prefetchCount,
+        if (_currentSong != null) 'song': _shortSongId(_currentSong!.id),
+      });
       // 冷启动恢复完成即下发一次媒体通知元数据（含封面）。此前首次下发要等
       // playingStream/切歌事件，封面加载完全依赖当时的临时网络下载，在线封面
       // 偶发下载失败就空到下一次事件。与 restorePlaybackSnapshot 同式：恢复
@@ -2534,8 +2561,17 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       // 用户点播放触发 playingStream 再次推送时命中缓存秒显。
       _updateNotification();
       notifyListeners();
-    } catch (e) {}
+    } catch (e) {
+      XyEvent.log('startup.restore', {
+        'ms': restoreSw.elapsedMilliseconds,
+        'ok': false,
+        'err': e.runtimeType.toString(),
+      });
+    }
   }
+
+  /// 日志中的歌曲标识只保留前 8 位，避免把完整曲目 id 写入诊断日志。
+  String _shortSongId(String id) => id.length <= 8 ? id : id.substring(0, 8);
 
   /// 游标保存节流间隔：播放中每 5s 落盘一次播放位置，直接杀后台最多丢
   /// 5s 进度。原实现是 3s 防抖——positionStream 每 200ms 触发一次、每次
@@ -5121,8 +5157,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _fetchClimaxData();
   }
 
-  void _prefetchNextSongs(int startIndex) {
+  /// 预取队列后续歌曲。返回本次真正发起预取的歌曲数量（供冷启动埋点统计）。
+  int _prefetchNextSongs(int startIndex) {
     final prefetchCount = 3;
+    var scheduled = 0;
     for (
       int i = startIndex + 1;
       i < _playlist.length && i <= startIndex + prefetchCount;
@@ -5130,9 +5168,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     ) {
       final song = _playlist[i];
       if (song.isOnline && song.url == null) {
+        scheduled++;
         unawaited(_prefetchPlaylistSong(song, queueRevision: _queueRevision));
       }
     }
+    return scheduled;
   }
 
   Future<void> _prefetchPlaylistSong(
@@ -5160,9 +5200,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     ].join('|');
     if (!_prefetchRequestsInFlight.add(key)) return;
 
+    final prefetchSw = Stopwatch()..start();
+    var gotUrl = false;
+    var applied = false;
+    String? actualQuality;
+    String? errClass;
     try {
       String? url;
-      String? actualQuality;
       if (cloud) {
         url = await resolveCloudUrl(
           apiClient,
@@ -5177,6 +5221,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         actualQuality = result?.quality;
       }
       if (url == null || url.isEmpty || actualQuality == null) return;
+      gotUrl = true;
       if (_isDisposed ||
           !ticket.canCommit(
             currentQueueRevision: _queueRevision,
@@ -5189,7 +5234,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       // 只向仍属于这代队列、且身份字段完全一致的条目写回。重复曲目 ID
       // 可能对应不同专辑/版本，因此不能只用 id 命中。
-      var applied = false;
       for (var index = 0; index < _playlist.length; index++) {
         final candidate = _playlist[index];
         if (candidate.id != song.id ||
@@ -5205,10 +5249,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (applied && !cloud) {
         _prefetchedUrlQuality[song.id] = actualQuality;
       }
-    } catch (_) {
+    } catch (e) {
+      errClass = e.runtimeType.toString();
       // 预取属于优化路径：失败不改变当前播放错误或队列状态。
       debugPrint('[PlaylistPrefetch] request failed');
     } finally {
+      XyEvent.log('prefetch.song', {
+        'song': _shortSongId(song.id),
+        'src': cloud ? 'cloud' : 'queue',
+        'q': quality,
+        'ok': gotUrl,
+        'applied': applied,
+        'ms': prefetchSw.elapsedMilliseconds,
+        if (actualQuality != null) 'gotQ': actualQuality,
+        if (errClass != null) 'err': errClass,
+      });
       _prefetchRequestsInFlight.remove(key);
     }
   }

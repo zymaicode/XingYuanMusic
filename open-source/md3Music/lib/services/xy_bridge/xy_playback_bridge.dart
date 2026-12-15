@@ -215,6 +215,8 @@ class XyPlaybackBridge {
         'ms': readySw.elapsedMilliseconds,
         'sources': _loadedSources.length,
         'ok': _ready,
+        // [XY] v0.2.5：首次可用即放行，完整装载进度见 source.warm.end。
+        'stage': 'first_source',
       });
       return _ready;
     } catch (e) {

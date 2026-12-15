@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/services/xy_event.dart';
 import 'luolin_source_service.dart';
 // [Luolin] T-095 存活等级持久化：冷启动载入 + 事件驱动保存。
 import '../../data/db/lin_governance_db.dart';
@@ -113,6 +114,8 @@ class LuolinSourceBootstrap {
   Future<void> loadAllEnabled() async {
     if (_started) return;
     _started = true;
+    final warmSw = Stopwatch()..start();
+    var warmTargets = 0;
     try {
       // [Luolin] T-095 恢复存活等级 + 订阅迁移事件持久化。
       await LinGovernanceDb.instance.loadInto(LinAliveStateMachine.instance);
@@ -147,6 +150,8 @@ class LuolinSourceBootstrap {
       final imported = await _listImportedScripts();
 
       final all = [...builtin, ...imported].where((e) => !disabled.contains(e.key)).toList();
+      warmTargets = all.length;
+      XyEvent.log('source.warm.begin', {'targets': warmTargets});
       // [Luolin] 性能：源加载由串行改并发（分批2，避免WebView同时塞太多）。
       // 原串行4源累加2.6s，并发后≈最慢单源(841ms)。LinRuntime用callId支持并发。
       const batchSize = 2;
@@ -165,6 +170,11 @@ class LuolinSourceBootstrap {
             // 的超时直接计入首次播放等待（旧行为：helloworld 硬拖 8s）。
             if (!_ready.isCompleted) {
               _ready.complete();
+              XyEvent.log('source.warm.first', {
+                'src': id,
+                'ms': warmSw.elapsedMilliseconds,
+                'loaded': _loaded,
+              });
               debugPrint('[LinBoot] 首个源就绪：$id（放行取链）');
             }
           } catch (e) {
@@ -173,6 +183,12 @@ class LuolinSourceBootstrap {
           }
         }));
       }
+      XyEvent.log('source.warm.end', {
+        'ms': warmSw.elapsedMilliseconds,
+        'targets': warmTargets,
+        'loaded': _loaded,
+        'failed': _errors.length,
+      });
       debugPrint('[LinBoot] 完成：加载 $_loaded/${all.length} 个源，失败 ${_errors.length}');
 
       // [Luolin] 源已就绪，放行等待中的取链（修复冷启动队列恢复抢跑）
@@ -190,6 +206,13 @@ class LuolinSourceBootstrap {
       _startPeriodicRevalidate();
     } catch (e) {
       _errors.add('bootstrap: $e');
+      XyEvent.log('source.warm.end', {
+        'ms': warmSw.elapsedMilliseconds,
+        'targets': warmTargets,
+        'loaded': _loaded,
+        'failed': _errors.length,
+        'err': e.runtimeType.toString(),
+      });
       debugPrint('[LinBoot] bootstrap 异常: $e');
     } finally {
       // 无论成功/异常都放行，避免取链方永久 await
