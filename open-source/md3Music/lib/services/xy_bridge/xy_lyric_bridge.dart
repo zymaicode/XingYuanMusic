@@ -271,10 +271,13 @@ class XyLyricBridge {
         final platform = parts[2];
         final info = cand.linMusicInfo;
         if (info == null || info.isEmpty) continue;
+        // 歌词预热不是播放取链：不记源健康度、不写负反馈，避免把可用源熔断。
         final r = await LuolinSourceService.instance.resolve(
           platform: platform,
           musicInfo: info,
           quality: '128k',
+          chargeFailure: false,
+          chargeNegativeFeedback: false,
         );
         if (r.url == null || r.url!.isEmpty) continue;
         onLog?.call(
