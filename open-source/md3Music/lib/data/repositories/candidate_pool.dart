@@ -6,6 +6,8 @@
 // 评分对齐 TRD §7.1：标题+40 歌手+25 时长≤3s+20 专辑+10 不降质+5；≥80 静默/60~79 询问。
 // 铁律 10（可逆）：独立内存池（可重建、不同步，TRD §6），删除即回到原状。
 
+import 'package:flutter/foundation.dart';
+
 import '../models/song.dart';
 import '../../providers/song_match_provider.dart';
 
@@ -43,6 +45,10 @@ class CandidatePool {
   CandidatePool._();
   static final CandidatePool instance = CandidatePool._();
 
+  /// [XY] v0.2.4：候选池变更通知。
+  /// 音源页/治理页的「候选副本」和逐歌候选列表监听它，避免页面停在旧快照。
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
   // key = L1 身份（recordingId）；value = 该 Recording 的候选副本
   final Map<String, List<CandidateEntry>> _pool = <String, List<CandidateEntry>>{};
 
@@ -77,6 +83,7 @@ class CandidatePool {
             .compareTo(b.value.isEmpty ? 0 : b.value.first.addedAt.millisecondsSinceEpoch));
       for (final e in oldest.take(_pool.length - _maxRecordings)) { _pool.remove(e.key); removed++; }
     }
+    if (removed > 0) revision.value++;
     return removed;
   }
 
@@ -145,6 +152,7 @@ class CandidatePool {
     }
     list.add(CandidateEntry(cand, sc, DateTime.now()));
     list.sort((a, b) => b.score.compareTo(a.score));
+    revision.value++;
     return sc >= 80 ? CandidateVerdict.silent : CandidateVerdict.ask;
   }
 
@@ -157,7 +165,10 @@ class CandidatePool {
     return c.isEmpty ? null : c.first.song;
   }
 
-  void clear() => _pool.clear();
+  void clear() {
+    _pool.clear();
+    revision.value++;
+  }
   int get size => _pool.length;
 
   /// [Luolin] F-027 候选池全量只读快照（按最新加入时间降序）。

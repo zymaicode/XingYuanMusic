@@ -38,6 +38,9 @@ class LinDispatchScheduler {
   LinDispatchScheduler._();
   static final LinDispatchScheduler instance = LinDispatchScheduler._();
 
+  /// [XY] v0.2.4：调度历史变更通知，治理页不再只能手动刷新。
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
   static const _maxHistory = 30;
   final List<DispatchDecision> _history = <DispatchDecision>[];
   List<DispatchDecision> get history => List.unmodifiable(_history);
@@ -81,6 +84,7 @@ class LinDispatchScheduler {
         reason: '健康度优先' + (top.$2 < 50 ? '（候选普遍偏弱，仍择优尝试）' : ''),
       ));
       if (_history.length > _maxHistory) _history.removeRange(_maxHistory, _history.length);
+      revision.value++;
       // 调度决策埋点：一次取链的候选池全貌
       XyEvent.log('gov.rank', {
         'plat': platform,
@@ -106,5 +110,8 @@ class LinDispatchScheduler {
     return ranked;
   }
 
-  void clearHistory() => _history.clear();
+  void clearHistory() {
+    _history.clear();
+    revision.value++;
+  }
 }

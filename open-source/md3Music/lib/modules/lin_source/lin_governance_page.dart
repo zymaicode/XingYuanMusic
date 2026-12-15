@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/repositories/candidate_pool.dart';
 import '../../services/lin/luolin_source_service.dart';
+import '../../services/lin/luolin_source_bootstrap.dart';
 import '../../services/lin/lin_dispatch_scheduler.dart'; // [Luolin] 调度可视化
 
 class LinGovernancePage extends StatefulWidget {
@@ -16,6 +17,31 @@ class LinGovernancePage extends StatefulWidget {
 }
 
 class _LinGovernancePageState extends State<LinGovernancePage> {
+  /// [XY] v0.2.4：治理数据有变更就自动刷新；
+  /// 之前只有右上角刷新按钮，后台巡检/播放/搜索写池后页面会长期停在旧快照。
+  late final Listenable _liveSignals = Listenable.merge([
+    LuolinSourceService.healthRevision,
+    LuolinSourceService.configRevision,
+    CandidatePool.revision,
+    LinDispatchScheduler.revision,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _liveSignals.addListener(_onLiveSignal);
+  }
+
+  void _onLiveSignal() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _liveSignals.removeListener(_onLiveSignal);
+    super.dispose();
+  }
+
   void _refresh() => setState(() {});
 
   @override
@@ -25,6 +51,9 @@ class _LinGovernancePageState extends State<LinGovernancePage> {
     final svc = LuolinSourceService.instance;
     final scripts = svc.loadedScripts;
     final health = svc.healthSnapshot();
+    final activeHealth = health
+        .where((h) => svc.enabledScripts.contains(h.scriptId))
+        .toList();
     final pool = CandidatePool.instance.snapshot();
     final healthByScript = <String, List<LinHealthSnapshot>>{};
     for (final h in health) {
@@ -68,10 +97,11 @@ class _LinGovernancePageState extends State<LinGovernancePage> {
             cs,
             Icons.health_and_safety_outlined,
             '健康度',
-            health.length.toString() + ' 个 源×平台 组合（最差在前）',
+            '启用 ${activeHealth.length} 个组合 · 全部 ${health.length} 个（最差在前）',
           ),
-          // [Luolin] F-011 健康度统计
-          _buildHealthStats(cs, Theme.of(context).textTheme, health),
+          // [XY] v0.2.4：统计只看启用源，和音源页健康分口径一致；
+          // 禁用源的旧失败仍保留在下方明细里，但不影响总览。
+          _buildHealthStats(cs, Theme.of(context).textTheme, activeHealth),
           if (health.isEmpty) _empty(cs, '暂无取链记录，播放落雪歌曲后生成'),
           ...health.take(20).map((h) => _healthTile(cs, h)),
           const SizedBox(height: 8),
@@ -228,11 +258,14 @@ class _LinGovernancePageState extends State<LinGovernancePage> {
                 ),
                 Switch(
                   value: enabled,
-                  onChanged: (v) {
-                    if (v)
+                  onChanged: (v) async {
+                    // [XY] v0.2.4：运行时和持久化一起改，避免重启后被还原。
+                    if (v) {
                       svc.enableScript(id);
-                    else
+                    } else {
                       svc.disableScript(id);
+                    }
+                    await LuolinSourceBootstrap.setScriptEnabled(id, v);
                     _refresh();
                   },
                 ),

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+
 /// [XY] v0.1.10：取链耗时与成功率指标。
 ///
 /// ## 为什么需要
@@ -26,6 +28,10 @@ class LinMetrics {
   LinMetrics._();
   static final LinMetrics instance = LinMetrics._();
 
+  /// [XY] v0.2.4：播放成功率/耗时样本变更通知。
+  /// 音源页的「取链成功率」和健康仪表盘监听它，播放后不再等下一次健康巡检才刷新。
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
   static const int capacity = 200;
 
   /// 单次取链尝试。
@@ -47,6 +53,7 @@ class LinMetrics {
     // 环形：超出就丢最旧的（保留最近 capacity 条）
     final overflow = _samples.length - capacity;
     if (overflow > 0) _samples.removeRange(0, overflow);
+    revision.value++;
   }
 
   int get sampleCount => _samples.length;
@@ -80,7 +87,10 @@ class LinMetrics {
     );
   }
 
-  void reset() => _samples.clear();
+  void reset() {
+    _samples.clear();
+    revision.value++;
+  }
 
   static int _percentile(List<int> sortedAsc, double p) {
     if (sortedAsc.isEmpty) return 0;

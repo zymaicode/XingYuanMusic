@@ -113,21 +113,36 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   static const _kDisabled = 'luolin_source_disabled';
   static const _kBuiltinDir = 'assets/lin/sources/';
 
+  /// [XY] v0.2.4：健康度、候选池、播放指标任一更新都立即刷新可视化。
+  /// 以前只监听健康度：候选池/成功率要等下一次健康事件或页面重建才变，存在滞后。
+  late final Listenable _liveSignals = Listenable.merge([
+    LuolinSourceService.healthRevision,
+    LuolinSourceService.configRevision,
+    CandidatePool.revision,
+    LinMetrics.revision,
+  ]);
+
   @override
   void initState() {
     super.initState();
-    LuolinSourceService.healthRevision.addListener(_onHealthRevision);
+    _liveSignals.addListener(_onLiveSignals);
     _load();
   }
 
-  /// [XY] v0.2.3：后台巡检/取链更新健康度后立即刷新可视化。
-  void _onHealthRevision() {
+  void _onLiveSignals() {
+    // 治理页/其它入口启停源后，本页已加载能力的条目同步开关状态。
+    final svc = LuolinSourceService.instance;
+    for (final e in _entries) {
+      if (e.sources.isNotEmpty) {
+        e.enabled = svc.enabledScripts.contains(e.id);
+      }
+    }
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    LuolinSourceService.healthRevision.removeListener(_onHealthRevision);
+    _liveSignals.removeListener(_onLiveSignals);
     super.dispose();
   }
 
@@ -940,91 +955,121 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
     required int totalCombos,
     required bool probedEmpty,
   }) {
+    final tt = Theme.of(context).textTheme;
     final reason = LinSourceGuidance.reason(
       okCombos: okCombos,
       totalCombos: totalCombos,
       probedEmpty: probedEmpty,
     );
+    final actionStyle = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12),
+      ),
+      visualDensity: VisualDensity.compact,
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: cs.tertiaryContainer.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cs.outlineVariant.withValues(alpha: .6)),
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: cs.outlineVariant.withValues(alpha: .55)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.tips_and_updates_outlined,
-                  size: 18,
-                  color: cs.tertiary,
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: cs.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 21,
+                    color: cs.onTertiaryContainer,
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    '当前可用音源不足',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: cs.onTertiaryContainer,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '当前可用音源不足',
+                        style: tt.titleSmall?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        reason,
+                        style: tt.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             Text(
-              reason,
-              style: TextStyle(fontSize: 11, color: cs.onTertiaryContainer),
-            ),
-            const SizedBox(height: 4),
-            // [XY] v0.1.9：先给「能自动恢复」的动作，再给手动导入。
-            // 之前的文案只讲「可以导入」，而多数失效其实是上游更新了脚本 ——
-            // 拉一次最新版就能好，不必让用户自己去外面找。
-            Text(
-              '社区音源会随服务下线而失效，属正常现象。多数情况拉一次最新脚本即可恢复；'
-              '仍不可用时再导入新的音源文件。',
-              style: TextStyle(
-                fontSize: 11,
-                color: cs.onTertiaryContainer.withValues(alpha: .85),
+              '社区音源会随服务下线而失效。先尝试在线更新脚本；仍不可用时再导入新的音源。',
+              style: tt.bodySmall?.copyWith(
+                fontSize: 12,
+                height: 1.4,
+                color: cs.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton.icon(
+                FilledButton.tonalIcon(
+                  style: actionStyle,
                   onPressed: _updatingScripts
                       ? null
                       : () => unawaited(_updateBuiltinScripts()),
                   icon: const Icon(Icons.cloud_download_outlined, size: 18),
-                  label: const Text('在线更新脚本'),
+                  label: const Text('在线更新'),
                 ),
                 OutlinedButton.icon(
+                  style: actionStyle,
                   onPressed: _busy ? null : () => unawaited(_importFromFile()),
                   icon: const Icon(Icons.file_open_outlined, size: 18),
-                  label: const Text('导入音源文件'),
+                  label: const Text('导入文件'),
                 ),
                 OutlinedButton.icon(
+                  style: actionStyle,
                   onPressed: _busy ? null : () => unawaited(_importFromUrl()),
-                  icon: const Icon(Icons.link, size: 18),
+                  icon: const Icon(Icons.link_rounded, size: 18),
                   label: const Text('从链接导入'),
                 ),
                 if (!_probingAll)
                   TextButton.icon(
+                    style: actionStyle,
                     onPressed: () => unawaited(_runProbeAll()),
-                    icon: const Icon(Icons.radar_outlined, size: 18),
+                    icon: const Icon(Icons.radar_rounded, size: 18),
                     label: const Text('重新探测'),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
+            Divider(
+              height: 1,
+              color: cs.outlineVariant.withValues(alpha: .55),
+            ),
+            const SizedBox(height: 10),
             _resolveMetricsLine(cs),
           ],
         ),
@@ -1035,40 +1080,53 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
   /// [XY] v0.1.10：取链耗时与成功率一行摘要。
   ///
   /// 之前只有「可用/不可用」，用户体感里的「点了半天才响」完全不可量化，
-  /// 改优也就没有基线。这里给 P50/P90 与成功率，样本是最近 200 次真实播放取链
+  /// 改优也就没有基线。这里给 P50/P90 与成功率，样本是最近 200 次真实取链
   /// （不含搜索着色/体检这类观测性调用）。
   Widget _resolveMetricsLine(ColorScheme cs) {
     final m = LinMetrics.instance.snapshot();
-    if (m.isEmpty) {
-      return Text(
-        '取链耗时：暂无样本（播放一首歌后出现）',
-        style: TextStyle(
-          fontSize: 11,
-          color: cs.onTertiaryContainer.withValues(alpha: .8),
-        ),
-      );
-    }
     String fmt(int ms) => ms >= 1000
         ? (ms / 1000).toStringAsFixed(1) + 's'
         : ms.toString() + 'ms';
-    final slowest = m.slowest.isEmpty
-        ? ''
-        : ' · 最慢 ' + m.slowest.first.key + ' ' + fmt(m.slowest.first.value);
-    return Text(
-      '取链 P50 ' +
-          fmt(m.p50) +
-          ' · P90 ' +
-          fmt(m.p90) +
-          ' · 成功率 ' +
-          m.okRateLabel +
-          '（近 ' +
-          m.sampleCount.toString() +
-          ' 次）' +
-          slowest,
-      style: TextStyle(
-        fontSize: 11,
-        color: cs.onTertiaryContainer.withValues(alpha: .9),
-      ),
+    final text = m.isEmpty
+        ? '取链耗时：暂无样本（播放一首歌后出现）'
+        : '取链 P50 ' +
+              fmt(m.p50) +
+              ' · P90 ' +
+              fmt(m.p90) +
+              ' · 成功率 ' +
+              m.okRateLabel +
+              '（近 ' +
+              m.sampleCount.toString() +
+              ' 次）' +
+              (m.slowest.isEmpty
+                  ? ''
+                  : ' · 最慢 ' +
+                        m.slowest.first.key +
+                        ' ' +
+                        fmt(m.slowest.first.value));
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(
+            Icons.speed_rounded,
+            size: 14,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.35,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1175,42 +1233,34 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
     final metrics = LinMetrics.instance.snapshot();
     return [
       if (guidance != null) guidance,
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-        child: Row(
+      LinSectionHeader(
+        title: '落雪源健康度',
+        subtitle: '备用源池的可用性概览',
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              '落雪源健康度',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-            const Spacer(),
             if (_probingAll)
               Padding(
-                padding: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.only(right: 4),
                 child: Text(
                   _probePhase,
-                  style: TextStyle(fontSize: 10, color: cs.primary),
+                  style: TextStyle(fontSize: 11, color: cs.primary),
                 ),
               ),
-            SizedBox(
-              width: 32,
-              height: 32,
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                tooltip: '一键探测所有源与缓存',
-                icon: Icon(
-                  _probingAll ? Icons.hourglass_top : Icons.radar_outlined,
-                  size: 18,
-                  color: cs.primary,
-                ),
-                onPressed: _probingAll ? null : _runProbeAll,
+            IconButton(
+              tooltip: '一键探测所有源与缓存',
+              icon: Icon(
+                _probingAll ? Icons.hourglass_top_rounded : Icons.radar_rounded,
+                size: 20,
+                color: cs.primary,
               ),
+              onPressed: _probingAll ? null : _runProbeAll,
             ),
           ],
         ),
       ),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: LinHealthGauge(
           score: score,
           label: '健康分',
@@ -1235,12 +1285,9 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
           hasData: probed.isNotEmpty,
         ),
       ),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: Text(
-          '音源健康度（按源聚合·含趋势）',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-        ),
+      const LinSectionHeader(
+        title: '音源健康度',
+        subtitle: '按源聚合 · 含趋势',
       ),
       if (declared.isEmpty)
         const Padding(
@@ -1277,81 +1324,98 @@ class _LuolinSourcePoolPageState extends State<LuolinSourcePoolPage> {
         final name = e.key
             .replaceFirst('builtin:', '')
             .replaceFirst('import:', '');
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: cs.outlineVariant.withValues(alpha: .55),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 19,
-                        backgroundColor: cs.primaryContainer,
-                        child: Text(
-                          name.substring(0, 1).toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: cs.onPrimaryContainer,
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: cs.secondaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Center(
+                      child: Text(
+                        name.substring(0, 1).toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              e.value.keys.join(' · '),
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 2),
+                        Text(
+                          e.value.keys
+                              .map((k) => k.toUpperCase())
+                              .join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      Text(
-                        srcRate == null
-                            ? '—'
-                            : (srcRate * 100).round().toString() + '%',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                          color: srcColor,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 6),
-                  LinTrendSparkline(history: trend, color: srcColor),
-                  const SizedBox(height: 4),
-                  LinPlatformChips(
-                    declared: e.value.keys.toList(),
-                    health: {for (final h in scriptHealth) h.platform: h},
+                  const SizedBox(width: 8),
+                  Text(
+                    srcRate == null
+                        ? '—'
+                        : (srcRate * 100).round().toString() + '%',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: srcColor,
+                    ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 10),
+              LinTrendSparkline(history: trend, color: srcColor),
+              const SizedBox(height: 8),
+              LinPlatformChips(
+                declared: e.value.keys.toList(),
+                health: {for (final h in scriptHealth) h.platform: h},
+              ),
+            ],
           ),
         );
       }),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: Text(
-          '按歌曲划分的候选池',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-        ),
+      LinSectionHeader(
+        title: '按歌曲划分的候选池',
+        subtitle: pool.recordings.isEmpty
+            ? '搜索或播放后生成跨源副本'
+            : '${pool.recordingCount} 组 · ${pool.entryCount} 个候选副本',
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -1446,140 +1510,217 @@ class _SourceTile extends StatelessWidget {
     return t.toLowerCase().startsWith('v') ? t : 'v' + t;
   }
 
+  Widget _action(IconData icon, String tip, VoidCallback? onPressed) {
+    return IconButton(
+      tooltip: tip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      color: colors.onSurfaceVariant,
+      disabledColor: colors.onSurfaceVariant.withValues(alpha: 0.3),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasError = entry.error != null;
     final trustLabel = entry.isBuiltin ? '内置' : '导入';
+    final meta = <String>[
+      if (entry.author != '-' && entry.author.isNotEmpty) entry.author,
+      if (entry.version != '-') _verLabel(entry.version),
+      sizeText,
+    ].join(' · ');
+    final healthColor = healthText.contains('熔断')
+        ? colors.error
+        : colors.onSurfaceVariant;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SwitchListTile(
-          value: entry.enabled,
-          onChanged: onToggle,
-          title: Row(
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Flexible(
-                child: Text(
-                  entry.displayName,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  entry.isBuiltin
+                      ? Icons.cloud_outlined
+                      : Icons.extension_outlined,
+                  size: 20,
+                  color: colors.onSecondaryContainer,
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            entry.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 15,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.secondaryContainer,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            trustLabel,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 11,
+                              color: colors.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 11,
+                          color: colors.onSurfaceVariant.withValues(
+                            alpha: .85,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Switch(value: entry.enabled, onChanged: onToggle),
             ],
           ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Gap(AppSpacing.xs),
-              Row(
+          if (capText.isNotEmpty ||
+              healthText.isNotEmpty ||
+              entry.description.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 52, right: 6, top: 6),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
+                  if (capText.isNotEmpty)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            hasError
+                                ? Icons.error_outline_rounded
+                                : Icons.tune_rounded,
+                            size: 14,
+                            color: hasError
+                                ? colors.error
+                                : colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            capText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: hasError
+                                  ? colors.error
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      trustLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                  if (healthText.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        healthText,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: healthColor,
+                        ),
                       ),
                     ),
-                  ),
-                  const Gap(AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      capText,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: hasError
-                            ? colors.error
-                            : colors.onSurfaceVariant,
+                  if (entry.description.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        entry.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
-              if (healthText.isNotEmpty) ...[
-                const Gap(2),
-                Text(
-                  healthText,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(left: 36, top: 2),
+            child: Row(
+              children: [
+                const Spacer(),
+                _action(
+                  Icons.keyboard_arrow_up_rounded,
+                  '上移（提高权重）',
+                  canMoveUp ? onMoveUp : null,
+                ),
+                _action(
+                  Icons.keyboard_arrow_down_rounded,
+                  '下移（降低权重）',
+                  canMoveDown ? onMoveDown : null,
+                ),
+                _action(
+                  Icons.refresh_rounded,
+                  '更新（重新加载脚本）',
+                  onUpdate,
+                ),
+                _action(
+                  Icons.delete_outline_rounded,
+                  entry.isBuiltin ? '内置源不可删除' : '删除',
+                  entry.isBuiltin ? null : onRemove,
                 ),
               ],
-              if (entry.description.isNotEmpty) ...[
-                const Gap(2),
-                Text(
-                  entry.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const Gap(2),
-              Text(
-                (entry.author == '-' ? '' : '作者 ' + entry.author + ' · ') +
-                    (entry.version == '-'
-                        ? ''
-                        : _verLabel(entry.version) + ' · ') +
-                    sizeText,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        // 操作行：排序 / 更新 / 删除（R16② 要求）
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.md,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: '上移（提高权重）',
-                onPressed: canMoveUp ? onMoveUp : null,
-                icon: const Icon(Icons.keyboard_arrow_up),
-                visualDensity: VisualDensity.compact,
-              ),
-              IconButton(
-                tooltip: '下移（降低权重）',
-                onPressed: canMoveDown ? onMoveDown : null,
-                icon: const Icon(Icons.keyboard_arrow_down),
-                visualDensity: VisualDensity.compact,
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: '更新（重新加载脚本）',
-                onPressed: onUpdate,
-                icon: const Icon(Icons.refresh),
-                visualDensity: VisualDensity.compact,
-              ),
-              IconButton(
-                tooltip: entry.isBuiltin ? '内置源不可删除' : '删除',
-                onPressed: entry.isBuiltin ? null : onRemove,
-                icon: const Icon(Icons.delete_outline),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ),
-        Divider(height: 1, color: colors.outlineVariant.withValues(alpha: 0.5)),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -219,6 +219,10 @@ class LuolinSourceService {
   /// 「前 10 个组合」的半成品健康分，看起来像整体评分很低。
   static final ValueNotifier<int> healthRevision = ValueNotifier<int>(0);
 
+  /// [XY] v0.2.4：源启停/注册变更通知。
+  /// 音源页和治理页都监听，避免一个页面切了开关、另一个页面仍显示旧状态。
+  static final ValueNotifier<int> configRevision = ValueNotifier<int>(0);
+
   /// scriptId -> 声明的能力 { platform: {actions, qualitys} }
   final Map<String, Map<String, dynamic>> _caps = {};
 
@@ -268,11 +272,13 @@ class LuolinSourceService {
 
   void enableScript(String id) {
     enabledScripts.add(id);
+    configRevision.value++;
     debugPrint('[Lin] enableScript: $id (total=${enabledScripts.length})');
   }
 
   void disableScript(String id) {
     enabledScripts.remove(id);
+    configRevision.value++;
     debugPrint('[Lin] disableScript: $id (total=${enabledScripts.length})');
   }
 

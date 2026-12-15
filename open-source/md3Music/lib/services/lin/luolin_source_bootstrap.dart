@@ -27,7 +27,8 @@ class LuolinSourceBootstrap {
   static final LuolinSourceBootstrap instance = LuolinSourceBootstrap._();
 
   // 必须与 luolin_source_pool_page.dart 的常量一致，否则启停状态对不上。
-  static const _kDisabled = 'luolin_source_disabled';
+  static const String kDisabledPrefsKey = 'luolin_source_disabled';
+  static const _kDisabled = kDisabledPrefsKey;
   static const _kBuiltinDir = 'assets/lin/sources/';
 
   // [XY] v0.1.1：已知失效源的**默认禁用**列表（只禁用，不删数据 —— 红线 R-3）。
@@ -75,6 +76,20 @@ class LuolinSourceBootstrap {
     await prefs.setStringList(_kDisabled, defaults);
     debugPrint('[LinBoot] 首次运行：预置默认禁用源 $defaults');
     return defaults.toSet();
+  }
+
+  /// [XY] v0.2.4：治理页切换启停时同步写回本地配置。
+  /// 之前治理页只改运行时 enabledScripts，重启后会恢复原状态，且和音源页不一致。
+  static Future<void> setScriptEnabled(String scriptId, bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    final disabled = await resolveDisabled(prefs);
+    if (enabled) {
+      disabled.remove(scriptId);
+    } else {
+      disabled.add(scriptId);
+    }
+    final sorted = disabled.toList()..sort();
+    await prefs.setStringList(kDisabledPrefsKey, sorted);
   }
 
   bool _started = false;
