@@ -3594,6 +3594,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final result = await _resolveUrlByXy(
         song,
         qualityOverride: _audioQuality.value,
+        markFailure: false,
       );
       // 竞态保护：请求期间切歌则丢弃
       if (result != null &&
@@ -4107,6 +4108,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final result = await _resolveUrlByXy(
         song,
         qualityOverride: _audioQuality.value,
+        markFailure: false,
       );
       if (result == null || result.url.isEmpty) return null;
       return result.url;
@@ -4279,6 +4281,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         final result = await _resolveUrlByXy(
           song,
           qualityOverride: _audioQuality.value,
+          markFailure: false,
         );
         if (!_isCrossfadePreparationCurrent(ticket)) {
           return;
@@ -5235,6 +5238,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           song,
           qualityOverride: quality,
           chargeFailure: false,
+          markFailure: false,
         );
         url = result?.url;
         actualQuality = result?.quality;
@@ -8186,6 +8190,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     Song song, {
     String? qualityOverride,
     bool chargeFailure = true,
+    /// 后台预取/换源准备失败时不得污染全局播放错误态，否则界面会误导用户点“重试”。
+    bool markFailure = true,
     void Function(String)? onLog,
   }) async {
     final xyResult = await XyPlaybackBridge.instance.resolveFor(
@@ -8201,7 +8207,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
     if (xyResult == null || !xyResult.ok) {
       // [XY] v0.1.3：取链真失败才标记（此前 _markLinFailed 是死代码，从未被调用）
-      _markLinFailed(song, XyUnplayableReason.allSourcesGone.label);
+      // 后台预取失败只属于该预取任务，不得把当前播放标成失败。
+      if (markFailure) {
+        _markLinFailed(song, XyUnplayableReason.allSourcesGone.label);
+      }
       return null;
     }
     // [XY] v0.1.3：取链成功 → 清掉可能残留的灰化标签

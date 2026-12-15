@@ -192,7 +192,13 @@ class XyPlaybackBridge {
       // （真机 20s 级），首个源其实 ~1s 已可用，冷启动取链被整批拖慢。
       final bootstrap = LuolinSourceBootstrap.instance;
       unawaited(bootstrap.loadAllEnabled().catchError((_) {}));
-      await bootstrap.ready; // 首个 source 可用即放行；全部失败时由 finally 放行
+      await bootstrap.ready; // 首个 source 可用后进入短等待
+      // 冷启动只拿到首个慢源时，串行质量链很容易 8s 超时且无备用源。
+      // 最多等 1.8s 让至少 3 个源就绪（其它源继续后台装载），再开始取链。
+      await Future.any([
+        bootstrap.enoughSources,
+        Future<void>.delayed(const Duration(milliseconds: 1800)),
+      ]);
 
       // [XY] 从 LuolinSourceService 取**真实**已装载的源 ID
       //

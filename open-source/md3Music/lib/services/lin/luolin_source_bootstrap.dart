@@ -105,6 +105,12 @@ class LuolinSourceBootstrap {
   final Completer<void> _ready = Completer<void>();
   Future<void> get ready => _ready.future;
 
+  /// 冷启动取链桥接先等少量可用源就绪，避免只拿到第一个慢源就开始解析。
+  /// 达到阈值或 loadAllEnabled 结束时放行。
+  final Completer<void> _enough = Completer<void>();
+  Future<void> get enoughSources => _enough.future;
+  static const int _enoughSourcesCount = 3;
+
   int get loadedCount => _loaded;
   List<String> get errors => List.unmodifiable(_errors);
   bool get started => _started;
@@ -152,22 +158,28 @@ class LuolinSourceBootstrap {
       final all = [...builtin, ...imported].where((e) => !disabled.contains(e.key)).toList();
       warmTargets = all.length;
       XyEvent.log('source.warm.begin', {'targets': warmTargets});
-      // [Luolin] 性能：源加载由串行改并发（分批2，避免WebView同时塞太多）。
-      // 原串行4源累加2.6s，并发后≈最慢单源(841ms)。LinRuntime用callId支持并发。
-      const batchSize = 2;
-      for (var i = 0; i < all.length; i += batchSize) {
-        if (!LuolinSourceService.instance.enabled) break;
-        final batch = all.skip(i).take(batchSize);
-        await Future.wait(batch.map((entry) async {
+      // [Luolin] 性能：工作池并发（4 路），不再按批次互相等待。
+      // 旧实现每批 2 个且 await Future.wait：一个坏源超时会卡住整批，
+      // 后面的好源直到 20s 后才开始装载，冷启动前几秒只有 1~2 个候选源。
+      // 现在慢源只占一个工作槽，其它槽继续装载后续源；LinRuntime 用 callId 支持并发。
+      const int concurrency = 4;
+      var nextIndex = 0;
+      Future<void> worker() async {
+        while (true) {
+          if (!LuolinSourceService.instance.enabled) return;
+          final index = nextIndex++;
+          if (index >= all.length) return;
+          final entry = all[index];
           final id = entry.key;
           try {
             await LuolinSourceService.instance
                 .loadScript(id, entry.value)
                 .timeout(const Duration(seconds: 20));
             _loaded++;
-            // [XY] v0.1.1：**首个源可用即放行取链**，不再等全部源加载完。
-            // 冷启动的取链方只关心「有没有源能用」；等全部加载完会让失效源
-            // 的超时直接计入首次播放等待（旧行为：helloworld 硬拖 8s）。
+            if (!_enough.isCompleted && _loaded >= _enoughSourcesCount) {
+              _enough.complete();
+            }
+            // [XY] v0.1.1：首个源可用即放行底层的 ready；桥接还会等 enoughSources。
             if (!_ready.isCompleted) {
               _ready.complete();
               XyEvent.log('source.warm.first', {
@@ -181,8 +193,9 @@ class LuolinSourceBootstrap {
             _errors.add('$id: ${e.toString().replaceFirst('Bad state: ', '')}');
             debugPrint('[LinBoot] loadScript 失败 $id: $e');
           }
-        }));
+        }
       }
+      await Future.wait(List.generate(concurrency, (_) => worker()));
       XyEvent.log('source.warm.end', {
         'ms': warmSw.elapsedMilliseconds,
         'targets': warmTargets,
@@ -217,6 +230,7 @@ class LuolinSourceBootstrap {
     } finally {
       // 无论成功/异常都放行，避免取链方永久 await
       if (!_ready.isCompleted) _ready.complete();
+      if (!_enough.isCompleted) _enough.complete();
     }
   }
 
