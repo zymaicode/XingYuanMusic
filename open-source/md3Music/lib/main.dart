@@ -394,7 +394,7 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   //    设计时留好了，只是没接。
   // [XY] v0.1.24：诊断事件 + 上报接线。
   //
-  // 结构化事件写 JSONL，攒够 64KB 由 DiagnosticReporter gzip 上报到
+  // 结构化事件写 JSONL，攒够 3KB 由 DiagnosticReporter gzip 上报到
   // https://chuanyunyunzang.art/xy-logs/ingest。上报失败只影响上报本身。
   // [XY] v0.1.31：**启动后预热音源装载**。
   //

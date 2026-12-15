@@ -38,14 +38,14 @@ enum UpdateRouteMode {
   mirror,
 }
 
-/// 当前线路模式（默认镜像加速 —— 国内不开代理的用户占多数）。
+/// 当前线路模式（v0.3.0 起默认 Gitee 国内直连）。
 class UpdateRouteModeStore {
   UpdateRouteModeStore._();
   static final UpdateRouteModeStore instance = UpdateRouteModeStore._();
 
   static const String _key = 'xy_update_route_mode';
 
-  UpdateRouteMode _cached = UpdateRouteMode.mirror;
+  UpdateRouteMode _cached = UpdateRouteMode.gitee;
   UpdateRouteMode get mode => _cached;
 
   Future<UpdateRouteMode> load() async {

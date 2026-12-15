@@ -1288,7 +1288,7 @@ class _SettingsPageState extends State<SettingsPage>
     if (mounted) showToast(value ? '已开启日志上报' : '已关闭日志上报');
   }
 
-  /// 立即上报（忽略 64KB 阈值与退避）。
+  /// 立即上报（忽略 3KB 阈值与退避）。
   Future<void> _uploadDiagNow() async {
     if (_isUploadingDiag) return;
     setState(() {
@@ -8104,7 +8104,7 @@ class _SettingsPageState extends State<SettingsPage>
           value: UpdateRouteMode.gitee,
           groupValue: _updateRouteMode,
           title: const Text('Gitee 国内直连下载'),
-          subtitle: const Text('不依赖代理和 gh 镜像，国内网络最稳'),
+          subtitle: const Text('默认线路，不依赖代理和 gh 镜像，国内网络最稳'),
           secondary: const Icon(Icons.language),
           onChanged: (v) {
             if (v != null) {

@@ -14,7 +14,7 @@ import 'xy_event.dart';
 ///
 /// ## 触发策略（用户定）
 ///
-/// - 攒够 **64KB** 立即 gzip 上报一次
+/// - 攒够 **3KB** 立即 gzip 上报一次
 /// - **WiFi 与移动网络都传**（数据量小，及时性优先）
 /// - 设置页有「立即上报」按钮，可强制触发
 /// - 失败指数退避（1m / 5m / 30m / 2h），不阻塞任何主流程
@@ -42,7 +42,8 @@ class DiagnosticReporter {
   static const String _token = 'lIUanggJetfrdgh7T9MGrIvkpJ9poa3';
 
   /// 攒够这么多字节就上报。
-  static const int flushThresholdBytes = 64 * 1024;
+  /// [XY] v0.3.0：64KB → 3KB，问题反馈后更快上传日志。
+  static const int flushThresholdBytes = 3 * 1024;
 
   /// 单次上报最多带这么多字节（服务器上限 2MB，留余量）。
   static const int maxChunkBytes = 512 * 1024;
@@ -114,9 +115,11 @@ class DiagnosticReporter {
     _timer = null;
   }
 
-  /// 事件写入后调用：攒够 64KB 就立刻上报（不等 5 分钟周期）。
+  /// 事件写入后调用：攒够 3KB 就立刻上报（不等 5 分钟周期）。
   Future<void> onEventWritten() async {
     try {
+      // 先 flush，保证文件长度包含刚写入的事件，3KB 阈值才不会被延迟触发。
+      await XyEvent.flush();
       final pending = await _pendingBytes();
       if (pending >= flushThresholdBytes) {
         await maybeUpload(force: false);
@@ -142,7 +145,7 @@ class DiagnosticReporter {
     return total;
   }
 
-  /// 尝试上报。[force] = true 时忽略 64KB 阈值与退避（设置页「立即上报」用）。
+  /// 尝试上报。[force] = true 时忽略 3KB 阈值与退避（设置页「立即上报」用）。
   Future<bool> maybeUpload({bool force = false}) async {
     if (_running) return false;
     if (!await isEnabled()) {

@@ -24,7 +24,7 @@ import 'package:path_provider/path_provider.dart';
 ///
 /// ## 与上报的关系
 ///
-/// 写进 `events-<yyyy-MM-dd>.jsonl`，由 `DiagnosticReporter` 攒够 64KB 后 gzip 上报。
+/// 写进 `events-<yyyy-MM-dd>.jsonl`，由 `DiagnosticReporter` 攒够 3KB 后 gzip 上报。
 /// 本地文件在成功上报后按 offset 清理，不会无限膨胀。
 ///
 /// ## 失败必须静默
@@ -37,7 +37,9 @@ class XyEvent {
   static IOSink? _sink;
   static String? _sinkDate;
   static bool _ready = false;
-  static int _sinceCheck = 0;
+  /// 每累计写入这么多字节触发一次上报检查（与 DiagnosticReporter 阈值一致）。
+  static const int _checkBytes = 3 * 1024;
+  static int _bytesSinceCheck = 0;
 
   /// 攒够一批时通知上报器（由宿主装配成 `DiagnosticReporter.onEventWritten`）。
   /// 用回调而不是直接依赖 reporter，避免 core 层反向依赖。
@@ -171,9 +173,10 @@ class XyEvent {
         line = jsonEncode({'ts': map['ts'], 'evt': name, 'truncated': true});
       }
       _writeLine(day, line);
-      // 每 50 条检查一次是否攒够 64KB —— 不能每条都跑（IO + 长度查询太贵）
-      if (++_sinceCheck >= 50) {
-        _sinceCheck = 0;
+      // 按字节累计到 3KB 就触发检查；不再等 50 条（3KB 阈值下会严重滞后）。
+      _bytesSinceCheck += utf8.encode(line).length + 1;
+      if (_bytesSinceCheck >= _checkBytes) {
+        _bytesSinceCheck = 0;
         onBatchWritten?.call();
       }
     } catch (e) {
