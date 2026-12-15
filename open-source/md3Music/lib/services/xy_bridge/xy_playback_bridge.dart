@@ -187,7 +187,12 @@ class XyPlaybackBridge {
       //
       // 我此前缺「导入源」与「健康历史恢复」。
       await LinRuntime.instance.ensureReady();
-      await LuolinSourceBootstrap.instance.loadAllEnabled();
+      // [XY] v0.2.5：源脚本继续在后台全部装载，但取链只等「首个源就绪」。
+      // 旧实现 await loadAllEnabled() 会等 6~9 个脚本全部 loadScript+init 完成
+      // （真机 20s 级），首个源其实 ~1s 已可用，冷启动取链被整批拖慢。
+      final bootstrap = LuolinSourceBootstrap.instance;
+      unawaited(bootstrap.loadAllEnabled().catchError((_) {}));
+      await bootstrap.ready; // 首个 source 可用即放行；全部失败时由 finally 放行
 
       // [XY] 从 LuolinSourceService 取**真实**已装载的源 ID
       //
@@ -611,7 +616,10 @@ class XyPlaybackBridge {
   }
 
   /// 当前已装载的源。
-  List<String> get loadedSources => _loadedSources.toList();
+  /// [XY] v0.2.5：读实时 enabledScripts，首源放行后其余源后台装载完成时，
+  /// 搜索/歌词桥接能自动看到全部源，而不是停在 ensureReady 那一刻的快照。
+  List<String> get loadedSources =>
+      LuolinSourceService.instance.enabledScripts.toList();
 
   /// 重置（切换源或调试用）。
   void reset() {

@@ -2522,6 +2522,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _ensureNotDisposed();
       if (result.succeeded) {
         _updatePosition(state.position);
+        // [XY] v0.2.5：恢复当前歌曲后立刻预取后面 3 首，
+        // 不让用户冷启动后点下一首时才重新走搜索+取链。
+        _prefetchNextSongs(_currentIndex);
       }
       // 冷启动恢复完成即下发一次媒体通知元数据（含封面）。此前首次下发要等
       // playingStream/切歌事件，封面加载完全依赖当时的临时网络下载，在线封面

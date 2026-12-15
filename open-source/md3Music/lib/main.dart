@@ -408,8 +408,12 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   // 用户浏览首页/歌单的时间足够装完，点播放时就是就绪状态。
   //
   // 失败不影响任何功能：ensureReady() 会在真正需要时再试一次。
-  Future.delayed(const Duration(seconds: 3), () {
-    unawaited(XyPlaybackBridge.instance.ensureReady().catchError((_) => false));
+  // [XY] v0.2.5：首帧后立即预热（旧实现固定等 3s，用户在冷启动 3s 内点歌
+  // 仍然要等源装载）。ensureReady 现在只等首个源就绪，其余源后台继续装载。
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future.delayed(const Duration(milliseconds: 300), () {
+      unawaited(XyPlaybackBridge.instance.ensureReady().catchError((_) => false));
+    });
   });
 
   // [XY] v0.1.35：远程配置（并发/超时/探测块等参数，改配置即生效不发版）。
