@@ -50,18 +50,24 @@ class UpdateCheckService {
   /// 启动后延迟多久检查：避开冷启动首帧与首屏接口竞争。
   static const Duration startupDelay = Duration(seconds: 8);
 
-  /// 正常检查间隔（跨启动持久化）。
-  ///
-  /// [XY] v0.1.15：12 小时 → **24 小时**，与 dsh-Go 的 `interval` 对齐。
-  /// 语义是「每天自动探一次新版本」，而不是半天一次 —— 后者对用户没额外价值，
-  /// 只是多花流量与 API 配额。
-  static const Duration minCheckInterval = Duration(hours: 24);
+  // [XY] v0.2.1：**取消成功检查的 24 小时节流**。
+  //
+  // ## 为什么
+  //
+  // 2026-12-15 日志实证：v0.2.0 发布后用户冷启动，`update.check` 每次都是
+  // `outcome=skipped, reason=interval, ms=0` —— 因为当天早先（升级到 v0.1.57 时）
+  // 已经成功检查过一次，24 小时节流直接把后续冷启动挡掉，**新版本发布后用户
+  // 当天完全看不到自动提示**。
+  //
+  // 冷启动本来就是低频事件（只有进程重启才触发一次，后台切回不触发），
+  // 每次冷启动拉一次 GitHub Releases 足够轻量；旧版 24h 节流代价远大于收益。
+  // `last_check_ms` 仍然照常写入，仅作为记录，不再参与跳过判断。
 
   /// 失败后的重试间隔。
   ///
-  /// 失败（断网/被限流）后如果也等 24 小时，用户可能整天都收不到更新提示。
-  /// 4 小时是 dsh-Go 的选择：够频繁能看到恢复，又不至于断网时反复轰炸。
-  static const Duration retryAfterFailure = Duration(hours: 4);
+  /// 失败（断网/被限流）后如果也等 4 小时，刚发布的新版本同样可能被拖到几小时后才发现。
+  /// 15 分钟：网络恢复后尽快能看到，也不至于断网时每次冷启动都猛打接口。
+  static const Duration retryAfterFailure = Duration(minutes: 15);
 
   /// 发现新版本时的回调。由宿主装配成「弹更新面板」。
   ///
@@ -152,21 +158,13 @@ class UpdateCheckService {
     }
 
     final now = DateTime.now().millisecondsSinceEpoch;
-    final lastCheckMs = await _settings.getUpdateLastCheckMs();
     final lastFailed = await _settings.getUpdateLastFailureMs();
-    // [XY] v0.1.15：成功与失败用不同间隔。
-    // 失败等 4 小时（网络恢复后能尽快看到），成功等 24 小时（每天一次就够）。
+    // [XY] v0.2.1：成功检查不再按时间跳过 —— 冷启动即可发现刚发布的新版本。
+    // 只有上次「查询失败」才退避（15 分钟）。
     final sinceFailMs = lastFailed > 0 ? now - lastFailed : -1;
     if (lastFailed > 0 && sinceFailMs < retryAfterFailure.inMilliseconds) {
-      debugPrint('[UpdateCheck] 上次失败不足 4 小时，跳过');
+      debugPrint('[UpdateCheck] 上次失败不足 15 分钟，跳过');
       logCheck(UpdateCheckOutcome.skipped, reason: 'fail_backoff');
-      return UpdateCheckOutcome.skipped;
-    }
-    if (lastFailed == 0 &&
-        lastCheckMs > 0 &&
-        now - lastCheckMs < minCheckInterval.inMilliseconds) {
-      debugPrint('[UpdateCheck] 距上次检查不足 24 小时，跳过');
-      logCheck(UpdateCheckOutcome.skipped, reason: 'interval');
       return UpdateCheckOutcome.skipped;
     }
 

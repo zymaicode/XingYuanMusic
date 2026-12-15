@@ -55,17 +55,14 @@ void main() {
     expect(ctx.messages, isEmpty);
   });
 
-  test('距上次检查不足 12 小时时跳过且不查询', () async {
+  test('冷启动不因上次检查时间跳过（24 小时内也能发现新版本）', () async {
     SharedPreferences.setMockInitialValues({
       'update_last_check_ms': DateTime.now().millisecondsSinceEpoch,
     });
     final ctx = _build(remote: _release('v9.9.9'), currentVersion: '5.6.0');
 
-    expect(
-      await ctx.service.checkAndNotify(),
-      UpdateCheckOutcome.skipped,
-    );
-    expect(ctx.source.calls, 0);
+    expect(await ctx.service.checkAndNotify(), UpdateCheckOutcome.notified);
+    expect(ctx.source.calls, 1);
   });
 
   test('超过 12 小时后正常查询', () async {
@@ -91,10 +88,13 @@ void main() {
     expect(await repo.getUpdateLastCheckMs(), greaterThan(0));
   });
 
-  test('同一版本不重复提醒', () async {
+  test('同一版本当天不重复提醒', () async {
+    final now = DateTime.now();
+    final today =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     SharedPreferences.setMockInitialValues({
-      'update_last_check_ms': await _hoursAgo(13),
       'update_last_notified_version': '5.6.5',
+      'update_last_notified_day': today,
     });
     final ctx = _build(remote: _release('v5.6.5'), currentVersion: '5.6.0');
 
@@ -126,8 +126,8 @@ void main() {
     );
     expect(ctx.messages, isEmpty);
     expect(await SettingsRepository().getUpdateLastNotifiedVersion(), '');
-    // 失败也记录检查时间：避免每次启动反复重试
-    expect(await SettingsRepository().getUpdateLastCheckMs(), greaterThan(0));
+    // 失败记录失败时间：用于 15 分钟退避（不再写 last_check）
+    expect(await SettingsRepository().getUpdateLastFailureMs(), greaterThan(0));
   });
 
   test('版本号无法解析时不误报', () async {
