@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 /// | `#` / `##` / `###` | 三级标题 |
 /// | `\| a \| b \|` 连续行 | 真表格（跳过 `\|---\|` 分隔行） |
 /// | `- ` / `* ` | 圆点列表 |
+/// | `1. ` / `1、` / `1)` | 编号列表（v0.2.0：更新摘要用） |
 /// | `**粗体**` | 加粗 |
 /// | `` `代码` `` | 等宽字体 |
 /// | 其余 | 普通段落 |
@@ -67,6 +68,23 @@ class UpdateNotesView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('• ', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            Expanded(child: _richText(context, block.text)),
+          ],
+        );
+      case _BlockKind.numbered:
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 20,
+              child: Text(
+                '${block.number ?? 1}.',
+                style: tt.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
             Expanded(child: _richText(context, block.text)),
           ],
         );
@@ -183,11 +201,13 @@ class UpdateNotesView extends StatelessWidget {
       //   用都漏传 songId，缓存表永远为空，
       // 中间断行又没缩进，读起来像两句不相干的话。
       if (out.isNotEmpty &&
-          out.last.kind == _BlockKind.bullet &&
+          (out.last.kind == _BlockKind.bullet ||
+              out.last.kind == _BlockKind.numbered) &&
           line.startsWith('  ')) {
         final prev = out.removeLast();
         out.add(_Block(
-          kind: _BlockKind.bullet,
+          kind: prev.kind,
+          number: prev.number,
           text: prev.text + ' ' + trimmed,
         ));
         i++;
@@ -233,6 +253,17 @@ class UpdateNotesView extends StatelessWidget {
         i++;
         continue;
       }
+      // 编号列表（1. / 1、 / 1)）—— 更新面板的「先列重点」用这种。
+      final n = RegExp(r'^(\d+)[.、)]\s+(.*)$').firstMatch(trimmed);
+      if (n != null) {
+        out.add(_Block(
+          kind: _BlockKind.numbered,
+          number: int.tryParse(n.group(1)!) ?? (out.where((b) => b.kind == _BlockKind.numbered).length + 1),
+          text: n.group(2)!.trim(),
+        ));
+        i++;
+        continue;
+      }
       // 列表
       final b = RegExp(r'^[-*]\s+(.*)$').firstMatch(trimmed);
       if (b != null) {
@@ -247,10 +278,10 @@ class UpdateNotesView extends StatelessWidget {
   }
 }
 
-enum _BlockKind { h1, h2, h3, paragraph, bullet, table }
+enum _BlockKind { h1, h2, h3, paragraph, bullet, numbered, table }
 
 class _Block {
-  const _Block({required this.kind, this.text = '', this.rows});
+  const _Block({required this.kind, this.text = '', this.rows, this.number});
 
   factory _Block.table(List<List<String>> rows) =>
       _Block(kind: _BlockKind.table, rows: rows);
@@ -258,4 +289,5 @@ class _Block {
   final _BlockKind kind;
   final String text;
   final List<List<String>>? rows;
+  final int? number;
 }
