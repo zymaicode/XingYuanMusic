@@ -43,7 +43,9 @@ function Get-ChangelogSection($t) {
   $s = ($lines | Select-String -Pattern "^## $t" | Select-Object -First 1).LineNumber
   if (-not $s) { return '' }
   $e = $s
-  while ($e -lt $lines.Count -and -not ($lines[$e] -match '^## ')) { $e++ }
+  # [XY] v0.2.0：只在下一个「版本标题」（## vX.Y.Z）处结束，
+  # 允许正文里使用 ## 更新摘要 / ## 详细说明 等二级标题。
+  while ($e -lt $lines.Count -and -not ($lines[$e] -match '^##\s+v\d+\.\d+')) { $e++ }
   return (($lines[($s-1)..($e-1)]) -join "`n")
 }
 
