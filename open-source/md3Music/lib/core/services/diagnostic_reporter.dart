@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'media_store_service.dart';
 import 'xy_event.dart';
 
 /// [XY] v0.1.24：诊断日志上报器。
@@ -60,6 +61,16 @@ class DiagnosticReporter {
   /// 上一次上报结果，供设置页展示。
   String lastResult = '尚未上报';
 
+  /// [XY] v0.1.57：当前账号解析器（kg:<userid> / local:guest）。
+  /// 由 main 装配（与本地歌单/收藏的账号隔离同源）。
+  String Function()? accountIdResolver;
+
+  String _appBuild = '';
+
+  void setAppBuild(String v) {
+    _appBuild = v.trim();
+  }
+
   Future<bool> isEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_enabledKey) ?? true; // 开发期默认开
@@ -106,19 +117,26 @@ class DiagnosticReporter {
   /// 事件写入后调用：攒够 64KB 就立刻上报（不等 5 分钟周期）。
   Future<void> onEventWritten() async {
     try {
-      final pending = _pendingBytes();
+      final pending = await _pendingBytes();
       if (pending >= flushThresholdBytes) {
         await maybeUpload(force: false);
       }
     } catch (_) {}
   }
 
-  /// 未发送的字节数（粗算：文件大小 - offset 之和）。
-  int _pendingBytes() {
+  /// 未发送的字节数（文件大小 - 已发送 offset 之和）。
+  ///
+  /// [XY] v0.1.57：旧实现把所有文件长度相加，**已经发出去的 offset 没有扣除** →
+  /// 已上报完的旧文件仍被当作 pending，每次事件写入都可能触发一次无意义上报。
+  Future<int> _pendingBytes() async {
+    final prefs = await SharedPreferences.getInstance();
     var total = 0;
     for (final f in XyEvent.listFiles()) {
       try {
-        total += f.lengthSync();
+        final name = f.uri.pathSegments.last;
+        final offset = prefs.getInt('$_offsetPrefix$name') ?? 0;
+        final len = f.lengthSync();
+        if (len > offset) total += len - offset;
       } catch (_) {}
     }
     return total;
@@ -167,6 +185,27 @@ class DiagnosticReporter {
     await XyEvent.flush();
     final prefs = await SharedPreferences.getInstance();
     final device = await deviceId();
+    // [XY] v0.1.57：补全上传身份标识。
+    // · 账号：kg:<userid> / local:guest（由 main 装配，与本地数据隔离同源）
+    // · 设备稳定标识：Android ID（同签名/同用户下跨重装稳定）；取不到回退安装 ID
+    // · 机型/系统：用于识别具体手机
+    final account = accountIdResolver?.call() ?? 'local:guest';
+    String deviceStable = device;
+    String deviceModel = Platform.operatingSystem;
+    String osVersion = Platform.operatingSystemVersion;
+    if (Platform.isAndroid) {
+      try {
+        final identity = await MediaStoreService.getDiagnosticIdentity();
+        if (identity != null) {
+          final androidId = (identity['androidId'] ?? '').toString();
+          if (androidId.isNotEmpty) deviceStable = androidId;
+          deviceModel =
+              '${identity['manufacturer'] ?? ''} ${identity['model'] ?? ''}'.trim();
+          osVersion =
+              'Android ${identity['release'] ?? ''} (API ${identity['sdkInt'] ?? ''})';
+        }
+      } catch (_) {}
+    }
     var sentAny = false;
 
     for (final file in files) {
@@ -178,10 +217,16 @@ class DiagnosticReporter {
         await _maybeDeleteOld(file, prefs, offsetKey);
         continue;
       }
-      final end = (offset + maxChunkBytes).clamp(offset, length);
-      final chunk = await _readRange(file, offset, end);
+      final piece = await _readChunk(file, offset, length);
+      final chunk = piece.$1;
+      final end = piece.$2;
       if (chunk.isEmpty) continue;
       final gz = gzip.encode(chunk);
+      final chunkSha = sha256.convert(chunk).toString();
+      final uploadId = sha256
+          .convert(utf8.encode('$name|$offset|$end|$chunkSha'))
+          .toString()
+          .substring(0, 24);
       try {
         final resp = await Dio(BaseOptions(
           connectTimeout: const Duration(seconds: 15),
@@ -197,13 +242,28 @@ class DiagnosticReporter {
             responseType: ResponseType.bytes,
             headers: <String, Object?>{
               'X-Xy-Token': _token,
+              // [XY] v0.1.57：完整上传标识。
+              // 安装 ID（稳定但随清数据变化）+ Android ID（跨重装稳定）+ 账号。
               'X-Xy-Device': device,
+              'X-Xy-Device-Stable': deviceStable,
+              'X-Xy-Account': account,
               'X-Xy-Version': _appVersion,
+              'X-Xy-Build': _appBuild,
+              'X-Xy-Platform': Platform.operatingSystem,
+              'X-Xy-Model': Uri.encodeComponent(deviceModel),
+              'X-Xy-Os': Uri.encodeComponent(osVersion),
+              // 本次分片的来源与边界（服务端写入 meta，用于去重/续传核对）。
+              'X-Xy-File': name,
+              'X-Xy-Offset': '$offset',
+              'X-Xy-End': '$end',
+              'X-Xy-Chunk-Sha256': chunkSha,
+              'X-Xy-Upload-Id': uploadId,
+              'X-Xy-Client-Time': '${DateTime.now().millisecondsSinceEpoch}',
             },
             validateStatus: (s) => s != null && s >= 200 && s < 300,
           ),
         );
-        if (resp.statusCode == 200) {
+        if (resp.statusCode != null && resp.statusCode! >= 200 && resp.statusCode! < 300) {
           await prefs.setInt(offsetKey, end);
           sentAny = true;
           lastResult =
@@ -266,6 +326,33 @@ class DiagnosticReporter {
       await file.delete();
       await prefs.remove(offsetKey);
     } catch (_) {}
+  }
+
+  /// [XY] v0.1.57：读取下一个分片，并尽量对齐 JSONL 行边界。
+  ///
+  /// 旧的 maxChunkBytes 纯字节切分会把一条 JSON 记录切成两半 ——
+  /// 服务端把每个分片独立压缩存文件，断行会让导出分析时产生坏行。
+  /// 这里：若分片末尾不在换行处，回退到分片内最后一个换行；
+  /// 若整块没有换行（超长行），向后多读至下一个换行或 2×上限。
+  Future<(List<int>, int)> _readChunk(File file, int offset, int length) async {
+    final hardEnd = (offset + maxChunkBytes).clamp(offset, length);
+    final chunk = await _readRange(file, offset, hardEnd);
+    if (hardEnd >= length) return (chunk, hardEnd);
+    final lastNl = chunk.lastIndexOf(0x0A);
+    if (lastNl >= 0) {
+      final end = offset + lastNl + 1;
+      return (chunk.sublist(0, lastNl + 1), end);
+    }
+    final extendedEnd = (offset + maxChunkBytes * 2).clamp(0, length);
+    if (extendedEnd > hardEnd) {
+      final extra = await _readRange(file, hardEnd, extendedEnd);
+      final idx = extra.indexOf(0x0A);
+      if (idx >= 0) {
+        final out = <int>[...chunk, ...extra.sublist(0, idx + 1)];
+        return (out, hardEnd + idx + 1);
+      }
+    }
+    return (chunk, hardEnd);
   }
 
   Future<List<int>> _readRange(File file, int start, int end) async {

@@ -1439,6 +1439,29 @@ class MainActivity : FlutterActivity() {
                 "getSdkVersion" -> {
                     result.success(Build.VERSION.SDK_INT)
                 }
+                // [XY] v0.1.57：诊断导出/日志上传的设备概览与身份。
+                // getDeviceSummary 此前只在 Dart 侧调用、原生侧未实现（总是返回 null），
+                // 这里补全；getDiagnosticIdentity 额外带 Android ID 作为稳定设备标识。
+                "getDeviceSummary" -> {
+                    result.success(mapOf(
+                        "manufacturer" to Build.MANUFACTURER,
+                        "model" to Build.MODEL,
+                        "release" to Build.VERSION.RELEASE,
+                        "sdkInt" to Build.VERSION.SDK_INT
+                    ))
+                }
+                "getDiagnosticIdentity" -> {
+                    val androidId = runCatching {
+                        Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+                    }.getOrNull().orEmpty()
+                    result.success(mapOf(
+                        "androidId" to androidId,
+                        "manufacturer" to Build.MANUFACTURER,
+                        "model" to Build.MODEL,
+                        "release" to Build.VERSION.RELEASE,
+                        "sdkInt" to Build.VERSION.SDK_INT
+                    ))
+                }
                 "queryAudioFiles" -> {
                     try {
                         // MediaStore 查询是同步阻塞的，在子线程执行避免 ANR

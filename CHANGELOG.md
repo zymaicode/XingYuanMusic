@@ -7,6 +7,64 @@
 
 ---
 
+## v0.1.57
+
+### 日志上传与服务端管理优化 + 补全上传身份标识
+
+### 客户端（`diagnostic_reporter.dart`）
+
+**1. 补全上传标识（此前缺失项全部补齐）**
+
+| 标识 | 之前 | 现在 |
+| --- | --- | --- |
+| 账号 | 无 | `X-Xy-Account`：`kg:<userid>` / `local:guest`（与本地数据隔离同源，不存明文手机号） |
+| 设备稳定标识 | 只有安装级 `X-Xy-Device` | 新增 `X-Xy-Device-Stable`：Android ID（跨重装稳定；取不到回退安装 ID） |
+| 机型 / 系统 | 无 | `X-Xy-Model` / `X-Xy-Os`（如 Xiaomi 14 / Android 14 API 34） |
+| 版本号 | `X-Xy-Version` | 追加 `X-Xy-Build`（build 号）+ `X-Xy-Platform` |
+| 分片标识 | 无 | `X-Xy-File` / `X-Xy-Offset` / `X-Xy-End` / `X-Xy-Chunk-Sha256` / `X-Xy-Upload-Id` / `X-Xy-Client-Time` |
+| 时间戳 | 每条事件有 `ts` | 保留；新增 `X-Xy-Client-Time`（手机时钟） |
+
+说明：Android 10+ 已无法读取 MAC（返回受限值），因此设备稳定标识用 Android ID，不采集/上报 MAC。手机号原文应用内不留存，不新增明文手机号；账号以酷狗 userid 表示。
+
+**2. 分片按 JSONL 行边界对齐**
+
+旧的 `maxChunkBytes` 纯字节切分会把一条 JSON 记录切成两半（服务端每个分片独立成文件，断行会导致导出分析出现坏行）。
+现在：回退到分片内最后一个换行；超长行向后继续读到下一个换行（上限 2 倍 chunk）。
+
+**3. pending 字节数修正**
+
+旧 `_pendingBytes()` 把所有文件长度相加，不扣已发送 offset → 已上报文件仍被算作 pending，事件写入时反复触发无意义上传。
+现在扣除了 `xy_diag_offset_*`。
+
+**4. 原生设备信息通道补全**
+
+`MediaStoreService.getDeviceSummary()` 之前调用的原生方法从未在 `MainActivity` 实现（永远返回 null）。
+已补上 `getDeviceSummary` 与 `getDiagnosticIdentity`（含 Android ID）。
+
+### 服务端（`xy-logs/3`，已部署到 43.134.40.182）
+
+- 每次上传仍独立落盘：`<日期>/<设备>/<毫秒>-<版本>-<uploadId>.jsonl.gz`，并写同名 `.meta.json` 记录完整上传身份与分片信息（设备、Android ID、账号、版本、build、平台、机型、系统、文件、offset/end、sha256、upload_id、client_time）
+- `X-Xy-Upload-Id` 幂等去重：客户端超时重传同一分片，服务端返回 `dup=true`，不再生成重复文件
+- 客户端带 `X-Xy-Chunk-Sha256` 时服务端校验 gzip 明文哈希，不一致返回 400
+- `/list` 支持 `date/device/account/version/limit/offset` 过滤分页，并附带 `account/version/upload_id/received_at_ms/has_meta`
+- 新增 `/stats`：按日期/设备/账号/版本/平台汇总文件数与字节数
+- `/export` 同时打包 `.jsonl.gz` 与 `.meta.json`
+- 新增 `POST /cleanup`（`days` / `before` / `max_mb`）与 `XY_LOGS_KEEP_DAYS` 自动保留天数（默认 0=关闭）
+- `server.py` 已备份旧版为 `server.py.bak-v0.1.56`，重启后 `health` 返回 `xy-logs/3`
+
+### 冷启动版本更新检查：调查结论与埋点
+
+- 代码路径确认：`lib/main.dart:488` 在冷启动 `runBootstrap` 中调用 `UpdateCheckService.instance.scheduleStartupCheck(suppress: needsOnboarding || needsUserAgreement)`，延迟 8 秒后执行 `checkAndNotify`；开关为「新版本提醒」，成功间隔 24h、失败间隔 4h、同版本每天最多提醒一次。
+- 旧日志里**查不到**冷启动更新检查：`update.*` 事件都是 APK 下载服务的埋点（update.start/single/done/segment/segmentFail）；版本检查本身只有 `debugPrint`，从未写入 JSONL。
+- 已新增 `update.check` 事件（字段 `trigger`（startup）、`outcome`（notified/upToDate/skipped/failed）、`reason`（disabled/fail_backoff/interval/notified_today/fetch_failed/busy）、`cur`、`remote`、`ms`），下个版本起可在日志中直接看到冷启动是否触发检查。
+- 顺带：`_source.fetchLatest()` 现在捕获异常返回 `failed` 而不是抛出。
+
+### 测试
+
+- `flutter analyze lib`：0 error
+- 服务端本地集成测试通过：ingest / 幂等去重 / meta / list / stats / export / sha 校验 / cleanup
+- 说明：`test/modules/update/update_check_service_test.dart` 有 2 个旧断言失败（13 小时期望已过 12 小时门槛、失败要写 lastCheck），与本版无关（代码阈值早已是 24h / 只写 lastFailure），属于历史测试未同步。
+
 ## v0.1.56
 
 ### 修：6 处本应只写本地、却写了酷狗云端的漏洞

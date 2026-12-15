@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../core/services/xy_event.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/repositories/settings_repository.dart';
 import 'github_release_client.dart';
@@ -98,24 +99,55 @@ class UpdateCheckService {
     if (kIsWeb || !Platform.isAndroid) return;
     Timer(startupDelay, () {
       // ignore: discarded_futures
-      checkAndNotify();
+      checkAndNotify(trigger: 'startup');
     });
   }
 
   /// 检查并在发现新版本时提醒。返回值便于日志与测试断言。
-  Future<UpdateCheckOutcome> checkAndNotify() async {
-    if (_running) return UpdateCheckOutcome.skipped;
+  ///
+  /// [XY] v0.1.57：每次检查都写一条 `update.check` 事件。
+  /// 之前只在 `debugPrint` 里可见 —— JSONL 上报中查不到「冷启动是否检查过更新」。
+  Future<UpdateCheckOutcome> checkAndNotify({String trigger = 'manual'}) async {
+    if (_running) {
+      XyEvent.log('update.check', {
+        'trigger': trigger,
+        'outcome': UpdateCheckOutcome.skipped.name,
+        'reason': 'busy',
+      });
+      return UpdateCheckOutcome.skipped;
+    }
     _running = true;
+    final sw = Stopwatch()..start();
     try {
-      return await _run();
+      return await _run(trigger: trigger, sw: sw);
     } finally {
       _running = false;
     }
   }
 
-  Future<UpdateCheckOutcome> _run() async {
+  Future<UpdateCheckOutcome> _run({
+    required String trigger,
+    required Stopwatch sw,
+  }) async {
+    void logCheck(
+      UpdateCheckOutcome outcome, {
+      String reason = '',
+      String current = '',
+      String remote = '',
+    }) {
+      XyEvent.log('update.check', {
+        'trigger': trigger,
+        'outcome': outcome.name,
+        'ms': sw.elapsedMilliseconds,
+        if (reason.isNotEmpty) 'reason': reason,
+        if (current.isNotEmpty) 'cur': current,
+        if (remote.isNotEmpty) 'remote': remote,
+      });
+    }
+
     if (!await _settings.getUpdateReminderEnabled()) {
       debugPrint('[UpdateCheck] 用户已关闭新版本提醒，跳过');
+      logCheck(UpdateCheckOutcome.skipped, reason: 'disabled');
       return UpdateCheckOutcome.skipped;
     }
 
@@ -127,18 +159,27 @@ class UpdateCheckService {
     final sinceFailMs = lastFailed > 0 ? now - lastFailed : -1;
     if (lastFailed > 0 && sinceFailMs < retryAfterFailure.inMilliseconds) {
       debugPrint('[UpdateCheck] 上次失败不足 4 小时，跳过');
+      logCheck(UpdateCheckOutcome.skipped, reason: 'fail_backoff');
       return UpdateCheckOutcome.skipped;
     }
     if (lastFailed == 0 &&
         lastCheckMs > 0 &&
         now - lastCheckMs < minCheckInterval.inMilliseconds) {
       debugPrint('[UpdateCheck] 距上次检查不足 24 小时，跳过');
+      logCheck(UpdateCheckOutcome.skipped, reason: 'interval');
       return UpdateCheckOutcome.skipped;
     }
 
-    final release = await _source.fetchLatest();
+    ReleaseInfo? release;
+    try {
+      release = await _source.fetchLatest();
+    } catch (e) {
+      debugPrint('[UpdateCheck] 查询异常: $e');
+      release = null;
+    }
     if (release == null) {
       await _settings.setUpdateLastFailureMs(now);
+      logCheck(UpdateCheckOutcome.failed, reason: 'fetch_failed');
       return UpdateCheckOutcome.failed;
     }
     await _settings.setUpdateLastCheckMs(now);
@@ -149,6 +190,7 @@ class UpdateCheckService {
       debugPrint(
         '[UpdateCheck] 已是最新（本地 ${current.isEmpty ? '未知' : current}，远端 ${release.version}）',
       );
+      logCheck(UpdateCheckOutcome.upToDate, current: current, remote: release.version);
       return UpdateCheckOutcome.upToDate;
     }
 
@@ -164,6 +206,12 @@ class UpdateCheckService {
     final today = _dayKey(DateTime.now());
     if (notifiedVersion == release.version && notifiedDay == today) {
       debugPrint('[UpdateCheck] ${release.version} 今天已提醒过，跳过');
+      logCheck(
+        UpdateCheckOutcome.skipped,
+        reason: 'notified_today',
+        current: current,
+        remote: release.version,
+      );
       return UpdateCheckOutcome.skipped;
     }
 
@@ -171,6 +219,7 @@ class UpdateCheckService {
     await _settings.setUpdateLastNotifiedDay(today);
     await _notify(release, current);
     debugPrint('[UpdateCheck] 已提醒新版本 ${release.version}（本地 $current）');
+    logCheck(UpdateCheckOutcome.notified, current: current, remote: release.version);
     return UpdateCheckOutcome.notified;
   }
 

@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -49,6 +51,31 @@ class MediaStoreService {
       return summary;
     } catch (e) {
       debugPrint('[MediaStoreService] 获取设备概览失败: $e');
+      return null;
+    }
+  }
+
+  /// 缓存最近一次诊断设备身份（含 Android ID）。
+  static Map<String, dynamic>? _cachedDiagnosticIdentity;
+
+  /// [XY] v0.1.57：日志上传用的设备身份。
+  ///
+  /// Android 10+ 无法读取 MAC（`getHardwareAddress` 受限制），因此用
+  /// `Settings.Secure.ANDROID_ID` 作为设备级标识（同签名/同用户下跨重装稳定）。
+  /// 非 Android 或原生通道不可用时返回 null，调用方回退到安装 ID。
+  static Future<Map<String, dynamic>?> getDiagnosticIdentity() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    if (_cachedDiagnosticIdentity != null) return _cachedDiagnosticIdentity;
+    try {
+      final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getDiagnosticIdentity',
+      );
+      if (result == null) return null;
+      final identity = result.map((k, v) => MapEntry(k.toString(), v));
+      _cachedDiagnosticIdentity = identity;
+      return identity;
+    } catch (e) {
+      debugPrint('[MediaStoreService] 获取诊断身份失败: $e');
       return null;
     }
   }

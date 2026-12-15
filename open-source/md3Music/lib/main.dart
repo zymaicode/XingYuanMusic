@@ -429,7 +429,11 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   try {
     final info = await PackageInfo.fromPlatform();
     DiagnosticReporter.instance.setAppVersion(info.version);
+    // [XY] v0.1.57：补齐版本标识（build 号）与日志账号解析器。
+    DiagnosticReporter.instance.setAppBuild(info.buildNumber);
   } catch (_) {}
+  DiagnosticReporter.instance.accountIdResolver =
+      CloudOutboxRunner.currentAccountId;
   DiagnosticReporter.instance.startPeriodic();
 
   LocalPlaylistRepository.accountResolver = CloudOutboxRunner.currentAccountId;
