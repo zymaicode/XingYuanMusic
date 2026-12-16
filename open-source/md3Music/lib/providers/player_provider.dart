@@ -4796,6 +4796,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         // [XY] v0.1.6：必须传 songId，否则直链缓存不写（见 resolveFor 里的空判）
         songId: song.id,
         quality: _audioQuality.value,
+        preloadedMusicInfo: song.linMusicInfo,
+        preloadedPlatform: _linPlatformOf(song),
         onLog: XyDiag.onLog,
       );
       if (!_isPlaybackRequestCurrent(request)) return;
@@ -5102,6 +5104,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           durationSec: _currentSong!.duration?.inSeconds,
           songId: _currentSong!.id,
           quality: _audioQuality.value,
+          preloadedMusicInfo: _currentSong!.linMusicInfo,
+          preloadedPlatform: _linPlatformOf(_currentSong),
           onLog: XyDiag.onLog,
         );
         final KugouPlayUrl? result = (xyResult != null && xyResult.ok)
@@ -8186,6 +8190,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   //
   // 返回 KugouPlayUrl? 保持与原 getSongUrlWithFallback 兼容，
   // 下游代码（result.url / result.quality）无需改动。
+  /// 从落雪歌曲来源标记里取平台；恢复队列的歌曲也会保留该标记。
+  String? _linPlatformOf(Song? song) {
+    final tag = song?.sourceTag;
+    if (tag == null || tag.isEmpty) return null;
+    final parts = tag.split(':');
+    return parts.length >= 3 ? parts[2] : null;
+  }
+
   Future<KugouPlayUrl?> _resolveUrlByXy(
     Song song, {
     String? qualityOverride,
@@ -8203,6 +8215,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       songId: song.id,
       quality: qualityOverride ?? _audioQuality.value,
       chargeFailure: chargeFailure,
+      preloadedMusicInfo: song.linMusicInfo,
+      preloadedPlatform: _linPlatformOf(song),
       onLog: onLog ?? XyDiag.onLog,
     );
     if (xyResult == null || !xyResult.ok) {

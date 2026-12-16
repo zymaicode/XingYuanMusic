@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../lin/lin_runtime.dart';
 import '../kugou_api/kugou_models.dart';
+import '../xy_governance/xy_platforms.dart';
 import 'xy_playback_bridge.dart';
 
 /// [XY] 搜索桥接层
@@ -67,27 +68,17 @@ class XySearchBridge {
     final collected = <KugouSongDetail>[];
     final seenKeys = <String>{};
 
-    // [XY] 并发搜索（性能优化）
-    //
-    // ## 为什么改并发
-    //
-    // 原实现是串行：5 源 × 4~5 平台 = 19 组，每组 400~1100ms 网络等待，
-    // 总耗时 12.7 秒（实测）。全是网络 IO，串行毫无意义。
-    //
-    // 改为并发后，理论耗时 = 最慢那一组，约 1.2 秒。
-    //
-    // ## 并发上限
-    //
-    // 4 个：与候选池并发抢答保持一致；再多会触发源站限流。
+    // [XY] 并发搜索：按「唯一平台」去重构建任务。
+    // 底层 rt.search(platform) 本身不区分源脚本，旧实现按 源×平台 会
+    // 对同一平台重复发起多次完全相同的搜索（6 源 × 5 平台 = 30 组，
+    // 实际只需最多 5 组）；结果去重后反而拖长首次搜索到 5–6 秒。
+    // 并发上限仍设 4：与候选池并发抢答一致，避免触发源站限流。
     const int concurrency = 4;
 
-    // 1. 先构建全部任务（源 × 平台）
-    final tasks = <({String src, String pf})>[];
-    for (final src in sources) {
-      for (final pf in bridge.platformsOf(src)) {
-        tasks.add((src: src, pf: pf));
-      }
-    }
+    // 搜索由 musicSdk 按平台执行，与具体源脚本无关；5 个平台各搜一次。
+    final tasks = <({String src, String pf})>[
+      for (final pf in XyPlatforms.all) (src: 'kernel', pf: pf),
+    ];
 
     onLog?.call(
       '[XySearch] 开始并发搜索 ' +

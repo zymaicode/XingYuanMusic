@@ -272,6 +272,10 @@ class XyPlaybackBridge {
     /// 观测性调用（诊断探针/批量体检）传 false，不污染源健康度。
     bool chargeFailure = true,
     required String quality,
+    /// 队列恢复/重复播放时，调用方已持久化的落雪取链元数据。
+    /// 命中即可跳过 searchAll，冷启动少等数秒；失败会回退搜索。
+    Map<String, dynamic>? preloadedMusicInfo,
+    String? preloadedPlatform,
     void Function(String)? onLog,
   }) async {
     // [XY] v0.1.24：取链埋点（核心体验指标）。songId 只记前 8 位哈希，不泄露曲名。
@@ -356,66 +360,83 @@ class XyPlaybackBridge {
     // 10 分钟 TTL：musicInfo 里的 id/hash 不会变，但给它一个过期上限，
     // 避免长时间运行后用到过时结构。
     var usedSearchCache = false;
-    final hit = _searchHitCache[cacheKey];
-    if (hit != null &&
-        DateTime.now().difference(hit.at) < const Duration(minutes: 10)) {
-      usedSearchCache = true;
-      info = hit.musicInfo;
-      platform = hit.platform;
+    var usedPreloadedMetadata = false;
+    final suppliedInfo = preloadedMusicInfo;
+    final suppliedPlatform = preloadedPlatform;
+    if (suppliedInfo != null &&
+        suppliedInfo.isNotEmpty &&
+        suppliedPlatform != null &&
+        suppliedPlatform.isNotEmpty) {
+      usedPreloadedMetadata = true;
+      info = Map<String, dynamic>.from(suppliedInfo);
+      platform = suppliedPlatform;
       onLog?.call(
-        '[XyBridge] 命中搜索缓存 <<' + name + '>> 平台=' + platform + '（跳过搜索）',
+        '[XyBridge] 复用已保存取链元数据 <<' + name + '>> 平台=' + platform + '（跳过搜索）',
       );
     } else {
-      // 1. 并发搜索多平台（各平台独立失败互不影响）
-      final List<Song> songs;
-      try {
-        songs = await LuolinSearchService.instance.searchAll(keyword);
-      } catch (e) {
-        onLog?.call('[XyBridge] 搜索异常: ' + e.toString());
-        return null;
+      final hit = _searchHitCache[cacheKey];
+      if (hit != null &&
+          DateTime.now().difference(hit.at) < const Duration(minutes: 10)) {
+        usedSearchCache = true;
+        info = hit.musicInfo;
+        platform = hit.platform;
+        onLog?.call(
+          '[XyBridge] 命中搜索缓存 <<' + name + '>> 平台=' + platform + '（跳过搜索）',
+        );
+      } else {
+        // 1. 并发搜索多平台（各平台独立失败互不影响）
+        final List<Song> songs;
+        try {
+          songs = await LuolinSearchService.instance.searchAll(keyword);
+        } catch (e) {
+          onLog?.call('[XyBridge] 搜索异常: ' + e.toString());
+          return null;
+        }
+        if (songs.isEmpty) {
+          onLog?.call('[XyBridge] 搜索无结果: ' + keyword);
+          return null;
+        }
+
+        // 2. 匹配目标歌曲（歌名归一化 + 歌手交集 + 时长容差）
+        final target = _matchSong(songs, name, artist, durationSec);
+        if (target == null) {
+          onLog?.call('[XyBridge] 未匹配到目标歌曲');
+          return null;
+        }
+
+        final matched = target.linMusicInfo;
+        if (matched == null || matched.isEmpty) {
+          onLog?.call('[XyBridge] 目标歌曲缺少取链元数据');
+          return null;
+        }
+
+        final tag = target.sourceTag ?? '';
+        final parts = tag.split(':');
+        platform = parts.length >= 3 ? parts[2] : 'kg';
+        info = matched;
+
+        // 写入搜索缓存（上限 200 条，超出整体清空）
+        if (_searchHitCache.length >= 200) _searchHitCache.clear();
+        _searchHitCache[cacheKey] = _SearchHit(
+          musicInfo: Map<String, dynamic>.from(matched),
+          platform: platform,
+          at: DateTime.now(),
+        );
+
+        onLog?.call(
+          '[XyBridge] 目标 <<' +
+              target.title +
+              '>> 源=' +
+              (parts.length >= 2 ? parts[1] : '?') +
+              ' 平台=' +
+              platform,
+        );
       }
-      if (songs.isEmpty) {
-        onLog?.call('[XyBridge] 搜索无结果: ' + keyword);
-        return null;
-      }
-
-      // 2. 匹配目标歌曲（歌名归一化 + 歌手交集 + 时长容差）
-      final target = _matchSong(songs, name, artist, durationSec);
-      if (target == null) {
-        onLog?.call('[XyBridge] 未匹配到目标歌曲');
-        return null;
-      }
-
-      final matched = target.linMusicInfo;
-      if (matched == null || matched.isEmpty) {
-        onLog?.call('[XyBridge] 目标歌曲缺少取链元数据');
-        return null;
-      }
-
-      final tag = target.sourceTag ?? '';
-      final parts = tag.split(':');
-      platform = parts.length >= 3 ? parts[2] : 'kg';
-      info = matched;
-
-      // 写入搜索缓存（上限 200 条，超出整体清空）
-      if (_searchHitCache.length >= 200) _searchHitCache.clear();
-      _searchHitCache[cacheKey] = _SearchHit(
-        musicInfo: Map<String, dynamic>.from(matched),
-        platform: platform,
-        at: DateTime.now(),
-      );
-
-      onLog?.call(
-        '[XyBridge] 目标 <<' +
-            target.title +
-            '>> 源=' +
-            (parts.length >= 2 ? parts[1] : '?') +
-            ' 平台=' +
-            platform,
-      );
     }
 
     // 3. 交给 ll music 的调度核心（逐级降级音质）
+    // 只有「元数据可能过时」且本次不是源级/超时失败时，才值得回退重新搜索。
+    var canFallbackToSearch = usedPreloadedMetadata;
     for (final q in qualityChain) {
       // [XY] v0.1.10：取链耗时/成功率打点（见 LinMetrics 的说明）。
       // 注意只统计**真实播放请求**（chargeFailure=true）—— 搜索着色与批量体检
@@ -475,6 +496,7 @@ class XyPlaybackBridge {
         //
         // 配合调用方重试，单曲累计 568 次 attempt。这里 break 后只发一次。
         if (r.sourceLevelFailure) {
+          canFallbackToSearch = false;
           XyEvent.log('fetch.abort', {
             'song': song8,
             'q': q,
@@ -494,6 +516,7 @@ class XyPlaybackBridge {
         final timedOut = (r.url ?? '').isEmpty &&
             metricSw.elapsedMilliseconds >= 7500;
         if (timedOut) {
+          canFallbackToSearch = false;
           XyEvent.log('fetch.abort', {
             'song': song8,
             'src': r.scriptId,
@@ -551,6 +574,20 @@ class XyPlaybackBridge {
         );
       }
       onLog?.call('[XyBridge] ' + q + ' 失败: ' + (r.failureDetail ?? '取链失败'));
+    }
+    // 持久化元数据可能过时：非源级/超时失败时回退一次正常搜索匹配。
+    if (canFallbackToSearch) {
+      _searchHitCache.remove(cacheKey);
+      onLog?.call('[XyBridge] 预载元数据取链失败，回退搜索匹配: ' + name);
+      return resolveFor(
+        name: name,
+        artist: artist,
+        durationSec: durationSec,
+        songId: songId,
+        chargeFailure: chargeFailure,
+        quality: quality,
+        onLog: onLog,
+      );
     }
     // [XY] v0.1.1：靠缓存元数据取链失败 → 作废该条目，下次强制重新搜索。
     // 否则一份过时的 musicInfo 会让这首歌**每次重试都吃同一份缓存**，
@@ -618,8 +655,15 @@ class XyPlaybackBridge {
   /// 某源支持的平台列表（供搜索桥接使用）。
   List<String> platformsOf(String source) => _platformsOf(source);
 
-  /// 某源支持的平台列表。未记录时返回全平台（乐观策略）。
+  /// 某源支持的平台列表。优先读脚本声明能力，未声明时返回全平台（乐观策略）。
   List<String> _platformsOf(String source) {
+    final caps = LuolinSourceService.instance.loadedScripts[source];
+    if (caps != null && caps.isNotEmpty) {
+      final declared = caps.keys
+          .where((p) => p.isNotEmpty)
+          .toList(growable: false);
+      if (declared.isNotEmpty) return declared;
+    }
     return _sourcePlatforms[source] ?? XyPlatforms.all;
   }
 

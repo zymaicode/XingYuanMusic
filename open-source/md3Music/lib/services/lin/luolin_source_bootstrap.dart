@@ -97,6 +97,8 @@ class LuolinSourceBootstrap {
   // [Luolin] 周期巡检定时器：冷启动只探一次不够——源恢复后健康度长期不更新。
   Timer? _revalidateTimer;
   static const _revalidateInterval = Duration(minutes: 15);
+  /// 单源装载超时：正常脚本 <2s，20s 只会拖长完整预热和失败判定。
+  static const _sourceLoadTimeout = Duration(seconds: 10);
   int _loaded = 0;
   final List<String> _errors = <String>[];
 
@@ -171,10 +173,11 @@ class LuolinSourceBootstrap {
           if (index >= all.length) return;
           final entry = all[index];
           final id = entry.key;
+          final loadSw = Stopwatch()..start();
           try {
             await LuolinSourceService.instance
                 .loadScript(id, entry.value)
-                .timeout(const Duration(seconds: 20));
+                .timeout(_sourceLoadTimeout);
             _loaded++;
             if (!_enough.isCompleted && _loaded >= _enoughSourcesCount) {
               _enough.complete();
@@ -190,7 +193,13 @@ class LuolinSourceBootstrap {
               debugPrint('[LinBoot] 首个源就绪：$id（放行取链）');
             }
           } catch (e) {
-            _errors.add('$id: ${e.toString().replaceFirst('Bad state: ', '')}');
+            final detail = e.toString().replaceFirst('Bad state: ', '');
+            _errors.add('$id: ' + (detail.length > 120 ? detail.substring(0, 120) : detail));
+            XyEvent.log('source.warm.fail', {
+              'src': id,
+              'ms': loadSw.elapsedMilliseconds,
+              'err': e.runtimeType.toString(),
+            });
             debugPrint('[LinBoot] loadScript 失败 $id: $e');
           }
         }
