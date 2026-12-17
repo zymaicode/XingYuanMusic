@@ -363,10 +363,13 @@ class XyPlaybackBridge {
     var usedPreloadedMetadata = false;
     final suppliedInfo = preloadedMusicInfo;
     final suppliedPlatform = preloadedPlatform;
+    final preloadedPlatformUsable = suppliedPlatform != null &&
+        LuolinSourceService.instance.hasSourceFor(suppliedPlatform);
     if (suppliedInfo != null &&
         suppliedInfo.isNotEmpty &&
         suppliedPlatform != null &&
-        suppliedPlatform.isNotEmpty) {
+        suppliedPlatform.isNotEmpty &&
+        preloadedPlatformUsable) {
       usedPreloadedMetadata = true;
       info = Map<String, dynamic>.from(suppliedInfo);
       platform = suppliedPlatform;
@@ -374,9 +377,18 @@ class XyPlaybackBridge {
         '[XyBridge] 复用已保存取链元数据 <<' + name + '>> 平台=' + platform + '（跳过搜索）',
       );
     } else {
+      if (suppliedInfo != null &&
+          suppliedInfo.isNotEmpty &&
+          suppliedPlatform != null &&
+          !preloadedPlatformUsable) {
+        onLog?.call(
+          '[XyBridge] 保存的平台 ' + suppliedPlatform + ' 当前无可用源，重新搜索匹配: ' + name,
+        );
+      }
       final hit = _searchHitCache[cacheKey];
       if (hit != null &&
-          DateTime.now().difference(hit.at) < const Duration(minutes: 10)) {
+          DateTime.now().difference(hit.at) < const Duration(minutes: 10) &&
+          LuolinSourceService.instance.hasSourceFor(hit.platform)) {
         usedSearchCache = true;
         info = hit.musicInfo;
         platform = hit.platform;
@@ -435,8 +447,7 @@ class XyPlaybackBridge {
     }
 
     // 3. 交给 ll music 的调度核心（逐级降级音质）
-    // 只有「元数据可能过时」且本次不是源级/超时失败时，才值得回退重新搜索。
-    var canFallbackToSearch = usedPreloadedMetadata;
+    // 预载元数据失败（含源不可用/超时）时，允许回退一次跨平台搜索。
     for (final q in qualityChain) {
       // [XY] v0.1.10：取链耗时/成功率打点（见 LinMetrics 的说明）。
       // 注意只统计**真实播放请求**（chargeFailure=true）—— 搜索着色与批量体检
@@ -496,7 +507,6 @@ class XyPlaybackBridge {
         //
         // 配合调用方重试，单曲累计 568 次 attempt。这里 break 后只发一次。
         if (r.sourceLevelFailure) {
-          canFallbackToSearch = false;
           XyEvent.log('fetch.abort', {
             'song': song8,
             'q': q,
@@ -516,7 +526,6 @@ class XyPlaybackBridge {
         final timedOut = (r.url ?? '').isEmpty &&
             metricSw.elapsedMilliseconds >= 7500;
         if (timedOut) {
-          canFallbackToSearch = false;
           XyEvent.log('fetch.abort', {
             'song': song8,
             'src': r.scriptId,
@@ -575,8 +584,8 @@ class XyPlaybackBridge {
       }
       onLog?.call('[XyBridge] ' + q + ' 失败: ' + (r.failureDetail ?? '取链失败'));
     }
-    // 持久化元数据可能过时：非源级/超时失败时回退一次正常搜索匹配。
-    if (canFallbackToSearch) {
+    // 持久化元数据可能过时或对应平台当前不可用：回退一次正常搜索匹配。
+    if (usedPreloadedMetadata) {
       _searchHitCache.remove(cacheKey);
       onLog?.call('[XyBridge] 预载元数据取链失败，回退搜索匹配: ' + name);
       return resolveFor(
@@ -640,6 +649,10 @@ class XyPlaybackBridge {
         final d = s.duration.inSeconds;
         if (d > 0 && (d - durationSec).abs() <= 2) score += 3;
       }
+      // 同曲多平台时优先有可用源的平台，避免落雪结果绑死到无源平台。
+      final parts = (s.sourceTag ?? '').split(':');
+      final candidatePlatform = parts.length >= 3 ? parts[2] : 'kg';
+      if (LuolinSourceService.instance.hasSourceFor(candidatePlatform)) score += 2;
 
       if (score > bestScore) {
         bestScore = score;

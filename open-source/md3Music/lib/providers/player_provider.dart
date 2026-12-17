@@ -645,6 +645,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   // 预取的 CDN 播放 URL（卡死时直接使用，免 API 等待）
   String? _prefetchedCdnUrl;
   String? _prefetchedCdnSongId;
+  /// 已经尝试过 CDN 预取（无论成功失败）的歌曲：防止失败后每个 200ms tick 重试。
+  String? _prefetchCdnAttemptSongId;
   String? _prefetchedCdnQuality;
   bool _prefetchInFlight = false;
 
@@ -2853,6 +2855,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           // 卡死瞬间直接使用，免 API 请求等待。
           if (!_prefetchInFlight &&
               _prefetchedCdnSongId != _currentSong?.id &&
+              _prefetchCdnAttemptSongId != _currentSong?.id &&
               watchdogPos.inSeconds >= _stallPrefetchPositionSec) {
             _prefetchCdnUrl();
           }
@@ -3576,6 +3579,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     // 切歌时丢弃预取缓存（属于旧歌曲）
     _prefetchedCdnUrl = null;
     _prefetchedCdnSongId = null;
+    _prefetchCdnAttemptSongId = null;
     _prefetchedCdnQuality = null;
     // 用户主动切歌：重置 MV 兜底状态（新歌重新具备兜底资格）
     _isPlayingMvAudio = false;
@@ -3590,10 +3594,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     final song = _currentSong;
     if (song == null || !song.isOnline) return;
     _prefetchInFlight = true;
+    _prefetchCdnAttemptSongId = song.id;
     try {
       final result = await _resolveUrlByXy(
         song,
         qualityOverride: _audioQuality.value,
+        chargeFailure: false,
         markFailure: false,
       );
       // 竞态保护：请求期间切歌则丢弃
@@ -3752,6 +3758,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (_prefetchedCdnSongId == songIdAtCall) {
         _prefetchedCdnUrl = null;
         _prefetchedCdnSongId = null;
+        _prefetchCdnAttemptSongId = null;
         _prefetchedCdnQuality = null;
       }
       if (_isPlaybackRequestCurrent(playbackRequest)) {
@@ -3884,6 +3891,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (_prefetchedCdnSongId == songIdAtCall) {
         _prefetchedCdnUrl = null;
         _prefetchedCdnSongId = null;
+        _prefetchCdnAttemptSongId = null;
         _prefetchedCdnQuality = null;
       }
       if (_isPlaybackRequestCurrent(playbackRequest)) {
@@ -4108,6 +4116,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final result = await _resolveUrlByXy(
         song,
         qualityOverride: _audioQuality.value,
+        chargeFailure: false,
         markFailure: false,
       );
       if (result == null || result.url.isEmpty) return null;
@@ -4281,6 +4290,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         final result = await _resolveUrlByXy(
           song,
           qualityOverride: _audioQuality.value,
+          chargeFailure: false,
           markFailure: false,
         );
         if (!_isCrossfadePreparationCurrent(ticket)) {
@@ -6681,8 +6691,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     final startIndex = _currentIndex;
-    // 自动跳过无法获取播放链接的歌曲，直到找到可播放的或全部试过
+    // 自动跳过无法获取播放链接的歌曲，直到找到可播放的或全部试过；
+    // 单次切歌最多尝试 8 首 / 6 秒，避免整条 300+ 队列被瞬间扫空。
+    final skipSw = Stopwatch()..start();
+    const maxAutoSkipAttempts = 8;
+    const autoSkipBudget = Duration(seconds: 6);
     for (int i = 0; i < _playlist.length; i++) {
+      if (i >= maxAutoSkipAttempts || skipSw.elapsed >= autoSkipBudget) break;
       final nextIndex = (_currentIndex + 1) % _playlist.length;
       // 绕回起点：所有歌曲都试过了。md3 fork：live 跳过只推游标不动
       // _currentSong，全部试完仍失败时把游标锁回与 _currentSong 一致的
@@ -6775,7 +6790,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     final startIndex = _currentIndex;
     int prevIndex = _currentIndex;
+    final skipSw = Stopwatch()..start();
+    const maxAutoSkipAttempts = 8;
+    const autoSkipBudget = Duration(seconds: 6);
     for (int i = 0; i < _playlist.length; i++) {
+      if (i >= maxAutoSkipAttempts || skipSw.elapsed >= autoSkipBudget) break;
       prevIndex = prevIndex > 0 ? prevIndex - 1 : _playlist.length - 1;
       if (prevIndex == startIndex) {
         if (_loopMode == AppLoopMode.all) break;
