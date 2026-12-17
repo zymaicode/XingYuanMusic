@@ -107,7 +107,7 @@
 | 原条目 | 实际状态 |
 | --- | --- |
 | 置空功能接入（评论等显示暂不可用） | **部分完成**：账号链路已置空（T-027/T-028）；评论 / 一起听 / 识曲 / 云盘 / 有声书等按 PRD §4 定为「保持酷狗」，不再置空 |
-| PC 端（EchoMusic） | **待开始**。未启动；注意 EchoMusic 为 GPL-3.0，衍生需开源 |
+| PC 端（EchoMusic） | **方案已固定，待开工**（2026-12-17）。见 [docs/plans/WINDOWS-ECHO-PLAN.md](docs/plans/WINDOWS-ECHO-PLAN.md)；注意 EchoMusic 为 GPL-3.0，衍生需开源 |
 | Rust 迁移（独立推进） | ✅ **已完成**（M8~M10 七单元 + 四 ABI + 真机接入），不再是独立待办 |
 
 ## 3. 任务板

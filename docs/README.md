@@ -18,6 +18,12 @@
 | CLAUDE | [`../CLAUDE.md`](../CLAUDE.md) | 项目宪法 |
 | ENV | [`../ENV.md`](../ENV.md) | 开发环境 |
 
+## 进行中的计划
+
+| 计划 | 路径 | 说明 |
+| --- | --- | --- |
+| Windows 端（EchoMusic 外壳） | [`plans/WINDOWS-ECHO-PLAN.md`](plans/WINDOWS-ECHO-PLAN.md) | 方案已固定，实施未开始；许可证与首版范围待确认 |
+
 **为什么不搬进 docs/**：这几份被 README 与彼此交叉引用，挪位没有收益，只会制造断链。
 
 ---
