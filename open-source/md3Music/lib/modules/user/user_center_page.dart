@@ -25,6 +25,8 @@ import '../../widgets/scroll_aware_app_bar.dart';
 import '../login/login_page.dart';
 import 'kugou_account_expired_dialog.dart';
 import '../settings/settings_page.dart';
+import '../xy_announcement/xy_announcement_pages.dart';
+import '../../services/xy_announcement/xy_announcement_service.dart';
 import 'cloud_music_page.dart';
 import 'listen_ranking_page.dart';
 import 'listen_wrapped_page.dart';
@@ -159,6 +161,45 @@ class _UserCenterPageState extends State<UserCenterPage> {
         tabId: 'user',
         scrollController: _scrollController,
         actions: [
+          ListenableBuilder(
+            listenable: XyAnnouncementService.instance,
+            builder: (context, _) {
+              final service = XyAnnouncementService.instance;
+              final unread = service.activeItems
+                  .where((a) => !service.isSeen(a.id))
+                  .length;
+              return AppIconButton(
+                tooltip: '公告中心',
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(Icons.campaign_outlined),
+                    if (unread > 0)
+                      Positioned(
+                        right: -1,
+                        top: -1,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: cs.error,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                onPressed: () => Navigator.of(
+                  context,
+                  rootNavigator: true,
+                ).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const XyAnnouncementCenterPage(),
+                  ),
+                ),
+              );
+            },
+          ),
           AppIconButton(
             icon: const Icon(Icons.settings),
             onPressed: () => Navigator.of(

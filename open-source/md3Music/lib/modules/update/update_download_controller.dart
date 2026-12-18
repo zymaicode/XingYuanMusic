@@ -54,6 +54,10 @@ class UpdateDownloadController extends ChangeNotifier {
   String? _version;
   String? get version => _version;
 
+  /// 当前下载对应的 Release；后台下载完成后自动重开更新面板需要它。
+  ReleaseInfo? _release;
+  ReleaseInfo? get release => _release;
+
   bool get busy =>
       _phase == UpdatePhase.downloading || _phase == UpdatePhase.verifying;
 
@@ -70,6 +74,7 @@ class UpdateDownloadController extends ChangeNotifier {
     _error = null;
     _file = null;
     _version = null;
+    _release = null;
     _lastSampleMs = 0;
     _lastSampleBytes = 0;
     _cancelled = false;
@@ -84,6 +89,7 @@ class UpdateDownloadController extends ChangeNotifier {
         _version == release.version &&
         _file != null &&
         await _file!.exists()) {
+      _release = release;
       notifyListeners();
       return;
     }
@@ -96,6 +102,7 @@ class UpdateDownloadController extends ChangeNotifier {
       return;
     }
 
+    _release = release;
     _version = release.version;
     _phase = UpdatePhase.downloading;
     _received = 0;

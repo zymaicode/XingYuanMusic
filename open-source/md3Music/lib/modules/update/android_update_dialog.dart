@@ -17,16 +17,27 @@ import 'update_notes_view.dart';
 /// v0.1.2 ~ 0.1.14 里下载逻辑长在这个 State 的 `_start()` 中，
 /// 于是用户一关面板下载就断。现在下载归 [UpdateDownloadController] 全局持有，
 /// 这里只负责画，并允许随时关闭（下载继续、通知栏可看进度）。
+bool _androidUpdateDialogVisible = false;
+
+/// 当前是否已有安卓更新面板在屏幕上。后台下载完成时用这个防止重复弹窗。
+bool get isAndroidUpdateDialogVisible => _androidUpdateDialogVisible;
+
 Future<void> showAndroidUpdateDialog(
   BuildContext context, {
   required ReleaseInfo release,
   bool startupCheck = false,
-}) {
-  return showDialog<void>(
-    context: context,
-    barrierDismissible: !startupCheck,
-    builder: (_) => AndroidUpdateDialog(release: release),
-  );
+}) async {
+  if (_androidUpdateDialogVisible) return;
+  _androidUpdateDialogVisible = true;
+  try {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: !startupCheck,
+      builder: (_) => AndroidUpdateDialog(release: release),
+    );
+  } finally {
+    _androidUpdateDialogVisible = false;
+  }
 }
 
 class AndroidUpdateDialog extends StatefulWidget {

@@ -36,6 +36,7 @@ import 'data/repositories/settings_repository.dart';
 import 'providers/theme_provider.dart';
 import 'modules/update/android_update_dialog.dart';
 import 'modules/update/update_check_service.dart';
+import 'modules/update/update_download_controller.dart';
 import 'modules/onboarding/onboarding_content.dart'
     show kOnboardingCompletedKey;
 import 'modules/onboarding/user_agreement_page.dart';
@@ -64,6 +65,43 @@ import 'modules/xy_announcement/xy_announcement_pages.dart';
 
 /// 顶级 Navigator 的 GlobalKey，预留供后续扩展使用。
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+/// 后台下载完成后面板自动重新弹出的去重键（版本|文件路径）。
+String? _autoShownReadyUpdateKey;
+
+/// 下载进入 ready 时，如果更新面板已经被用户关掉，自动重新展示；
+/// 当前面板还开着时由面板自己响应状态变化，不重复弹。
+void _maybeAutoShowReadyUpdate() {
+  if (!Platform.isAndroid) return;
+  final ctl = UpdateDownloadController.instance;
+  if (ctl.phase != UpdatePhase.ready) {
+    _autoShownReadyUpdateKey = null;
+    return;
+  }
+  final release = ctl.release;
+  if (release == null) return;
+  final key = '${release.version}|${ctl.file?.path ?? ''}';
+  if (_autoShownReadyUpdateKey == key) return;
+  final ctx = appNavigatorKey.currentContext;
+  if (ctx == null || !ctx.mounted) return;
+  if (isAndroidUpdateDialogVisible) {
+    _autoShownReadyUpdateKey = key;
+    return;
+  }
+  _autoShownReadyUpdateKey = key;
+  unawaited(showAndroidUpdateDialog(ctx, release: release));
+}
+
+void _onUpdateDownloadChanged() => _maybeAutoShowReadyUpdate();
+
+class _UpdateReadyLifecycleObserver with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _maybeAutoShowReadyUpdate();
+  }
+}
+
+final _updateReadyLifecycleObserver = _UpdateReadyLifecycleObserver();
 
 /// 用于在 MyApp 启动前缓存「冷启动时通过 shortcut 触发」的类型。
 /// QuickActions.initialize 在 runApp 之前注册回调，但此时 Navigator 还未就绪，
@@ -104,6 +142,10 @@ Future<void> _main() async {
       initialThemeMode: initialThemeMode,
     ),
   );
+
+  // 安卓更新：后台下载完成后若面板已关闭，自动把它重新弹出来。
+  UpdateDownloadController.instance.addListener(_onUpdateDownloadChanged);
+  WidgetsBinding.instance.addObserver(_updateReadyLifecycleObserver);
 
   // [XY] 公告：不阻塞首帧，先读缓存再后台拉取；重要公告由根 Navigator 弹出。
   XyAnnouncementService.instance.onUpdated = () {

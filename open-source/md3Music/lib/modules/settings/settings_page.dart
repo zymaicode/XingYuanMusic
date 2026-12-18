@@ -122,8 +122,6 @@ import '../../core/services/diagnostic_reporter.dart';
 import '../update/update_route_mode.dart';
 import '../update/windows_update_dialog.dart';
 import '../update/windows_update_service.dart';
-import '../xy_announcement/xy_announcement_pages.dart';
-import '../../services/xy_announcement/xy_announcement_service.dart';
 
 /// CI compile-time version injection via --dart-define=APP_VERSION=X
 /// Fallback display when runtime PackageInfo read fails.
@@ -1757,6 +1755,13 @@ class _SettingsPageState extends State<SettingsPage>
           description: '自定义背景图、模糊与文字可读性',
           builder: _buildBackgroundSubpage,
         ),
+        if (Platform.isAndroid)
+          SettingsSubpage(
+            title: '应用图标',
+            icon: Icons.apps_outlined,
+            description: '旧版渐变音符图标与当前图标切换',
+            builder: _buildAppIconSubpage,
+          ),
       ],
     ),
     SettingsCategory(
@@ -3197,6 +3202,36 @@ class _SettingsPageState extends State<SettingsPage>
           )
         else
           const Gap(AppSpacing.lg),
+      ],
+    );
+  }
+
+  /// 「应用图标」三级子页：旧版图标开关。
+  Widget _buildAppIconSubpage(ColorScheme colorScheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // search: 图标 旧版 桌面图标 恢复
+        AppSwitchTile(
+          title: const Text('还原旧版本 App 图标'),
+          subtitle: const Text('将桌面图标切换为旧版渐变音符图标'),
+          value: _legacyAppIconEnabled,
+          onChanged: (value) {
+            // ignore: discarded_futures
+            _setLegacyAppIconEnabled(value);
+          },
+        ),
+        _settingsDescription(
+          context,
+          '开启后使用旧版渐变音符图标；关闭后恢复当前版本图标，桌面图标可能需要等待系统刷新。',
+          colorScheme,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+        ),
       ],
     );
   }
@@ -7849,6 +7884,8 @@ class _SettingsPageState extends State<SettingsPage>
           leading: Icon(Icons.bug_report, color: colorScheme.tertiary),
           onTap: () => _showDataMigrationDialog(),
         ),
+        _buildGroupLabel('重置', colorScheme),
+        _buildResetSettingsTile(),
       ],
     );
   }
@@ -7980,18 +8017,6 @@ class _SettingsPageState extends State<SettingsPage>
             _setUpdateReminderEnabled(value);
           },
         ),
-        if (Platform.isAndroid) ...[
-          // search: 图标 旧版 桌面图标 恢复
-          AppSwitchTile(
-            title: const Text('还原旧版本 App 图标'),
-            subtitle: const Text('将桌面图标切换为旧版渐变音符图标'),
-            value: _legacyAppIconEnabled,
-            onChanged: (value) {
-              // ignore: discarded_futures
-              _setLegacyAppIconEnabled(value);
-            },
-          ),
-        ],
         // search: 更新
         ListTile(
           title: const Text('更新最新版本'),
@@ -8024,26 +8049,47 @@ class _SettingsPageState extends State<SettingsPage>
                     ? _checkWindowsUpdateManually
                     : _checkAndroidUpdateManually),
         ),
-        // search: 公告 通知 消息 历史 公告中心
-        ListenableBuilder(
-          listenable: XyAnnouncementService.instance,
-          builder: (context, _) {
-            final service = XyAnnouncementService.instance;
-            final unread = service.activeItems
-                .where((a) => !service.isSeen(a.id))
-                .length;
-            return ListTile(
-              title: const Text('公告中心'),
-              subtitle: Text(unread > 0 ? '$unread 条未读公告' : '查看最新与历史公告'),
-              leading: const Icon(Icons.campaign_outlined),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const XyAnnouncementCenterPage(),
-                  ),
-                );
-              },
-            );
+        _buildGroupLabel('更新渠道', colorScheme),
+        // [XY] v0.1.25：更新下载线路（用户自选，替代智能分流）
+        // search: 更新 下载 线路 直链 镜像 代理
+        RadioListTile<UpdateRouteMode>(
+          value: UpdateRouteMode.direct,
+          groupValue: _updateRouteMode,
+          title: const Text('GitHub 直链下载'),
+          subtitle: const Text('开了代理时选它最快'),
+          secondary: const Icon(Icons.link),
+          onChanged: (v) {
+            if (v != null) {
+              // ignore: discarded_futures
+              _setUpdateRouteMode(v);
+            }
+          },
+        ),
+        // [XY] v0.1.40：Gitee 国内直连（不依赖任何 gh 反代）
+        RadioListTile<UpdateRouteMode>(
+          value: UpdateRouteMode.gitee,
+          groupValue: _updateRouteMode,
+          title: const Text('Gitee 国内直连下载'),
+          subtitle: const Text('默认线路，不依赖代理和 gh 镜像，国内网络最稳'),
+          secondary: const Icon(Icons.language),
+          onChanged: (v) {
+            if (v != null) {
+              // ignore: discarded_futures
+              _setUpdateRouteMode(v);
+            }
+          },
+        ),
+        RadioListTile<UpdateRouteMode>(
+          value: UpdateRouteMode.mirror,
+          groupValue: _updateRouteMode,
+          title: const Text('GitHub 镜像加速下载'),
+          subtitle: const Text('没开代理时选它最快'),
+          secondary: const Icon(Icons.cloud_queue),
+          onChanged: (v) {
+            if (v != null) {
+              // ignore: discarded_futures
+              _setUpdateRouteMode(v);
+            }
           },
         ),
         // search: 官网 官方网站 主页 网站
@@ -8108,48 +8154,7 @@ class _SettingsPageState extends State<SettingsPage>
             );
           },
         ),
-        // [XY] v0.1.25：更新下载线路（用户自选，替代智能分流）
-        // search: 更新 下载 线路 直链 镜像 代理
-        RadioListTile<UpdateRouteMode>(
-          value: UpdateRouteMode.direct,
-          groupValue: _updateRouteMode,
-          title: const Text('GitHub 直链下载'),
-          subtitle: const Text('开了代理时选它最快'),
-          secondary: const Icon(Icons.link),
-          onChanged: (v) {
-            if (v != null) {
-              // ignore: discarded_futures
-              _setUpdateRouteMode(v);
-            }
-          },
-        ),
-        // [XY] v0.1.40：Gitee 国内直连（不依赖任何 gh 反代）
-        RadioListTile<UpdateRouteMode>(
-          value: UpdateRouteMode.gitee,
-          groupValue: _updateRouteMode,
-          title: const Text('Gitee 国内直连下载'),
-          subtitle: const Text('默认线路，不依赖代理和 gh 镜像，国内网络最稳'),
-          secondary: const Icon(Icons.language),
-          onChanged: (v) {
-            if (v != null) {
-              // ignore: discarded_futures
-              _setUpdateRouteMode(v);
-            }
-          },
-        ),
-        RadioListTile<UpdateRouteMode>(
-          value: UpdateRouteMode.mirror,
-          groupValue: _updateRouteMode,
-          title: const Text('GitHub 镜像加速下载'),
-          subtitle: const Text('没开代理时选它最快'),
-          secondary: const Icon(Icons.cloud_queue),
-          onChanged: (v) {
-            if (v != null) {
-              // ignore: discarded_futures
-              _setUpdateRouteMode(v);
-            }
-          },
-        ),
+        _buildGroupLabel('配置与诊断', colorScheme),
         // [XY] v0.1.43：手动检查配置更新
         // search: 配置 检查 更新 config
         ListTile(
@@ -8209,7 +8214,6 @@ class _SettingsPageState extends State<SettingsPage>
           trailing: const Icon(Icons.chevron_right, size: 18),
           onTap: _showClearDiagnosticLogsDialog,
         ),
-        _buildResetSettingsTile(),
         // ③ 法律与许可：协议 → 免责 → 开源许可
         _buildGroupLabel('法律与许可', colorScheme),
         // search: 协议 条款
