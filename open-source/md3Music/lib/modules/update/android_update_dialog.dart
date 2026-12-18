@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/services/xy_event.dart';
 import '../../../core/theme/app_dimens.dart';
 import 'apk_install_bridge.dart';
 import 'release_info.dart';
@@ -187,7 +188,16 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
 
   /// 更新前后的按钮组（与 dsh-Go 的 `pair()` 同构：左次要、右主要）。
   Widget _actions(BuildContext context, UpdatePhase phase) {
-    void close() => Navigator.of(context).pop();
+    void dismiss(String action) {
+      XyEvent.log('update.dialog.close', {
+        'version': widget.release.version,
+        'phase': _ctl.phase.name,
+        'action': action,
+      });
+      Navigator.of(context).pop();
+    }
+
+    void close() => dismiss('later');
     final size = const Size.fromHeight(44);
 
     Widget pair(String secondary, VoidCallback? onSecondary, String primary,
@@ -235,7 +245,12 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            pair('取消下载', () => _ctl.cancel(), '后台运行', close),
+            pair(
+              '取消下载',
+              () => _ctl.cancel(),
+              '后台运行',
+              () => dismiss('background'),
+            ),
             const SizedBox(height: 6),
             Text(
               '切到后台或锁屏都不会中断下载，通知栏可看进度。',
@@ -257,8 +272,13 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
   Future<void> _install(BuildContext context) async {
     final file = _ctl.file;
     if (file == null) return;
+    XyEvent.log('update.install.start', {'version': widget.release.version});
     try {
       final ok = await ApkInstallBridge.install(file.path);
+      XyEvent.log('update.install.result', {
+        'version': widget.release.version,
+        'stage': ok ? 'installer_opened' : 'need_permission',
+      });
       if (!ok) {
         _ctl.setNeedPermission();
         return;
@@ -266,6 +286,10 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
       if (context.mounted) Navigator.of(context).maybePop();
     } catch (e) {
       debugPrint('[XyUpdate] 拉起安装器失败: $e');
+      XyEvent.log('update.install.result', {
+        'version': widget.release.version,
+        'stage': 'failed',
+      });
       _ctl.markFailed('拉起系统安装器失败：$e');
     }
   }

@@ -5232,7 +5232,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (!_prefetchRequestsInFlight.add(key)) return;
 
     final prefetchSw = Stopwatch()..start();
+    XyEvent.log('prefetch.begin', {
+      'song': _shortSongId(song.id),
+      'src': cloud ? 'cloud' : 'queue',
+      'q': quality,
+      'hasPreload': song.linMusicInfo != null,
+      'queueRev': queueRevision,
+    });
     var gotUrl = false;
+    var timedOut = false;
     var applied = false;
     String? actualQuality;
     String? errClass;
@@ -5248,12 +5256,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         actualQuality = quality;
       } else {
         // 预取是背景优化：失败不应触发源熔断/扣健康分，也不污染播放指标。
+        // 预取是背景优化，不能无限等待：超过 6 秒放弃本次预取，
+        // 否则慢源/搜索回退会拖到 8~15 秒并占住 in-flight 槽位。
         final result = await _resolveUrlByXy(
           song,
           qualityOverride: quality,
           chargeFailure: false,
           markFailure: false,
-        );
+        ).timeout(const Duration(seconds: 6));
         url = result?.url;
         actualQuality = result?.quality;
       }
@@ -5288,7 +5298,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         _prefetchedUrlQuality[song.id] = quality;
       }
     } catch (e) {
-      errClass = e.runtimeType.toString();
+      timedOut = e is TimeoutException;
+      errClass = timedOut ? 'timeout' : e.runtimeType.toString();
       // 预取属于优化路径：失败不改变当前播放错误或队列状态。
       debugPrint('[PlaylistPrefetch] request failed');
     } finally {
@@ -5299,6 +5310,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         'ok': gotUrl,
         'applied': applied,
         'ms': prefetchSw.elapsedMilliseconds,
+        'timedOut': timedOut,
         if (actualQuality != null) 'gotQ': actualQuality,
         if (errClass != null) 'err': errClass,
       });

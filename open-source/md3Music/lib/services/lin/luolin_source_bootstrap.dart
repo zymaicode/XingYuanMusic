@@ -97,8 +97,9 @@ class LuolinSourceBootstrap {
   // [Luolin] 周期巡检定时器：冷启动只探一次不够——源恢复后健康度长期不更新。
   Timer? _revalidateTimer;
   static const _revalidateInterval = Duration(minutes: 15);
-  /// 单源装载超时：正常脚本 <2s，20s 只会拖长完整预热和失败判定。
-  static const _sourceLoadTimeout = Duration(seconds: 10);
+  /// 单源装载超时：正常脚本 <2s；慢源/挂起源 4s 即放弃，
+  /// 不再让 flower 这类每次都超时的源拖满 10 秒。
+  static const _sourceLoadTimeout = Duration(seconds: 4);
   int _loaded = 0;
   final List<String> _errors = <String>[];
 
@@ -210,6 +211,7 @@ class LuolinSourceBootstrap {
               'src': id,
               'ms': loadSw.elapsedMilliseconds,
               'err': e.runtimeType.toString(),
+              'detail': detail.length > 120 ? detail.substring(0, 120) : detail,
             });
             debugPrint('[LinBoot] loadScript 失败 $id: $e');
           }

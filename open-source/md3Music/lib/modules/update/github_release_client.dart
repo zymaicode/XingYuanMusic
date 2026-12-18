@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../core/services/xy_event.dart';
 import 'release_info.dart';
 
 /// 从 302 的 Location 头解析 tag 名。
@@ -104,13 +107,46 @@ static const String latestReleasePageUrl =
   final Dio _dio;
 
   @override
-  Future<ReleaseInfo?> fetchLatest() async {
-    final viaApi = await fetchLatestDetails();
-    if (viaApi != null) return viaApi;
-    final viaRedirect = await _fetchViaRedirect();
-    if (viaRedirect != null) return viaRedirect;
-    // [XY] v0.1.37：GitHub 全链失败 → 试 Gitee（国内可达性更好）。
-    return _fetchViaGitee();
+  Future<ReleaseInfo?> fetchLatest() {
+    // 并行跑 GitHub API / 302 / Gitee：任一条先成功就返回，
+    // 避免原串行链路每条各等 8 秒、最终拖到 40 秒才失败。
+    return _firstNonNull<ReleaseInfo>([
+      fetchLatestDetails(),
+      _fetchViaRedirect(),
+      _fetchViaGitee(),
+    ]);
+  }
+
+  /// 返回第一个非空结果；全部为空/失败时返回 null。
+  Future<T?> _firstNonNull<T>(List<Future<T?>> futures) {
+    if (futures.isEmpty) return Future<T?>.value(null);
+    final completer = Completer<T?>();
+    var pending = futures.length;
+    for (final future in futures) {
+      future.then((value) {
+        if (value != null && !completer.isCompleted) {
+          completer.complete(value);
+        }
+      }, onError: (Object _) {}).whenComplete(() {
+        pending--;
+        if (pending == 0 && !completer.isCompleted) {
+          completer.complete(null);
+        }
+      });
+    }
+    return completer.future;
+  }
+
+  void _logFetch(String route, Stopwatch sw, {
+    bool ok = true,
+    String? stage,
+  }) {
+    XyEvent.log('update.fetch', {
+      'route': route,
+      'ok': ok,
+      'ms': sw.elapsedMilliseconds,
+      if (stage != null) 'stage': stage,
+    });
   }
 
   /// [XY] v0.1.37：Gitee 兜底。
@@ -135,6 +171,7 @@ static const String latestReleasePageUrl =
   /// - `gitee` 线路用 template 解析出 tag/file → 拼成真实 Gitee 地址 ✓
   /// - 其它线路失败只会被降权，不影响 Gitee 线路命中。
   Future<ReleaseInfo?> _fetchViaGitee() async {
+    final sw = Stopwatch()..start();
     try {
       final uri = Uri.parse(
         'https://gitee.com/api/v5/repos/$giteeOwner/$giteeRepo/releases/latest',
@@ -145,6 +182,7 @@ static const String latestReleasePageUrl =
       );
       if (resp.statusCode != 200 || resp.data == null) {
         debugPrint('[UpdateCheck] Gitee 返回 ${resp.statusCode}');
+        _logFetch('gitee', sw, ok: false, stage: 'http_${resp.statusCode}');
         return null;
       }
       final tagName = (resp.data!['tag_name'] as String?)?.trim();
@@ -167,12 +205,14 @@ static const String latestReleasePageUrl =
       }
       if (apkName == null) {
         debugPrint('[UpdateCheck] Gitee release 里没有 .apk 资产');
+        _logFetch('gitee', sw, ok: false, stage: 'no_asset');
         return null;
       }
 
       final syntheticUrl =
           'https://github.com/$owner/$repo/releases/download/$tagName/$apkName';
       debugPrint('[UpdateCheck] 经 Gitee 兜底命中 $tagName / $apkName');
+      _logFetch('gitee', sw);
       return ReleaseInfo.fromTag(
         tagName: tagName,
         htmlUrl: 'https://gitee.com/$giteeOwner/$giteeRepo/releases/tag/$tagName',
@@ -182,6 +222,7 @@ static const String latestReleasePageUrl =
       );
     } catch (e) {
       debugPrint('[UpdateCheck] Gitee 兜底失败: $e');
+      _logFetch('gitee', sw, ok: false, stage: 'exception');
       return null;
     }
   }
@@ -190,17 +231,15 @@ static const String latestReleasePageUrl =
   /// 因此不使用只有 tag 的 302 回退结果。
   Future<ReleaseInfo?> fetchLatestDetails() => _fetchViaApi();
 
-  /// 主链路：GitHub REST API（直连 → 镜像逐个试）。
-  Future<ReleaseInfo?> _fetchViaApi() async {
-    for (final base in apiBaseCandidates) {
-      final info = await _fetchViaApiBase(base);
-      if (info != null) return info;
-    }
-    return null;
-  }
+  /// 主链路：GitHub REST API（直连 / 镜像并行）。
+  Future<ReleaseInfo?> _fetchViaApi() => _firstNonNull<ReleaseInfo>(
+    apiBaseCandidates.map(_fetchViaApiBase).toList(),
+  );
 
   Future<ReleaseInfo?> _fetchViaApiBase(String apiBase) async {
     final uri = Uri.parse(apiBase + '/repos/' + owner + '/' + repo + '/releases/latest');
+    final sw = Stopwatch()..start();
+    final route = apiBase == apiBaseCandidates.first ? 'api_direct' : 'api_mirror';
     try {
       final response = await _dio.getUri<Map<String, dynamic>>(
         uri,
@@ -214,6 +253,7 @@ static const String latestReleasePageUrl =
       );
       if (response.statusCode != 200 || response.data == null) {
         debugPrint('[UpdateCheck] API 返回 ${response.statusCode}（$apiBase），试下一个入口');
+        _logFetch(route, sw, ok: false, stage: 'http_${response.statusCode}');
         return null;
       }
       final tagName = (response.data!['tag_name'] as String?)?.trim();
@@ -240,6 +280,7 @@ static const String latestReleasePageUrl =
         }
       }
       final digest = windowsAsset?['digest'] as String?;
+      _logFetch(route, sw);
       return ReleaseInfo.fromTag(
         tagName: tagName,
         htmlUrl: (htmlUrl == null || htmlUrl.isEmpty)
@@ -259,6 +300,7 @@ static const String latestReleasePageUrl =
           ? (error.error?.toString() ?? error.message ?? '')
           : error.toString();
       debugPrint('[UpdateCheck] API 查询失败（$apiBase）：$cause');
+      _logFetch(route, sw, ok: false, stage: 'exception');
       return null;
     }
   }
@@ -273,6 +315,10 @@ static const String latestReleasePageUrl =
   }
 
   Future<ReleaseInfo?> _fetchViaRedirectUrl(String url) async {
+    final sw = Stopwatch()..start();
+    final route = url == htmlLatestCandidates.first
+        ? 'redirect_direct'
+        : 'redirect_mirror';
     try {
       final response = await _dio.getUri<void>(
         Uri.parse(url),
@@ -288,14 +334,17 @@ static const String latestReleasePageUrl =
       );
       if (tagName == null) {
         debugPrint('[UpdateCheck] 回退链路未解析出 tag（status=${response.statusCode}）');
+        _logFetch(route, sw, ok: false, stage: 'parse_tag');
         return null;
       }
+      _logFetch(route, sw);
       return ReleaseInfo.fromTag(
         tagName: tagName,
         htmlUrl: 'https://github.com/$owner/$repo/releases/tag/$tagName',
       );
     } catch (error) {
       debugPrint('[UpdateCheck] 回退链路失败：$error');
+      _logFetch(route, sw, ok: false, stage: 'exception');
       return null;
     }
   }

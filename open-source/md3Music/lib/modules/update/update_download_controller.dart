@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/services/xy_event.dart';
 import 'apk_download_service.dart';
 import 'apk_install_bridge.dart';
 import 'release_info.dart';
@@ -64,6 +65,7 @@ class UpdateDownloadController extends ChangeNotifier {
   int _lastSampleMs = 0;
   int _lastSampleBytes = 0;
   bool _cancelled = false;
+  Stopwatch? _downloadSw;
 
   void reset() {
     _phase = UpdatePhase.idle;
@@ -78,6 +80,7 @@ class UpdateDownloadController extends ChangeNotifier {
     _lastSampleMs = 0;
     _lastSampleBytes = 0;
     _cancelled = false;
+    _downloadSw = null;
     notifyListeners();
   }
 
@@ -104,6 +107,7 @@ class UpdateDownloadController extends ChangeNotifier {
 
     _release = release;
     _version = release.version;
+    _downloadSw = Stopwatch()..start();
     _phase = UpdatePhase.downloading;
     _received = 0;
     _total = release.androidApkSize ?? 0;
@@ -140,6 +144,11 @@ class UpdateDownloadController extends ChangeNotifier {
       }
       _file = file;
       _phase = UpdatePhase.ready;
+      XyEvent.log('update.ready', {
+        'version': release.version,
+        'bytes': _total,
+        'ms': _downloadSw?.elapsedMilliseconds ?? 0,
+      });
       notifyListeners();
     } catch (e) {
       if (_cancelled) return;

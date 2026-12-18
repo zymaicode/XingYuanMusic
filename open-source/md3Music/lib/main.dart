@@ -71,7 +71,7 @@ String? _autoShownReadyUpdateKey;
 
 /// 下载进入 ready 时，如果更新面板已经被用户关掉，自动重新展示；
 /// 当前面板还开着时由面板自己响应状态变化，不重复弹。
-void _maybeAutoShowReadyUpdate() {
+void _maybeAutoShowReadyUpdate(String source) {
   if (!Platform.isAndroid) return;
   final ctl = UpdateDownloadController.instance;
   if (ctl.phase != UpdatePhase.ready) {
@@ -83,21 +83,42 @@ void _maybeAutoShowReadyUpdate() {
   final key = '${release.version}|${ctl.file?.path ?? ''}';
   if (_autoShownReadyUpdateKey == key) return;
   final ctx = appNavigatorKey.currentContext;
-  if (ctx == null || !ctx.mounted) return;
+  if (ctx == null || !ctx.mounted) {
+    XyEvent.log('update.ready.show', {
+      'version': release.version,
+      'source': source,
+      'shown': false,
+      'reason': 'no_context',
+    });
+    return;
+  }
   if (isAndroidUpdateDialogVisible) {
     _autoShownReadyUpdateKey = key;
+    XyEvent.log('update.ready.show', {
+      'version': release.version,
+      'source': source,
+      'shown': false,
+      'reason': 'dialog_visible',
+    });
     return;
   }
   _autoShownReadyUpdateKey = key;
+  XyEvent.log('update.ready.show', {
+    'version': release.version,
+    'source': source,
+    'shown': true,
+  });
   unawaited(showAndroidUpdateDialog(ctx, release: release));
 }
 
-void _onUpdateDownloadChanged() => _maybeAutoShowReadyUpdate();
+void _onUpdateDownloadChanged() => _maybeAutoShowReadyUpdate('ready');
 
 class _UpdateReadyLifecycleObserver with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _maybeAutoShowReadyUpdate();
+    if (state == AppLifecycleState.resumed) {
+      _maybeAutoShowReadyUpdate('resume');
+    }
   }
 }
 

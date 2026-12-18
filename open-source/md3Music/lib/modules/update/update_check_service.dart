@@ -140,6 +140,7 @@ class UpdateCheckService {
       String reason = '',
       String current = '',
       String remote = '',
+      int fetchMs = 0,
     }) {
       XyEvent.log('update.check', {
         'trigger': trigger,
@@ -148,6 +149,7 @@ class UpdateCheckService {
         if (reason.isNotEmpty) 'reason': reason,
         if (current.isNotEmpty) 'cur': current,
         if (remote.isNotEmpty) 'remote': remote,
+        if (fetchMs > 0) 'fetchMs': fetchMs,
       });
     }
 
@@ -169,15 +171,28 @@ class UpdateCheckService {
     }
 
     ReleaseInfo? release;
+    var failureReason = 'fetch_failed';
+    final fetchSw = Stopwatch()..start();
     try {
-      release = await _source.fetchLatest();
+      // 总预算 12 秒：单条线路 8 秒、各线路并行，绝不再拖到 40 秒。
+      release = await _source.fetchLatest().timeout(
+        const Duration(seconds: 12),
+      );
+    } on TimeoutException {
+      failureReason = 'fetch_timeout';
+      debugPrint('[UpdateCheck] 查询超时（12s）');
+      release = null;
     } catch (e) {
       debugPrint('[UpdateCheck] 查询异常: $e');
       release = null;
     }
     if (release == null) {
       await _settings.setUpdateLastFailureMs(now);
-      logCheck(UpdateCheckOutcome.failed, reason: 'fetch_failed');
+      logCheck(
+        UpdateCheckOutcome.failed,
+        reason: failureReason,
+        fetchMs: fetchSw.elapsedMilliseconds,
+      );
       return UpdateCheckOutcome.failed;
     }
     await _settings.setUpdateLastCheckMs(now);
@@ -188,7 +203,12 @@ class UpdateCheckService {
       debugPrint(
         '[UpdateCheck] 已是最新（本地 ${current.isEmpty ? '未知' : current}，远端 ${release.version}）',
       );
-      logCheck(UpdateCheckOutcome.upToDate, current: current, remote: release.version);
+      logCheck(
+        UpdateCheckOutcome.upToDate,
+        current: current,
+        remote: release.version,
+        fetchMs: fetchSw.elapsedMilliseconds,
+      );
       return UpdateCheckOutcome.upToDate;
     }
 
@@ -209,6 +229,7 @@ class UpdateCheckService {
         reason: 'notified_today',
         current: current,
         remote: release.version,
+        fetchMs: fetchSw.elapsedMilliseconds,
       );
       return UpdateCheckOutcome.skipped;
     }
@@ -217,7 +238,12 @@ class UpdateCheckService {
     await _settings.setUpdateLastNotifiedDay(today);
     await _notify(release, current);
     debugPrint('[UpdateCheck] 已提醒新版本 ${release.version}（本地 $current）');
-    logCheck(UpdateCheckOutcome.notified, current: current, remote: release.version);
+    logCheck(
+      UpdateCheckOutcome.notified,
+      current: current,
+      remote: release.version,
+      fetchMs: fetchSw.elapsedMilliseconds,
+    );
     return UpdateCheckOutcome.notified;
   }
 
