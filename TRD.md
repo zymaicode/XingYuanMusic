@@ -618,6 +618,7 @@ void _showLoginRequiredDialog() {
 | TRD-06 发布工程 | FR-08 | ✅ |
 | TRD-07 外壳适配 | 全部 FR | ✅ |
 | TRD-08 置空机制 | FR-07 | ✅ |
+| TRD-09 musicdl ABC 补充音源 | FR-09 | 🟡 进行中 |
 
 ---
 
@@ -638,10 +639,23 @@ void _showLoginRequiredDialog() {
 
 ---
 
+## 13. musicdl ABC 补充音源（TRD-09，实验）
+
+- **目标**：在落雪之外增加可插拔补充解析引擎；A 本地内嵌 Python、B 逐源 Dart、C 服务端 musicdl 三路并行。
+- **业务入口**：`lib/services/musicdl/musicdl_bridge.dart`，仅通过 `MusicDlEngine` 接口调用；`xy_playback_bridge.dart` 只在落雪全部失败后的 fallback 调用，默认 `MUSICDL_ENGINE=disabled`。
+- **统一协议**：`search(keyword, sources, limit)` / `resolve(track, quality)`；统一字段 `source/platform/identifier/title/artist/durationSec/quality/downloadUrl/headers/cookies`，搜索与解析均有 `musicdl.*` 日志。
+- **A 路**：`android/musicdl_engine/` 隔离目录，含 Python worker 与 Kotlin 协议入口；尚未接入 Chaquopy，不进入正式 sourceSets。
+- **B 路**：`lib/services/musicdl/sources/`；`MiguSource` 已通过真实网络搜索+FLAC 取链验证；`QianqianSource` tracklink 当前返回 sign 错误，暂未注册。
+- **C 路**：`server/musicdl_engine/server.py`（`/health` `/sources` `/search` `/resolve`）与 Dart `RemoteMusicDlEngine`；Python 语法检查通过，尚未部署。
+- **可逆性**：删除 A 路只删 `android/musicdl_engine/`、`local_python_engine.dart`、embedded_python 分支和 Gradle 依赖；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。
+
+---
+
 ## 变更记录
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.4.0 | 2026-12-18 | 新增 TRD-09：musicdl ABC 通用引擎协议、默认关闭 fallback、A/B/C 隔离实现与清理边界 |
 | v0.0.1 | 2026-12-02 | 建立 |
 | v0.2.0 | 2026-12-04 | 按实机验证修订：能力边界、并发抢答、C FFI、7 单元、歌词平台约束、strip 陷阱 |
 | v0.3.0 | 2026-12-10 | **对齐 v0.1.0 实现**：SQLite 持久化、四层缓存、纯单源、歌词三级链路与解码、bundle 可复现构建、`XyDiag`、CI 发布工程、三起事故的防复发 |

@@ -10,6 +10,7 @@ import '../lin/luolin_search_service.dart';
 import '../lin/luolin_source_bootstrap.dart';
 import '../lin/lin_metrics.dart'; // [XY] v0.1.10 取链耗时/成功率打点
 import '../lin/luolin_source_service.dart';
+import '../musicdl/musicdl_bridge.dart';
 import '../xy_governance/xy_governance_store.dart';
 import '../xy_governance/xy_platforms.dart';
 import '../xy_source/xy_source_manager.dart';
@@ -290,7 +291,14 @@ class XyPlaybackBridge {
         'q': quality,
         'ms': evtSw.elapsedMilliseconds,
       });
-      return null;
+      final musicDl = await _resolveWithMusicDlFallback(
+        name: name,
+        artist: artist,
+        durationSec: durationSec,
+        quality: quality,
+        songId: songId,
+      );
+      return musicDl;
     }
 
     final requestedQ = mapQuality(quality);
@@ -605,7 +613,42 @@ class XyPlaybackBridge {
       _searchHitCache.remove(cacheKey);
       onLog?.call('[XyBridge] 搜索缓存元数据取链失败，已作废: ' + name);
     }
-    return null;
+    final musicDl = await _resolveWithMusicDlFallback(
+      name: name,
+      artist: artist,
+      durationSec: durationSec,
+      quality: quality,
+      songId: songId,
+    );
+    return musicDl;
+  }
+
+  /// musicdl 是独立 fallback 引擎：默认关闭，启用后只接在落雪失败之后。
+  Future<XyResolveResult?> _resolveWithMusicDlFallback({
+    required String name,
+    required String artist,
+    int? durationSec,
+    required String quality,
+    required String songId,
+  }) async {
+    if (!MusicDlBridge.instance.isEnabled) return null;
+    final md = await MusicDlBridge.instance.resolveForSong(
+      name: name,
+      artist: artist,
+      durationSec: durationSec,
+      quality: quality,
+      songId: songId,
+    );
+    if (md == null || md.url.isEmpty) return null;
+    if (songId.isNotEmpty) {
+      unawaited(LinGovernanceDb.instance.saveUrl(songId, md.url, md.quality));
+    }
+    return XyResolveResult(
+      url: md.url,
+      quality: md.quality,
+      source: 'musicdl:${md.source}',
+      platform: md.platform,
+    );
   }
 
   /// 从搜索结果中匹配目标歌曲。

@@ -1,0 +1,3 @@
+# Server-side musicdl engine (C route).
+# Deploy in its own venv/container; does not run inside the Android app.
+musicdl==2.14.2

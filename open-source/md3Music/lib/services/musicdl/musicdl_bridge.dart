@@ -1,0 +1,219 @@
+import 'dart:async';
+
+import '../../core/services/xy_event.dart';
+import 'engines/local_python_engine.dart';
+import 'engines/native_dart_engine.dart';
+import 'engines/remote_engine.dart';
+import 'musicdl_engine.dart';
+import 'musicdl_models.dart';
+import 'sources/migu_source.dart';
+import 'sources/musicdl_source.dart';
+
+/// musicdl 引擎选择开关。
+///
+/// 默认 disabled：不启用任何 musicdl 引擎，保证原有包体与行为不变。
+/// 构建时通过 dart-define 切换：
+///   --dart-define=MUSICDL_ENGINE=native_dart
+///   --dart-define=MUSICDL_ENGINE=embedded_python
+///   --dart-define=MUSICDL_ENGINE=remote --dart-define=MUSICDL_REMOTE_URL=...
+class MusicDlConfig {
+  static const String engine = String.fromEnvironment(
+    'MUSICDL_ENGINE',
+    defaultValue: 'disabled',
+  );
+  static const String remoteUrl = String.fromEnvironment(
+    'MUSICDL_REMOTE_URL',
+    defaultValue: '',
+  );
+  static const String remoteToken = String.fromEnvironment(
+    'MUSICDL_REMOTE_TOKEN',
+    defaultValue: '',
+  );
+}
+
+MusicDlEngine? _buildConfiguredEngine() {
+  switch (MusicDlConfig.engine) {
+    case 'native_dart':
+      return NativeDartEngine(sources: <MusicDlSource>[
+        // 千千源协议文件保留在 sources/qianqian_source.dart；当前 tracklink 返回
+        // sign 错误，先不注册，等协议复核后再加入。
+        MiguSource(),
+      ]);
+    case 'embedded_python':
+      return LocalPythonEngine();
+    case 'remote':
+      if (MusicDlConfig.remoteUrl.isEmpty) return null;
+      return RemoteMusicDlEngine(
+        baseUrl: MusicDlConfig.remoteUrl,
+        token: MusicDlConfig.remoteToken,
+      );
+    default:
+      return null;
+  }
+}
+
+/// musicdl 的统一业务入口。
+///
+/// 只暴露 search / resolveForSong，不包含任何引擎实现细节。
+class MusicDlBridge {
+  MusicDlBridge({MusicDlEngine? engine}) : _engine = engine;
+
+  static final MusicDlBridge instance =
+      MusicDlBridge(engine: _buildConfiguredEngine());
+
+  final MusicDlEngine? _engine;
+
+  MusicDlEngine? get engine => _engine;
+
+  bool get isEnabled => _engine?.isAvailable ?? false;
+
+  String get engineId => _engine?.id ?? 'disabled';
+
+  Future<List<String>> sources() async => _engine?.sources() ?? <String>[];
+
+  Future<List<MusicDlTrack>> search(
+    String keyword, {
+    List<String>? sources,
+    int limit = 10,
+  }) async {
+    final engine = _engine;
+    if (engine == null || !engine.isAvailable) return <MusicDlTrack>[];
+    return engine.search(keyword, sources: sources, limit: limit);
+  }
+
+  /// 落雪取链失败后的统一 fallback。
+  ///
+  /// 只返回中性的 [MusicDlResolveResult]，由桥接层包装成 XyResolveResult，
+  /// 避免 musicdl 层反向依赖播放桥接。
+  Future<MusicDlResolveResult?> resolveForSong({
+    required String name,
+    required String artist,
+    int? durationSec,
+    required String quality,
+    required String songId,
+  }) async {
+    final engine = _engine;
+    if (engine == null || !engine.isAvailable) return null;
+    final sw = Stopwatch()..start();
+    final song = songId.length > 8 ? songId.substring(0, 8) : songId;
+    final keyword = '$name $artist'.trim();
+    XyEvent.log('musicdl.fallback.begin', {
+      'engine': engine.id,
+      'song': song,
+      'q': quality,
+    });
+    try {
+      final tracks = await engine
+          .search(keyword, limit: 10)
+          .timeout(const Duration(seconds: 16));
+      XyEvent.log('musicdl.search.end', {
+        'engine': engine.id,
+        'song': song,
+        'n': tracks.length,
+        'ms': sw.elapsedMilliseconds,
+      });
+      final matches = _matchTracks(tracks, name, artist, durationSec);
+      if (matches.isEmpty) {
+        XyEvent.log('musicdl.match', {
+          'engine': engine.id,
+          'song': song,
+          'ok': false,
+        });
+        return null;
+      }
+      MusicDlResolveResult? result;
+      for (var i = 0; i < matches.length && i < 4; i++) {
+        final match = matches[i];
+        XyEvent.log('musicdl.match', {
+          'engine': engine.id,
+          'song': song,
+          'ok': true,
+          'idx': i,
+          'src': match.source,
+          'plat': match.platform,
+        });
+        if (match.downloadUrl != null && match.downloadUrl!.isNotEmpty) {
+          result = MusicDlResolveResult(
+            url: match.downloadUrl!,
+            quality: match.quality ?? quality,
+            source: match.source,
+            platform: match.platform,
+            headers: match.headers,
+            cookies: match.cookies,
+            raw: match.raw,
+          );
+        } else {
+          result = await engine.resolve(match, quality: quality);
+        }
+        final ok = result != null && result.url.isNotEmpty;
+        XyEvent.log('musicdl.resolve.end', {
+          'engine': engine.id,
+          'song': song,
+          'ok': ok,
+          'idx': i,
+          'src': match.source,
+          'plat': match.platform,
+          'q': quality,
+          if (result != null) 'gotQ': result.quality,
+          'ms': sw.elapsedMilliseconds,
+        });
+        if (ok) return result;
+      }
+      return null;
+    } catch (e) {
+      XyEvent.log('musicdl.fallback.error', {
+        'engine': engine.id,
+        'song': song,
+        'err': e.runtimeType.toString(),
+        'ms': sw.elapsedMilliseconds,
+      });
+      return null;
+    }
+  }
+
+  List<MusicDlTrack> _matchTracks(
+    List<MusicDlTrack> tracks,
+    String name,
+    String artist,
+    int? durationSec,
+  ) {
+    final normName = _norm(name);
+    final normArtist = _norm(artist);
+    final scored = <MapEntry<MusicDlTrack, int>>[];
+    final seen = <String>{};
+    for (final track in tracks) {
+      final key = '${track.source}|${track.identifier}';
+      if (!seen.add(key)) continue;
+      final tn = _norm(track.title);
+      if (tn.isEmpty) continue;
+      final nameOk =
+          tn == normName || tn.contains(normName) || normName.contains(tn);
+      if (!nameOk) continue;
+
+      final ta = _norm(track.artist);
+      final artistOk = normArtist.isEmpty ||
+          ta.isEmpty ||
+          ta.contains(normArtist) ||
+          normArtist.contains(ta);
+      if (!artistOk) continue;
+
+      var score = 0;
+      if (tn == normName) score += 10;
+      if (ta.isNotEmpty && artistOk) score += 5;
+      if (durationSec != null &&
+          durationSec > 0 &&
+          track.durationSec > 0 &&
+          (track.durationSec - durationSec).abs() <= 2) {
+        score += 3;
+      }
+      if (track.downloadUrl != null && track.downloadUrl!.isNotEmpty) score += 1;
+      scored.add(MapEntry(track, score));
+    }
+    scored.sort((a, b) => b.value.compareTo(a.value));
+    return scored.map((e) => e.key).toList(growable: false);
+  }
+
+  String _norm(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s\-_()（）\[\]【】]'), '');
+}
