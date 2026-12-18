@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-18T06:00:00Z",
+  "items": [
+    {
+      "id": "20261218-source-notice-001",
+      "title": "音源维护通知",
+      "content": "今天 20:00 至 22:00 进行音源维护，期间部分歌曲可能暂时无法播放。\n\n**请耐心等待**，维护完成后即可恢复。更多信息可查看[官网](https://chuanyunyunzang.art)。",
+      "level": "important",
+      "publishedAt": "2026-12-18T05:00:00Z",
+      "expiresAt": "2026-12-21T00:00:00Z",
+      "minBuild": null,
+      "maxBuild": null,
+      "platforms": [
+        "android"
+      ],
+      "pinned": false,
+      "media": [
+        {
+          "type": "image",
+          "url": "https://picsum.photos/seed/xy-announcement/1200/600",
+          "caption": "公告配图示例"
+        },
+        {
+          "type": "video",
+          "url": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+          "poster": "https://picsum.photos/seed/xy-announcement-video/1200/600",
+          "caption": "公告视频示例"
+        }
+      ],
+      "actions": [
+        {
+          "label": "查看官网",
+          "type": "url",
+          "url": "https://chuanyunyunzang.art"
+        },
+        {
+          "label": "打开设置",
+          "type": "route",
+          "route": "/settings"
+        },
+        {
+          "label": "复制公告编号",
+          "type": "copy",
+          "text": "20261218-source-notice-001"
+        }
+      ]
+    },
+    {
+      "id": "20261218-new-feature-002",
+      "title": "新版功能说明",
+      "content": "### 新增公告中心\n\n- 发现页显示普通公告横幅\n- 设置 → 关于 → 公告中心可查看历史公告\n- 重要公告会在启动时弹出提醒",
+      "level": "normal",
+      "publishedAt": "2026-12-18T04:00:00Z",
+      "expiresAt": null,
+      "minBuild": null,
+      "maxBuild": null,
+      "platforms": [
+        "android"
+      ],
+      "pinned": false,
+      "media": [],
+      "actions": [
+        {
+          "label": "查看公告中心说明",
+          "type": "route",
+          "route": "/settings"
+        }
+      ]
+    }
+  ]
+}

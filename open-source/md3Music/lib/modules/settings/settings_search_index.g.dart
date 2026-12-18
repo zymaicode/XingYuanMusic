@@ -1009,6 +1009,7 @@ kSettingsSearchIndex = [
     aliases: '图标 旧版 桌面图标 恢复',
   ),
   (label: '更新最新版本', category: '关于', subpage: '', aliases: '更新'),
+  (label: '公告中心', category: '关于', subpage: '', aliases: '公告 通知 消息 历史 公告中心'),
   (label: '官网', category: '关于', subpage: '', aliases: '官网 官方网站 主页 网站'),
   (label: '项目地址', category: '关于', subpage: '', aliases: '项目地址 GitHub 开源 仓库 网页'),
   (

@@ -70,6 +70,8 @@ import 'main.dart'
         pendingShortcutType,
         shortcutTabRequest;
 import 'modules/discover/discover_page.dart';
+import 'modules/xy_announcement/xy_announcement_pages.dart';
+import 'services/xy_announcement/xy_announcement_service.dart';
 import 'modules/mcp/mcp_app_features.dart';
 import 'modules/mcp/mcp_confirm_dialog.dart';
 import 'modules/mcp/mcp_local_library.dart';
@@ -1315,6 +1317,8 @@ class _SystemUiUpdaterState extends State<_SystemUiUpdater>
     // 当应用从后台恢复或从其他页面返回时，恢复系统 UI
     if (state == AppLifecycleState.resumed) {
       _updateSystemUi();
+      XyAnnouncementService.instance.refreshOnResume();
+      unawaited(presentPendingXyAnnouncement(appNavigatorKey));
       // 回前台补一轮连接态读数：心跳只在「勾着且本平台可读」时存在，
       // 进程被挂起期间车机可能已经连上/断开/换了深浅色，这里当场对齐一次，
       // 不等下一次心跳（否则用户会看到主题滞后两三秒才翻）。

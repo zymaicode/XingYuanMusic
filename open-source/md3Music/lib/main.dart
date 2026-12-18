@@ -59,6 +59,8 @@ import 'core/services/diagnostic_reporter.dart';
 import 'modules/update/update_route_mode.dart';
 import 'services/xy_bridge/xy_playback_bridge.dart';
 import 'core/services/xy_event.dart';
+import 'services/xy_announcement/xy_announcement_service.dart';
+import 'modules/xy_announcement/xy_announcement_pages.dart';
 
 /// 顶级 Navigator 的 GlobalKey，预留供后续扩展使用。
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -102,6 +104,15 @@ Future<void> _main() async {
       initialThemeMode: initialThemeMode,
     ),
   );
+
+  // [XY] 公告：不阻塞首帧，先读缓存再后台拉取；重要公告由根 Navigator 弹出。
+  XyAnnouncementService.instance.onUpdated = () {
+    unawaited(presentPendingXyAnnouncement(appNavigatorKey));
+  };
+  unawaited(XyAnnouncementService.instance.initialize());
+  Future.delayed(const Duration(seconds: 3), () {
+    unawaited(presentPendingXyAnnouncement(appNavigatorKey));
+  });
 
   // [XY] v0.1.41：配置更新确认面板（首帧后弹，避免和开屏动画抢）。
   // 再等 1.5 秒 —— 冷启动时首页还在加载数据，立刻弹窗会很突兀。

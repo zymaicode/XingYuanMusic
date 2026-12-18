@@ -122,6 +122,8 @@ import '../../core/services/diagnostic_reporter.dart';
 import '../update/update_route_mode.dart';
 import '../update/windows_update_dialog.dart';
 import '../update/windows_update_service.dart';
+import '../xy_announcement/xy_announcement_pages.dart';
+import '../../services/xy_announcement/xy_announcement_service.dart';
 
 /// CI compile-time version injection via --dart-define=APP_VERSION=X
 /// Fallback display when runtime PackageInfo read fails.
@@ -8021,6 +8023,28 @@ class _SettingsPageState extends State<SettingsPage>
               : (Platform.isWindows
                     ? _checkWindowsUpdateManually
                     : _checkAndroidUpdateManually),
+        ),
+        // search: 公告 通知 消息 历史 公告中心
+        ListenableBuilder(
+          listenable: XyAnnouncementService.instance,
+          builder: (context, _) {
+            final service = XyAnnouncementService.instance;
+            final unread = service.activeItems
+                .where((a) => !service.isSeen(a.id))
+                .length;
+            return ListTile(
+              title: const Text('公告中心'),
+              subtitle: Text(unread > 0 ? '$unread 条未读公告' : '查看最新与历史公告'),
+              leading: const Icon(Icons.campaign_outlined),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const XyAnnouncementCenterPage(),
+                  ),
+                );
+              },
+            );
+          },
         ),
         // search: 官网 官方网站 主页 网站
         ListTile(

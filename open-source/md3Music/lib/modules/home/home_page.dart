@@ -21,6 +21,7 @@ import '../../widgets/song_list_item.dart';
 import '../../widgets/scroll_aware_app_bar.dart';
 import '../login/login_page.dart';
 import '../player/secondary_mini_player.dart';
+import '../xy_announcement/xy_announcement_pages.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -171,6 +172,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
+            const SliverToBoxAdapter(child: XyAnnouncementBanner()),
             if (_isLoading)
               const SliverToBoxAdapter(
                 child: Center(

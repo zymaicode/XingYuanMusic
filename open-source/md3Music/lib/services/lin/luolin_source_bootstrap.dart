@@ -111,7 +111,9 @@ class LuolinSourceBootstrap {
   /// 达到阈值或 loadAllEnabled 结束时放行。
   final Completer<void> _enough = Completer<void>();
   Future<void> get enoughSources => _enough.future;
-  static const int _enoughSourcesCount = 3;
+  // 冷启动首播需要足够多的平台候选；3 个源可能只有 2 个支持当前平台，
+  // 会先押到慢源上等满 8 秒。改为 5 个（不足 5 个时仍由 2.5 秒上限放行）。
+  static const int _enoughSourcesCount = 5;
 
   int get loadedCount => _loaded;
   List<String> get errors => List.unmodifiable(_errors);
@@ -160,11 +162,12 @@ class LuolinSourceBootstrap {
       final all = [...builtin, ...imported].where((e) => !disabled.contains(e.key)).toList();
       warmTargets = all.length;
       XyEvent.log('source.warm.begin', {'targets': warmTargets});
-      // [Luolin] 性能：工作池并发（4 路），不再按批次互相等待。
-      // 旧实现每批 2 个且 await Future.wait：一个坏源超时会卡住整批，
-      // 后面的好源直到 20s 后才开始装载，冷启动前几秒只有 1~2 个候选源。
-      // 现在慢源只占一个工作槽，其它槽继续装载后续源；LinRuntime 用 callId 支持并发。
-      const int concurrency = 4;
+      // [Luolin] 性能：工作池并发装载。
+      // 原 4 路时字母序靠前的慢源会占住工作槽，xinghai/xinglan 等真正快的源
+      // 要等 7 秒后才进来，冷启动首播只拿到 fish+huibq，等满 8 秒超时。
+      // 现在内置 8 路全部同时启动；LinRuntime 用 callId 支持并发，
+      // 单个慢源不再阻止其它源参与首播抢答。
+      const int concurrency = 8;
       var nextIndex = 0;
       Future<void> worker() async {
         while (true) {
@@ -179,9 +182,17 @@ class LuolinSourceBootstrap {
                 .loadScript(id, entry.value)
                 .timeout(_sourceLoadTimeout);
             _loaded++;
-            if (!_enough.isCompleted && _loaded >= _enoughSourcesCount) {
+            final enoughCount = all.length < _enoughSourcesCount
+                ? all.length
+                : _enoughSourcesCount;
+            if (!_enough.isCompleted && _loaded >= enoughCount) {
               _enough.complete();
             }
+            XyEvent.log('source.warm.loaded', {
+              'src': id,
+              'ms': loadSw.elapsedMilliseconds,
+              'loaded': _loaded,
+            });
             // [XY] v0.1.1：首个源可用即放行底层的 ready；桥接还会等 enoughSources。
             if (!_ready.isCompleted) {
               _ready.complete();
