@@ -1,6 +1,6 @@
-# musicdl ABC 接入方案
+# musicdl B+C 接入方案
 
-目标：三条路线并行，不动落雪内核；后续按体积/成功率删减。
+目标：落雪之外补充解析引擎，仅保留 **B 逐源 Dart** 与 **C 服务端 musicdl** 两路；A 本地内嵌 Python 已按用户决策删除。不动落雪内核。
 
 ## 共用层
 
@@ -12,29 +12,34 @@
 - `sources/`：逐源 Dart 引擎（B 路）
 - `engines/native_dart_engine.dart`：B 路编排
 - `engines/remote_engine.dart`：C 路 HTTP 引擎
-- `engines/local_python_engine.dart`：A 路 MethodChannel 适配（唯一 Dart 侧引用）
 
-业务接入点只有 `xy_playback_bridge.dart` 在落雪全部失败后的 fallback，
-默认关闭。
+业务接入点只有 `xy_playback_bridge.dart` 在落雪全部失败后的 fallback，默认关闭。
+真机验证可用 `--dart-define=MUSICDL_FORCE_FALLBACK=true` 跳过落雪直走补充引擎，该开关默认 false，不改变正式构建。
 
 构建开关：
 
 ```
-MUSICDL_ENGINE=disabled|native_dart|embedded_python|remote
+MUSICDL_ENGINE=disabled|native_dart|remote
 MUSICDL_REMOTE_URL=...
 MUSICDL_REMOTE_TOKEN=...
 ```
 
-## A 路：本地内嵌 Python
+## A 路：已删除
 
-- 协议与 worker：`android/musicdl_engine/python/musicdl_worker.py`
-- Kotlin 协议入口：`android/musicdl_engine/kotlin/MusicDlEngineBridge.kt`
-- 尚未接入 Chaquopy；当前默认 disabled，不增加 APK 体积。
-- 删除方式：删 `android/musicdl_engine/`、`local_python_engine.dart` 及 Gradle 依赖。
+用户已决定删除本地内嵌 Python，并已执行：
+
+- 删除 `android/musicdl_engine/`（Python worker、Kotlin 入口、README）
+- 删除 `lib/services/musicdl/engines/local_python_engine.dart`
+- 移除 `musicdl_bridge.dart` 的 embedded_python 分支与文档开关
+- 移除 Chaquopy PoC 工作树与临时 Python 3.11
+- 不再引入 Chaquopy / Python 运行时
+
+历史 PoC 结论仅作记录：Chaquopy 17.2 可与 AGP 9.1.1 配置，但完整 `musicdl==2.14.2` 依赖缺 `pycryptodomex>=3.23`；`--no-deps` 基线 APK 52.6MB，Python 相关约 30.89MB 未压缩 / 19.09MB 压缩。
 
 ## B 路：逐源 Dart
 
-- 已验证：`MiguSource`（搜索 + listen-url + 响应解密 + flac 取链）在 Windows 临时网络探测通过。
+- 已验证：`MiguSource`（搜索 + listen-url + 响应解密 + flac 取链）和 `FiveSingSource`（搜索 + getSongUrl 取链）均在真实网络通过，真机 native_dart 已验证咪咕 FLAC 解析与预取。
+- `MiguSource`/`FiveSingSource` 的 `auto` 档已修正为优先高品质格式。
 - `QianqianSource` 协议已写，但当前 tracklink 返回 `sign无效`，暂不注册。
 - 删除/替换单源不影响业务层。
 
@@ -42,12 +47,13 @@ MUSICDL_REMOTE_TOKEN=...
 
 - `server/musicdl_engine/server.py`
 - API：`/health`、`/sources`、`/search`、`/resolve`
-- `RemoteMusicDlEngine` 通过 HTTP 调用；独立部署，不进入 APK。
+- 已部署 `/opt/xy-musicdl`（systemd），经 Caddy 暴露为 `https://chuanyunyunzang.art/xy-musicdl/*`；公网 `/health`、`/search` 通过。
+- `FiveSingMusicClient` 在 VPS 可用；`MiguMusicClient` 在 VPS 返回缺少 `songResultData` 的空结构（尝试参数/请求头变化仍为空），当前不以其作为远程兜底来源。
+- `RemoteMusicDlEngine` 真机已命中线上 `/search`；`/resolve` 已由 host 端到端测试验证，真机队列无 5sing 匹配曲目，未触发 `/resolve`。
+- 服务端已禁用 musicdl logging，避免搜索词写入 journal。
 
-## 删除本地 Python 时的清理清单
+## 后续清理清单（仅 B/C）
 
-1. 删除 `android/musicdl_engine/`
-2. 删除 `lib/services/musicdl/engines/local_python_engine.dart`
-3. 从 `musicdl_bridge.dart` 移除 embedded_python 分支
-4. 移除构建脚本中的 Chaquopy / module 引用
-5. 不需要修改 `xy_playback_bridge.dart`、播放器、落雪内核
+1. 删除 B 路只需移除 `sources/` 注册和 `native_dart_engine.dart` 引用
+2. 删除 C 路只需移除 `remote_engine.dart` 引用并停止服务端
+3. 不需要修改 `xy_playback_bridge.dart`、播放器、落雪内核

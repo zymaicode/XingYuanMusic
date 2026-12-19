@@ -35,6 +35,12 @@ class XyPlaybackBridge {
   XyPlaybackBridge._();
   static final XyPlaybackBridge instance = XyPlaybackBridge._();
 
+  /// 仅用于真机验证 musicdl fallback：正常构建为 false，不改变默认路由。
+  static const bool _forceMusicDlFallback = bool.fromEnvironment(
+    'MUSICDL_FORCE_FALLBACK',
+    defaultValue: false,
+  );
+
   bool _ready = false;
 
   /// [XY] v0.1.34：装载中的 Future 缓存，防止并发重复装载。
@@ -284,6 +290,16 @@ class XyPlaybackBridge {
     final song8 = songId.length <= 8
         ? songId
         : songId.substring(0, 8);
+    if (_forceMusicDlFallback) {
+      final forced = await _resolveWithMusicDlFallback(
+        name: name,
+        artist: artist,
+        durationSec: durationSec,
+        quality: quality,
+        songId: songId,
+      );
+      if (forced != null) return forced;
+    }
     if (!await ensureReady()) {
       onLog?.call('[XyBridge] 无可用源');
       XyEvent.log('fetch.noSource', {

@@ -103,7 +103,7 @@
 | M78 | **v0.1.46–v0.1.48 搜索三 TAB 补齐（专辑/歌手/歌单）** | ✅ **已完成**（2026-12-13） |
 | M79 | **v0.3.4 公告功能 + 冷启动源预热修复** | ✅ 已完成（2026-12-18） |
 | M80 | **v0.3.5 后台更新自动弹窗 + 设置项整理** | ✅ 已完成（2026-12-18） |
-| M81 | **musicdl ABC 接入第一层**（快照、通用引擎/桥接、B 咪咕源、C 服务桥、A 隔离协议） | 🟡 进行中（2026-12-18） |
+| M81 | **musicdl B+C 双路接入**（快照、通用引擎/桥接、B 咪咕/5sing、C 上线；A 已删除） | 🟡 持续投入（2026-12-19） |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -283,16 +283,18 @@
 | T-187 | Gitee 不支持 Range → 直接单流 | M76 | ✅ 完成 | `UpdateRoute.supportsRange` 能力标记；Gitee 标 false；`canSegment` 判断在规划分段前决定单流，不再先试错 |
 | T-188 | 配置改为用户确认后生效 | M77 | ✅ 完成 | `RemoteConfig` 加 pending/confirmPending/declinePending；`config_update_dialog.dart`；首次安装静默应用；拒绝记 prefs 不再骚扰 |
 | T-189 | 冷启动检查 + 手动按钮 | M77 | ✅ 完成 | 冷启动 `load(force:true)` + 5 分钟防抖；设置页「检查配置更新」 |
-| T-190 | 创建 musicdl 接入前快照 | M81 | ✅ 完成 | `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218` @ `d2a37a7`；v0.3.5 @ `28145dc` 已核对 GitHub |
-| T-191 | musicdl 通用引擎协议与默认关闭 fallback | M81 | ✅ 完成 | `lib/services/musicdl/`；`input` 三引擎接口，`xy_playback_bridge.dart` 尾部 fallback；构建开关 `MUSICDL_ENGINE` |
-| T-192 | B 路咪咕 Dart 原生源 | M81 | ✅ 完成（首源） | `MiguSource` 搜索 + listen-url + 响应解密；临时网络测试 `tracks=20`、`resolve=flac`；千千源 tracklink sign 错误暂不注册 |
-| T-193 | C 路服务端 musicdl HTTP 桥 | M81 | 🟡 已写未部署 | `server/musicdl_engine/server.py`；`py_compile` 通过；Dart `RemoteMusicDlEngine` 已写 |
-| T-194 | A 路本地内嵌 Python 隔离协议 | M81 | 🟡 骨架完成 | `android/musicdl_engine/` Python worker + Kotlin 入口；Dart `LocalPythonEngine`；Chaquopy 未接入，默认不增加包体 |
-| T-195 | 本轮五项文档同步 | M81 | ✅ 完成 | CLAUDE/AGENT/PRD/TRD/ARD 已补 musicdl ABC 状态、开关、边界和清理清单 |
-| T-196 | Chaquopy/AGP 兼容性与体积 PoC | M81 | ⏳ 下一轮 | 等待执行 |
-| T-197 | 服务端部署与远程链路验证 | M81 | ⏳ 下一轮 | 等待执行 |
-| T-198 | 千千 sign 修复/增加可用 Dart 源 | M81 | ⏳ 下一轮 | 等待执行 |
-| T-199 | 真机启用 native_dart/remote fallback 验证 | M81 | ⏳ 下一轮 | 等待执行 |
+| MDL-01 | 创建 musicdl 接入前快照 | M81 | ✅ 完成 | `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218` @ `d2a37a7`；v0.3.5 @ `28145dc` 已核对 GitHub |
+| MDL-02 | musicdl 通用引擎协议与默认关闭 fallback | M81 | ✅ 完成 | `lib/services/musicdl/`；双引擎接口（native_dart / remote），`xy_playback_bridge.dart` 尾部 fallback；构建开关 `MUSICDL_ENGINE` |
+| MDL-03 | B 路咪咕 Dart 原生源 | M81 | ✅ 完成（首源） | `MiguSource` 搜索 + listen-url + 响应解密；临时网络测试 `tracks=20`、`resolve=flac`；千千源 tracklink sign 错误暂不注册 |
+| MDL-04 | C 路服务端 musicdl HTTP 桥 | M81 | ✅ 部署完成（5sing 可用） | `/opt/xy-musicdl` + systemd + Caddy；公网 `/health` `/search` 通过；真机 remote 搜索已到线上；VPS 咪咕返回空结构 |
+| MDL-05 | A 路本地内嵌 Python 隔离协议 | M81 | ❌ 已删除（用户决策） | 目录、Dart 适配器、配置分支、Chaquopy PoC 工作树均已移除；仅保留历史记录 |
+| MDL-06 | 本轮五项文档同步 | M81 | ✅ 完成 | CLAUDE/AGENT/PRD/TRD/ARD 已补 musicdl ABC 状态、开关、边界和清理清单 |
+| MDL-07 | Chaquopy/AGP 兼容性与体积 PoC | M81 | ✅ 完成（有阻塞） | Chaquopy 17.2 + AGP 9.1.1 + Python 3.11 可配置；完整 `musicdl==2.14.2` 缺 `pycryptodomex>=3.23`；`--no-deps` 基线 APK 52.6MB，Python 相关约 30.89MB 未压缩 / 19.09MB 压缩 |
+| MDL-08 | 服务端部署与远程链路验证 | M81 | ✅ 完成（5sing 可用） | `/opt/xy-musicdl` + systemd + Caddy `/xy-musicdl/*`；公网 `/health` `/search` 通过；真机 remote 搜索已到线上；VPS 上咪咕返回空结构，服务端日志已禁用 musicdl 关键词 |
+| MDL-09 | 千千 sign 修复/增加可用 Dart 源 | M81 | ✅ 完成（增源） | 新增 `FiveSingSource` 并通过真实网络搜索+取链；千千 tracklink sign 错误仍未修复、未注册 |
+| MDL-10 | 真机启用 native_dart/remote fallback 验证 | M81 | ✅ 完成（remote 部分） | native_dart 真机命中咪咕搜索+FLAC 取链+预取；remote 真机命中线上 `/search`，队列无匹配不触发 `/resolve`；remote `/resolve` 已由 host 端到端测试验证 |
+| MDL-11 | ABC 三路评估与本地 Python 取舍建议 | M81 | ✅ 已完成 | 评估完成：A 路完整依赖受阻、体积大；用户决策删除 A，全力投入 B+C |
+| MDL-12 | 按决策删除 A 路本地 Python | M81 | ✅ 完成 | 已删除 `local_python_engine.dart`、`android/musicdl_engine/`、embedded_python 配置分支、Chaquopy PoC 工作树与临时 Python 3.11；仅保留 B+C |
 | T-190 | `stall.*` 配置项加了没接线 | M77 | ✅ 完成 | `player_provider` 仍读硬编码常量，改 getter 读 RemoteConfig |
 | T-191 | 卡顿换源调试触发开关 | M77 | ✅ 完成 | `stall.debugForceStallAfterMs`，到位置无条件触发一次 `_handleCdnStall` |
 | T-192 | 专辑/歌手搜索是摆设 | M78 | ✅ 完成 | `_performSearchByType` 整个是空的（v0.1.x 清掉酷狗搜索），专辑/歌手只能聚合。改调 `searchAlbums` / `searchArtists` |
@@ -421,6 +423,8 @@
 | 2026-12-11 | **M42 v0.1.3**：更新面板 Markdown 渲染（表格/标题不再裸奔）+ 失败原因四分类 + 灰化标记闭环（`_markLinFailed` 原是死代码，标记只写不清）。真机验证：0.1.2 → 0.1.3 应用内升级成功，下载 7.71 MB/s |
 | 2026-12-10 | **M41 v0.1.2 应用内更新**：不再跳浏览器下载。镜像测速择优（直连 / ghfast.top / gh-proxy.com）+ 2 段并发 + sha256 校验 + 安装前 APK 自检（包名/签名）+ 系统安装器。真机全链路：22:50 测速 → 23:02 校验通过 → 23:03 安装完成，版本 0.1.2、本地数据保留。顺带修掉「检查更新一直都是坏的」（中文 User-Agent 让 dart:io 请求前抛异常） |
 | 2026-12-10 | **M40 v0.1.1**：首个源就绪即放行（原等 helloworld 失效源 8s）；helloworld 默认禁用；直链缓存不再虚报音质；缓存失效自愈；13 处关键静默失败留痕；首页错误态友好化；订正 `XY_RUST_GOV` 虚构开关与 MAP 过时引用。CI 出包 + 覆盖安装真机回归通过 |
+| 2026-12-19 | **用户决策删除 A 路本地 Python**：移除 Dart 适配、Android 隔离目录、配置分支与 Chaquopy PoC 工作树；musicdl 后续仅保留 B 路 Dart + C 路服务端，全力投入 B+C |
+| 2026-12-19 | **ABC 第二层验证**：C 路服务端上线并验证（5sing 可用，VPS 咪咕空响应）；B 路新增 5sing Dart 源；native_dart 真机 fallback 完成搜索+FLAC 取链+预取；Chaquopy PoC 确认完整依赖受阻（pycryptodomex≥3.23）；A 路是否保留交由用户决策 |
 | 2026-12-18 | **v0.3.5 发布**：公告中心移动到「我的」页、设置归类、后台更新下载完成自动重弹；更新检查超时与源预热坏源超时收尾。GitHub/Gitee 双发验证通过 |
 | 2026-12-18 | **musicdl ABC 开工**：创建可溯源快照（`pre-musicdl-20261218` @ `d2a37a7`，v0.3.5 @ `28145dc`）；落地通用 `MusicDlEngine` 协议与默认关闭 fallback；B 路咪咕源真实验证通过；A 路隔离骨架与 C 路服务端桥完成初版；五项文档已同步 |
 | 2026-12-10 | **M39 v0.1.0 上线**：仓库转 PUBLIC、正式签名 APK 55.1MB 进 Release、匿名三条 URL 全 200、冷启动 988ms；公开前脱敏；产物归档 `dist/`；LX Music 轮方法论 + 90 条经验并入 `docs/` 与 `memory/from-lx-music/` |

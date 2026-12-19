@@ -618,7 +618,7 @@ void _showLoginRequiredDialog() {
 | TRD-06 发布工程 | FR-08 | ✅ |
 | TRD-07 外壳适配 | 全部 FR | ✅ |
 | TRD-08 置空机制 | FR-07 | ✅ |
-| TRD-09 musicdl ABC 补充音源 | FR-09 | 🟡 进行中 |
+| TRD-09 musicdl B+C 补充音源 | FR-09 | 🟡 进行中 |
 
 ---
 
@@ -639,15 +639,15 @@ void _showLoginRequiredDialog() {
 
 ---
 
-## 13. musicdl ABC 补充音源（TRD-09，实验）
+## 13. musicdl B+C 补充音源（TRD-09，实验）
 
-- **目标**：在落雪之外增加可插拔补充解析引擎；A 本地内嵌 Python、B 逐源 Dart、C 服务端 musicdl 三路并行。
+- **目标**：在落雪之外增加可插拔补充解析引擎；仅保留 B 逐源 Dart、C 服务端 musicdl 双路；A 本地内嵌 Python 已按用户决策删除。
 - **业务入口**：`lib/services/musicdl/musicdl_bridge.dart`，仅通过 `MusicDlEngine` 接口调用；`xy_playback_bridge.dart` 只在落雪全部失败后的 fallback 调用，默认 `MUSICDL_ENGINE=disabled`。
 - **统一协议**：`search(keyword, sources, limit)` / `resolve(track, quality)`；统一字段 `source/platform/identifier/title/artist/durationSec/quality/downloadUrl/headers/cookies`，搜索与解析均有 `musicdl.*` 日志。
-- **A 路**：`android/musicdl_engine/` 隔离目录，含 Python worker 与 Kotlin 协议入口；尚未接入 Chaquopy，不进入正式 sourceSets。
-- **B 路**：`lib/services/musicdl/sources/`；`MiguSource` 已通过真实网络搜索+FLAC 取链验证；`QianqianSource` tracklink 当前返回 sign 错误，暂未注册。
-- **C 路**：`server/musicdl_engine/server.py`（`/health` `/sources` `/search` `/resolve`）与 Dart `RemoteMusicDlEngine`；Python 语法检查通过，尚未部署。
-- **可逆性**：删除 A 路只删 `android/musicdl_engine/`、`local_python_engine.dart`、embedded_python 分支和 Gradle 依赖；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。
+- **A 路（已删除）**：用户决策删除本地 Python；已移除 `local_python_engine.dart`、`android/musicdl_engine/`、embedded_python 配置分支及 Chaquopy PoC 工作树。历史 PoC 证明完整依赖被 `pycryptodomex>=3.23` 阻塞且体积开销大；不再支持该路线。
+- **B 路**：`lib/services/musicdl/sources/`；`MiguSource` 与 `FiveSingSource` 均通过真实网络搜索+取链验证；`QianqianSource` tracklink 仍返回 sign 错误，暂未注册。
+- **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`），`/health` `/search` 公网验证通过，Dart `RemoteMusicDlEngine` 真机已请求线上搜索；VPS 上 `MiguMusicClient` 搜索返回空结构，`FiveSingMusicClient` 可用；musicdl 日志已禁用以避免搜索词外泄。
+- **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
 ---
 
@@ -655,6 +655,8 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.4.2 | 2026-12-19 | 按用户决策删除 A 路本地 Python；TRD-09 收敛为 B 路 Dart + C 路服务端双路 |
+| v0.4.1 | 2026-12-19 | 补 TRD-09 实测：Chaquopy PoC 依赖与体积、服务端部署与日志脱敏、5sing Dart 源、真机 native/remote fallback 结果 |
 | v0.4.0 | 2026-12-18 | 新增 TRD-09：musicdl ABC 通用引擎协议、默认关闭 fallback、A/B/C 隔离实现与清理边界 |
 | v0.0.1 | 2026-12-02 | 建立 |
 | v0.2.0 | 2026-12-04 | 按实机验证修订：能力边界、并发抢答、C FFI、7 单元、歌词平台约束、strip 陷阱 |

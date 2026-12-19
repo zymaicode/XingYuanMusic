@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""musicdl 通用 HTTP 桥（ABC 方案的 C 路：服务端引擎）。
+"""musicdl 通用 HTTP 桥（B+C 方案的 C 路：服务端引擎）。
 
 协议与 Dart 侧 RemoteMusicDlEngine 一致：
   GET  /health
@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import tempfile
@@ -25,8 +26,11 @@ _repo_path = os.environ.get("MUSICDL_REPO_PATH", "").strip()
 if _repo_path:
     sys.path.insert(0, _repo_path)
 
-from musicdl import MusicClient  # type: ignore  # noqa: E402
+logging.disable(logging.CRITICAL)  # 禁止 musicdl 将搜索词/内部错误打到日志
+
+from musicdl.musicdl import MusicClient  # type: ignore  # noqa: E402
 from musicdl.modules import MusicClientBuilder  # type: ignore  # noqa: E402
+
 
 TOKEN = os.environ.get("MUSICDL_TOKEN", "").strip()
 DEFAULT_SOURCES = [

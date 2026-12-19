@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import '../../core/services/xy_event.dart';
-import 'engines/local_python_engine.dart';
 import 'engines/native_dart_engine.dart';
 import 'engines/remote_engine.dart';
 import 'musicdl_engine.dart';
 import 'musicdl_models.dart';
+import 'sources/fivesing_source.dart';
 import 'sources/migu_source.dart';
 import 'sources/musicdl_source.dart';
 
@@ -14,7 +14,6 @@ import 'sources/musicdl_source.dart';
 /// 默认 disabled：不启用任何 musicdl 引擎，保证原有包体与行为不变。
 /// 构建时通过 dart-define 切换：
 ///   --dart-define=MUSICDL_ENGINE=native_dart
-///   --dart-define=MUSICDL_ENGINE=embedded_python
 ///   --dart-define=MUSICDL_ENGINE=remote --dart-define=MUSICDL_REMOTE_URL=...
 class MusicDlConfig {
   static const String engine = String.fromEnvironment(
@@ -38,9 +37,8 @@ MusicDlEngine? _buildConfiguredEngine() {
         // 千千源协议文件保留在 sources/qianqian_source.dart；当前 tracklink 返回
         // sign 错误，先不注册，等协议复核后再加入。
         MiguSource(),
+        FiveSingSource(),
       ]);
-    case 'embedded_python':
-      return LocalPythonEngine();
     case 'remote':
       if (MusicDlConfig.remoteUrl.isEmpty) return null;
       return RemoteMusicDlEngine(

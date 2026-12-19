@@ -216,7 +216,7 @@ class MiguSource implements MusicDlSource {
   ) {
     final q = quality.toLowerCase();
     List<String> wanted;
-    if (q.contains('flac') || q.contains('high') || q.contains('viper')) {
+    if (q.isEmpty || q.contains('auto') || q.contains('flac') || q.contains('high') || q.contains('viper')) {
       wanted = const ['SQ', 'ZQ', 'ZQ24', 'ZQ32', 'HQ', 'PQ', 'LQ'];
     } else if (q.contains('320')) {
       wanted = const ['HQ', 'SQ', 'PQ', 'LQ'];
