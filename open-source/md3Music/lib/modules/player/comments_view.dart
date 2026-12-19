@@ -76,6 +76,7 @@ void showSongCommentsSheet(BuildContext context, Song song) {
           Expanded(
             child: CommentsView(
               songHash: song.id,
+              song: song,
               albumAudioId: song.albumAudioId,
               artworkUri: song.artworkUri,
               // 绑定 DraggableScrollableSheet 的滚动控制器：
@@ -276,6 +277,11 @@ class _CommentsViewState extends State<CommentsView> {
   String? _resolvedHash;
   String? _resolvedAlbumAudioId;
 
+  // [云渡] 汽水/5sing 没有平台评论适配：按标题/歌手匹配酷狗同曲 hash 后回退。
+  bool _yunduFallbackTried = false;
+  String? _yunduKugouHash;
+  String? _yunduKugouAlbumAudioId;
+
   /// 实际用于拉取/发送评论的 hash（本地/云盘未匹配时仍是原始值）。
   String get _effectiveHash => _resolvedHash ?? widget.songHash;
 
@@ -288,17 +294,44 @@ class _CommentsViewState extends State<CommentsView> {
   /// 其 songmid/hash 属于对应平台（kw/wy/tx/kg/mg）；用酷狗 /comment/music
   /// 按 mixsongid 查不到，表现为「暂无评论/加载失败」。故这类歌曲改用
   /// 落雪内核自带的 comment 模块；酷狗官方歌曲仍走原接口。
-  bool get _useLinComments {
+  bool get _isYunduUnsupported {
     final tag = widget.song?.sourceTag ?? '';
-    return tag.startsWith('lin:');
+    return tag.startsWith('yd:') &&
+        !LinCommentService.supportsYunduSong(widget.song);
   }
 
-  ({String platform, Map<String, dynamic> info}) get _linSource =>
-      LinCommentService.resolveSource(
-        song: widget.song,
-        effectiveHash: _effectiveHash,
-        effectiveAlbumAudioId: _effectiveAlbumAudioId,
+  bool get _useLinComments {
+    final tag = widget.song?.sourceTag ?? '';
+    if (tag.startsWith('lin:')) return true;
+    // [云渡] 云渡曲目走原始平台评论接口（QQ/酷狗/酷我/网易云/咪咕）；
+    // 汽水/5sing 匹配到酷狗同曲后也走 kg 评论。
+    if (tag.startsWith('yd:')) {
+      if (LinCommentService.supportsYunduSong(widget.song)) return true;
+      return _yunduKugouHash != null && _yunduKugouHash!.isNotEmpty;
+    }
+    return false;
+  }
+
+  ({String platform, Map<String, dynamic> info}) get _linSource {
+    final fallback = _yunduKugouHash;
+    if (fallback != null && fallback.isNotEmpty) {
+      return (
+        platform: 'kg',
+        info: <String, dynamic>{
+          'hash': fallback,
+          'songmid': fallback,
+          'audioId': _yunduKugouAlbumAudioId ?? fallback,
+          'name': widget.song?.title ?? '',
+          'singer': widget.song?.artist ?? '',
+        },
       );
+    }
+    return LinCommentService.resolveSource(
+      song: widget.song,
+      effectiveHash: _effectiveHash,
+      effectiveAlbumAudioId: _effectiveAlbumAudioId,
+    );
+  }
 
   /// 本地/云盘歌曲是否未匹配在线歌曲（空态提示文案用）。
   bool get _isUnmatchedLocal =>
@@ -354,6 +387,9 @@ class _CommentsViewState extends State<CommentsView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.songHash != widget.songHash) {
       _resolveLocalMatch();
+      _yunduFallbackTried = false;
+      _yunduKugouHash = null;
+      _yunduKugouAlbumAudioId = null;
       _childrenId = '';
       _linData = false;
       _toplikedList.clear();
@@ -378,8 +414,88 @@ class _CommentsViewState extends State<CommentsView> {
     }
   }
 
+  /// 汽水/5sing 云渡曲目按标题 + 歌手 + 时长匹配酷狗同曲，复用 kg 评论。
+  Future<void> _resolveYunduKugouFallback() async {
+    if (_yunduFallbackTried || !_isYunduUnsupported) return;
+    _yunduFallbackTried = true;
+    final song = widget.song;
+    if (song == null) return;
+    final artist = song.artist.trim();
+    final query = (artist.isEmpty || artist == '未知艺术家')
+        ? song.title
+        : '${song.title} $artist';
+    try {
+      final result = await KugouApiClient().search(
+        query,
+        page: 1,
+        pagesize: 15,
+        type: 'song',
+      );
+      final songs = result?.songs ?? const <KugouSongDetail>[];
+      final titleNorm = _commentMetaNorm(song.title);
+      final artistNorm = _commentMetaNorm(artist == '未知艺术家' ? '' : artist);
+      KugouSongDetail? best;
+      var bestScore = -999;
+      for (final candidate in songs) {
+        if (candidate.hash.isEmpty) continue;
+        final songNorm = _commentMetaNorm(candidate.songName);
+        if (songNorm.isEmpty) continue;
+        var score = 0;
+        if (songNorm == titleNorm) {
+          score += 100;
+        } else if (songNorm.contains(titleNorm) ||
+            titleNorm.contains(songNorm)) {
+          score += 60;
+        } else {
+          continue;
+        }
+        final singerNorm = _commentMetaNorm(candidate.artistName ?? '');
+        if (artistNorm.isNotEmpty) {
+          if (singerNorm == artistNorm) {
+            score += 60;
+          } else if (singerNorm.contains(artistNorm) ||
+              artistNorm.contains(singerNorm)) {
+            score += 40;
+          } else {
+            score -= 30;
+          }
+        }
+        final songDur = song.duration.inSeconds;
+        if (songDur > 0 && candidate.duration > 0) {
+          final diff = (candidate.duration - songDur).abs();
+          if (diff <= 2) {
+            score += 30;
+          } else if (diff <= 6) {
+            score += 10;
+          } else {
+            score -= 20;
+          }
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = candidate;
+        }
+      }
+      if (best != null && bestScore >= 50) {
+        _yunduKugouHash = best.hash;
+        _yunduKugouAlbumAudioId = best.albumAudioId;
+      }
+    } catch (_) {
+      // 匹配失败保持无评论，不影响其他平台评论路径。
+    }
+  }
+
+  static String _commentMetaNorm(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s\-_()（）\[\]【】&、,，/+,.·~!?！？:：]'), '');
+
   Future<void> _fetchComments({bool silent = false}) async {
     if (_effectiveHash.isEmpty) return;
+
+    if (_isYunduUnsupported && !_yunduFallbackTried) {
+      await _resolveYunduKugouFallback();
+      if (!mounted) return;
+    }
 
     if (_useLinComments) {
       await _fetchLinComments(silent: silent);
@@ -498,9 +614,11 @@ class _CommentsViewState extends State<CommentsView> {
       if (hotComments.isNotEmpty || usedRecentAsHot) {
         _toplikedList
           ..clear()
-          ..addAll(sortCommentsByHotness(
-            hotComments.isNotEmpty ? hotComments : recentComments,
-          ));
+          ..addAll(
+            sortCommentsByHotness(
+              hotComments.isNotEmpty ? hotComments : recentComments,
+            ),
+          );
         _toplikedPage = 1;
         _toplikedHasMore = !usedRecentAsHot && (hot?.hasMore ?? false);
       } else {
@@ -723,9 +841,12 @@ class _CommentsViewState extends State<CommentsView> {
           limit: _floorPageSize,
         );
         if (res != null) {
-          state.replies = reset ? res.comments : [...state.replies, ...res.comments];
+          state.replies = reset
+              ? res.comments
+              : [...state.replies, ...res.comments];
           if (res.total > 0) state.total = res.total;
-          state.hasMore = res.comments.length >= _floorPageSize &&
+          state.hasMore =
+              res.comments.length >= _floorPageSize &&
               (state.total <= 0 || state.replies.length < state.total);
           if (state.hasMore) state.page++;
           if (state.replies.isEmpty) state.message = '暂无回复';

@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.3 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
+> 版本 v0.5.4 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版按 v0.1.0 的实际实现修订，与 v0.2.0 的差异见 §12。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -651,6 +651,11 @@ void _showLoginRequiredDialog() {
 - **歌曲标签**：UI 徽章使用洛林短码 `lx`+平台码（落雪：`lxkg/lxkw/lxwy/lxmg/lxtx` 等）与 `yd`+平台码（云渡：`ydkg/ydkw/ydwy/ydmg/yd5s/ydsd` 等），统一映射实现于 `lib/services/xy_governance/xy_source_labels.dart`；内部 `sourceTag` 仍保留 `lin:<platform>:<platform>` 等格式以兼容既有取链与数据。
 - **云渡音源页（2026-12-19）**：`YunduSourcePage` 对齐 `LuoxueSourcePage` 的产品结构，复用 `LinSectionHeader` 并新增云渡健康度环形仪表、源卡片（标签/补位统计/启停/排序/一键检测）与治理入口。`MusicDlBridge` 新增总开关 `userEnabled`（偏好键 `yundu_source_enabled`）、逐源禁用集合（`yundu_source_disabled`）、顺序列表（`yundu_source_order`）、`configRevision` 与 `loadPreferences/setUserEnabled/setSourceEnabled/saveSourceOrder/orderedSources/enabledSources/probeSources`；B 路 `_resolveForSongImpl` 通过 `NativeDartEngine.search(sources: enabledOrdered)` 应用启停与顺序，引擎按传入 sources 顺序执行并轮询合并；`probeSources` 仅做每源一次轻量搜索并记录 `musicdl.probe.source`。C 路源清单由服务端托管，本页只读展示；洛林统一总览监听 `configRevision` 并同步已启用数量。
 - **搜索并列（2026-12-19）**：`SearchPage` 在歌曲搜索提交时并发调用 `LuolinSearchService.searchAll`、歌单搜索与 `MusicDlBridge.search(keyword, limit:20)`；新增 `_yunduResults/_yunduSearching/_currentYunduQuery` 与 `search.yundu` 埋点。歌曲类型页的 pinned 源分段改为「落雪源 / 云渡源」（`_sourceTabIndex` 1/2），云渡结果独立列表、按 `id + sourceTag` 去重，空结果/加载态各自展示；`Song.sourceTag` 使用 `yd:<source>:<platform>`，通过 `XySourceLabels` 继续显示 `yd<平台码>`。非歌曲类型保持落雪/酷狗既有路径。播放器仍走洛林统一取链（落雪优先、云渡补位），云渡全局开关关闭时不发起云渡搜索。
+- **云渡播放四项修复（2026-12-19）**：
+  - 排序：新增 `musicdl_ranking.dart` 的 `MusicDlRanker`，按标题/歌手匹配、版本标签（原版优先，query 命中 Live/DJ/伴奏/Cover 时对应版本优先）和时长打分；`NativeDartEngine.search` 收集全部源候选后统一排序并截断，`MusicDlBridge.search` 再按业务查询过滤无关结果；同标题同歌手去重。
+  - 直连点播：`Song` 新增 `yunduTrack`（`MusicDlTrack.toJson`，随队列序列化）；`MusicDlBridge.resolveTrack` 直接解析指定曲目；`XyPlaybackBridge.resolveFor` 接收 `yunduTrack` 时先直连原源，日志 `musicdl.track.resolve`，失败才回退统一链路。
+  - 歌词：`YunduLyricService` 按内联歌词 → 原始平台 musicSdk（`LinRuntime.getLyric`）→ 酷狗歌词候选匹配的顺序获取；`LyricCandidateRanker` 按标题/歌手/时长/版本选候选，明显错版本返回空；`KugouApiClient.getLyricResult`/`KugouProvider.getLyricResult` 新增可选 `title/artist/durationMs` 参数；`full_player`、`full_player_am`、`car_mode_lyric_bar`、`player_provider` 的歌词链路接入云渡分支并记录 `musicdl.lyric`。
+  - 评论：`LinCommentService.resolveSource` 识别 `yd:<source>:<platform>` 并映射到 kg/kw/tx/wy/mg，使用 `yunduTrack.identifier/raw` 构造评论所需 `hash/songmid/audioId/contentId/copyrightId`；`showSongCommentsSheet` 传入 `song`；`CommentsView` 对不支持平台（汽水/5sing）按标题/歌手/时长匹配酷狗同曲后回退 kg 评论。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
 ---
@@ -659,6 +664,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.4 | 2026-12-19 | 云渡播放四项修复：相关度排序去重、yunduTrack 直连取链、歌词版本时长匹配、评论原平台映射与酷狗回退 |
 | v0.5.3 | 2026-12-19 | 搜索页歌曲结果新增落雪源/云渡源并列双源分段，云渡结果独立并发加载、来源标签与点播；更新搜索与云渡页面口径 |
 | v0.5.2 | 2026-12-19 | 云渡音源页对齐落雪源页：健康度仪表、源卡片、总开关、逐源启停/排序/一键检测与治理入口；MusicDlBridge 配置持久化并作用于 B 路取链，C 路源清单服务端托管 |
 | v0.5.1 | 2026-12-19 | B 路新增单源 8 秒搜索超时与汽水 H5 详情缓存；C 路新增 SodaDirect、直连源并行搜索、`/resolve_song` 多源顺序回退，线上默认 `KuwoDirect,SodaDirect` |

@@ -11,6 +11,7 @@ import '../lin/luolin_source_bootstrap.dart';
 import '../lin/lin_metrics.dart'; // [XY] v0.1.10 取链耗时/成功率打点
 import '../lin/luolin_source_service.dart';
 import '../musicdl/musicdl_bridge.dart';
+import '../musicdl/musicdl_models.dart';
 import '../xy_governance/xy_governance_store.dart';
 import '../xy_governance/xy_platforms.dart';
 import '../xy_source/xy_source_manager.dart';
@@ -279,17 +280,28 @@ class XyPlaybackBridge {
     /// 观测性调用（诊断探针/批量体检）传 false，不污染源健康度。
     bool chargeFailure = true,
     required String quality,
+
     /// 队列恢复/重复播放时，调用方已持久化的落雪取链元数据。
     /// 命中即可跳过 searchAll，冷启动少等数秒；失败会回退搜索。
     Map<String, dynamic>? preloadedMusicInfo,
     String? preloadedPlatform,
+
+    /// 云渡搜索结果附带的原始曲目：点播时直接按该曲目解析同源版本。
+    Map<String, dynamic>? yunduTrack,
     void Function(String)? onLog,
   }) async {
     // [XY] v0.1.24：取链埋点（核心体验指标）。songId 只记前 8 位哈希，不泄露曲名。
     final evtSw = Stopwatch()..start();
-    final song8 = songId.length <= 8
-        ? songId
-        : songId.substring(0, 8);
+    final song8 = songId.length <= 8 ? songId : songId.substring(0, 8);
+    // [云渡] 搜索页选中的云渡结果：先按保存的曲目直连原源，避免重新搜索匹配到别的版本。
+    if (yunduTrack != null && yunduTrack.isNotEmpty) {
+      final direct = await _resolveWithYunduTrack(
+        yunduTrack,
+        quality: quality,
+        song8: song8,
+      );
+      if (direct != null) return direct;
+    }
     if (_forceMusicDlFallback) {
       final forced = await _resolveWithMusicDlFallback(
         name: name,
@@ -387,7 +399,8 @@ class XyPlaybackBridge {
     var usedPreloadedMetadata = false;
     final suppliedInfo = preloadedMusicInfo;
     final suppliedPlatform = preloadedPlatform;
-    final preloadedPlatformUsable = suppliedPlatform != null &&
+    final preloadedPlatformUsable =
+        suppliedPlatform != null &&
         LuolinSourceService.instance.hasSourceFor(suppliedPlatform);
     if (suppliedInfo != null &&
         suppliedInfo.isNotEmpty &&
@@ -547,8 +560,8 @@ class XyPlaybackBridge {
         // 超时，后面几档几乎必然也超时 —— 真机日志里出现过同一首歌连等
         // 8001ms + 7999ms + 0ms 的情况（第三档才得到立即失败）。
         // 前两档白等 16 秒，用户以为卡死了。
-        final timedOut = (r.url ?? '').isEmpty &&
-            metricSw.elapsedMilliseconds >= 7500;
+        final timedOut =
+            (r.url ?? '').isEmpty && metricSw.elapsedMilliseconds >= 7500;
         if (timedOut) {
           XyEvent.log('fetch.abort', {
             'song': song8,
@@ -639,6 +652,47 @@ class XyPlaybackBridge {
     return musicDl;
   }
 
+  /// 解析云渡搜索结果携带的原始曲目。
+  Future<XyResolveResult?> _resolveWithYunduTrack(
+    Map<String, dynamic> raw, {
+    required String quality,
+    required String song8,
+  }) async {
+    try {
+      final track = MusicDlTrack.fromJson(raw);
+      final sw = Stopwatch()..start();
+      final md = await MusicDlBridge.instance.resolveTrack(
+        track,
+        quality: quality,
+      );
+      final ok = md != null && md.url.isNotEmpty;
+      XyEvent.log('musicdl.track.resolve', {
+        'song': song8,
+        'src': track.source,
+        'plat': track.platform,
+        'q': quality,
+        'ok': ok,
+        if (md != null) 'gotQ': md.quality,
+        'ms': sw.elapsedMilliseconds,
+      });
+      if (!ok) return null;
+      return XyResolveResult(
+        url: md!.url,
+        quality: md.quality,
+        source: 'musicdl:' + md.source,
+        platform: md.platform,
+      );
+    } catch (e) {
+      XyEvent.log('musicdl.track.resolve', {
+        'song': song8,
+        'q': quality,
+        'ok': false,
+        'err': e.runtimeType.toString(),
+      });
+      return null;
+    }
+  }
+
   /// musicdl 是独立 fallback 引擎：默认关闭，启用后只接在落雪失败之后。
   Future<XyResolveResult?> _resolveWithMusicDlFallback({
     required String name,
@@ -711,7 +765,8 @@ class XyPlaybackBridge {
       // 同曲多平台时优先有可用源的平台，避免落雪结果绑死到无源平台。
       final parts = (s.sourceTag ?? '').split(':');
       final candidatePlatform = parts.length >= 3 ? parts[2] : 'kg';
-      if (LuolinSourceService.instance.hasSourceFor(candidatePlatform)) score += 2;
+      if (LuolinSourceService.instance.hasSourceFor(candidatePlatform))
+        score += 2;
 
       if (score > bestScore) {
         bestScore = score;

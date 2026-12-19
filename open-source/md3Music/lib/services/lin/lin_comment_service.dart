@@ -37,6 +37,24 @@ class LinCommentService {
 
   static const _knownPlatforms = <String>{'kg', 'kw', 'tx', 'wy', 'mg'};
 
+  /// 云渡曲目平台到落雪 musicSdk 评论平台的映射。汽水/5sing 暂无公开评论适配。
+  static const Map<String, String> _yunduPlatforms = <String, String>{
+    'kugou': 'kg',
+    'kuwo': 'kw',
+    'qq': 'tx',
+    'netease': 'wy',
+    'migu': 'mg',
+  };
+
+  /// 判断云渡歌曲是否有可用的平台评论适配。
+  static bool supportsYunduSong(Song? song) {
+    final tag = song?.sourceTag ?? '';
+    if (!tag.startsWith('yd:')) return false;
+    final parts = tag.split(':');
+    final rawPlatform = parts.length >= 3 ? parts.last : '';
+    return _yunduPlatforms.containsKey(rawPlatform);
+  }
+
   /// 解析评论要用的平台与 musicInfo。
   ///
   /// - 落雪歌曲：平台取 sourceTag 的平台段，musicInfo 用 linMusicInfo（含 hash /
@@ -49,6 +67,38 @@ class LinCommentService {
   }) {
     final tag = song?.sourceTag ?? '';
     String platform = 'kg';
+    // [云渡] 云渡曲目用原始平台标识构造评论 musicInfo，直接走对应平台评论接口。
+    if (tag.startsWith('yd:')) {
+      final parts = tag.split(':');
+      final rawPlatform = parts.length >= 3 ? parts.last : '';
+      platform = _yunduPlatforms[rawPlatform] ?? 'kg';
+      final track = song?.yunduTrack;
+      var id = '';
+      String? copyrightId;
+      if (track != null) {
+        id = (track['identifier'] ?? '').toString();
+        final raw = track['raw'];
+        if (raw is Map) {
+          copyrightId = (raw['copyrightId'] ?? '').toString();
+        }
+      }
+      if (id.isEmpty) id = song?.id ?? effectiveHash;
+      final info = <String, dynamic>{
+        'songmid': id,
+        'hash': id,
+        'name': song?.title ?? '',
+        'singer': song?.artist ?? '',
+      };
+      if (platform == 'mg') {
+        info['contentId'] = id;
+        info['copyrightId'] = (copyrightId != null && copyrightId.isNotEmpty)
+            ? copyrightId
+            : id;
+      } else if (platform == 'kg') {
+        info['audioId'] = id;
+      }
+      return (platform: platform, info: info);
+    }
     if (tag.startsWith('lin:')) {
       final parts = tag.split(':');
       if (parts.length >= 2) {
@@ -68,7 +118,8 @@ class LinCommentService {
     if (platform == 'kg') {
       // kg 评论只需要 hash；补上 effectiveHash（本地匹配后会用在线 hash）。
       if (effectiveHash.isNotEmpty) info['hash'] = effectiveHash;
-      final albumId = (effectiveAlbumAudioId ?? song?.albumAudioId ?? '').toString();
+      final albumId = (effectiveAlbumAudioId ?? song?.albumAudioId ?? '')
+          .toString();
       if (albumId.isNotEmpty) info['albumAudioId'] = albumId;
       // kg 的 getReplyComment 需要 songmid / audioId 兼容字段。
       if ((info['songmid'] ?? '').toString().isEmpty) {
@@ -93,28 +144,26 @@ class LinCommentService {
     required Map<String, dynamic> musicInfo,
     int page = 1,
     int limit = 20,
-  }) =>
-      _fetch(
-        platform: platform,
-        musicInfo: musicInfo,
-        page: page,
-        limit: limit,
-        hot: false,
-      );
+  }) => _fetch(
+    platform: platform,
+    musicInfo: musicInfo,
+    page: page,
+    limit: limit,
+    hot: false,
+  );
 
   Future<LinCommentPage?> fetchHotComments({
     required String platform,
     required Map<String, dynamic> musicInfo,
     int page = 1,
     int limit = 20,
-  }) =>
-      _fetch(
-        platform: platform,
-        musicInfo: musicInfo,
-        page: page,
-        limit: limit,
-        hot: true,
-      );
+  }) => _fetch(
+    platform: platform,
+    musicInfo: musicInfo,
+    page: page,
+    limit: limit,
+    hot: true,
+  );
 
   Future<LinCommentPage?> fetchReplies({
     required String platform,
@@ -250,10 +299,7 @@ class LinCommentService {
     );
   }
 
-  static KugouComment _mapComment(
-    Map<String, dynamic> raw, {
-    int depth = 0,
-  }) {
+  static KugouComment _mapComment(Map<String, dynamic> raw, {int depth = 0}) {
     final inline = <KugouComment>[];
     final rawReply = raw['reply'];
     if (depth < 2 && rawReply is List) {

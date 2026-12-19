@@ -89,9 +89,11 @@ class Song {
   final Duration duration;
   final String? url;
   final String? localPath;
+
   /// SAF 扫描时的授权目录 URI；普通文件由 localPath 推导所属目录。
   final String? folderPath;
   final String? artworkUri;
+
   /// SAF 本地音频的内嵌/同目录歌词（Dart File 无法直接读取 content://）。
   final String? localLyrics;
   final bool isOnline;
@@ -100,36 +102,47 @@ class Song {
   final String? quality;
   final String? albumAudioId;
   final int? fileId;
+
   /// 云端歌单顺序位；缓存后仍需保留，不能用响应数组下标代替。
   final int? playlistSort;
+
   /// 是否为酷狗云盘歌曲（用户上传到云盘）。
   /// 播放/投屏时 URL 解析优先走 /user/cloud/url，而非通用 /song/url。
   final bool isCloud;
+
   /// 高潮部分开始时间（秒），由酷狗 /song/climax 接口返回。
   final double? climaxStart;
+
   /// 高潮部分结束时间（秒），由酷狗 /song/climax 接口返回。
   final double? climaxEnd;
+
   /// 歌曲 BPM（节拍/分钟），可空。
   ///
   /// 用于歌词辉光等按快慢歌区分效果的触发判定：
   /// 酷狗公开接口暂不返回该字段，当前主要由本地音频标签（如 MP3 TBPM）
   /// 或未来接口填充；缺失时上层回落 KRC 歌词字长统计推断快慢。
   final int? bpm;
+
   /// 本地收藏标志位（区别于云端"我喜欢"）。
   /// true 表示用户在本机收藏过；旧 JSON 缺省时默认为 false，向后兼容。
   final bool isLocallyFavorited;
+
   /// 是否为酷狗听书（长音频）章节。
   /// 仅听书专辑详情页构造章节时置 true，用于播放失败时给出更明确的提示
   /// （付费边界已按列表接口 fail_process 过滤隐藏；无免费部分的付费章节
   /// 点开仍会失败，此时提示该章节为听书VIP单独付费内容）。
   final bool isLongAudio;
+
   /// 音量均衡（响度归一）用：歌曲集总响度（LUFS），可空。
   final double? loudnessLufs;
+
   /// 音量均衡（响度归一）用：歌曲真峰值（dBTP/dBFS），可空。
   final double? loudnessPeakDb;
+
   /// 远程存储来源类型：none=非远程，webdav/ftp 见 [SongRemoteType]。
   /// 与 [isOnline] 语义独立：远程歌曲不触发在线歌曲的富化/歌词检索/CDN 逻辑。
   final SongRemoteType remoteType;
+
   /// 所属远程存储配置 id（RemoteStorageConfig.id），用于播放时取鉴权头/按需下载。
   final String? remoteSourceId;
 
@@ -152,6 +165,12 @@ class Song {
   /// 否则会取错音质版本（违反 R-2/R-3）。
   /// 老 JSON 缺省为 null，向后兼容；非落雪条目恒为 null。
   final Map<String, dynamic>? linMusicInfo;
+
+  /// [XY] 云渡搜索结果对应的原始 musicdl 曲目（仅云渡条目存在）。
+  ///
+  /// 用于：点播时直连该曲目所属源解析，避免按歌名重搜时落到其他版本；
+  /// 歌词与评论也用其平台/标识匹配同版本数据。
+  final Map<String, dynamic>? yunduTrack;
 
   const Song({
     required this.id,
@@ -183,13 +202,15 @@ class Song {
     this.remoteSourceId,
     this.sourceTag,
     this.linMusicInfo,
+    this.yunduTrack,
   });
 
   /// [Luolin] UI 层"同一条"判定：id + sourceTag 都相同才算同一条目。
   /// 双源同级并列（R35）时，酷狗与落雪的同曲可能有相同 hash(id)，
   /// 只用 id 判断会把两条都标成"正在播放"（bug）。必须带上来源区分。
   /// 注意：这与 CandidatePool.sameRecording（同曲不同源归同一实体）语义不同。
-  bool isSameIdentity(Song other) => id == other.id && sourceTag == other.sourceTag;
+  bool isSameIdentity(Song other) =>
+      id == other.id && sourceTag == other.sourceTag;
   String get displayDuration {
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
@@ -202,8 +223,10 @@ class Song {
   /// 在 UI 显示时应当剥离。原始 [title] 字段保持不变用于搜索/收藏 key 等场景。
   /// 支持的扩展名：mp3, flac, wav, ape, m4a, ogg, aac, wma, opus（大小写不敏感）。
   String get displayName {
-    final pattern = RegExp(r'\.(mp3|flac|wav|ape|m4a|ogg|aac|wma|opus)$',
-        caseSensitive: false);
+    final pattern = RegExp(
+      r'\.(mp3|flac|wav|ape|m4a|ogg|aac|wma|opus)$',
+      caseSensitive: false,
+    );
     return title.replaceFirst(pattern, '');
   }
 
@@ -238,6 +261,7 @@ class Song {
       remoteSourceId: json['remoteSourceId'] as String?,
       sourceTag: json['sourceTag'] as String?,
       linMusicInfo: (json['linMusicInfo'] as Map?)?.cast<String, dynamic>(),
+      yunduTrack: (json['yunduTrack'] as Map?)?.cast<String, dynamic>(),
     );
   }
 
@@ -272,6 +296,7 @@ class Song {
       'remoteSourceId': remoteSourceId,
       'sourceTag': sourceTag,
       'linMusicInfo': linMusicInfo,
+      'yunduTrack': yunduTrack,
     };
   }
 
@@ -305,6 +330,7 @@ class Song {
     String? remoteSourceId,
     String? sourceTag,
     Map<String, dynamic>? linMusicInfo,
+    Map<String, dynamic>? yunduTrack,
     bool clearUrl = false,
   }) {
     return Song(
@@ -337,6 +363,7 @@ class Song {
       remoteSourceId: remoteSourceId ?? this.remoteSourceId,
       sourceTag: sourceTag ?? this.sourceTag,
       linMusicInfo: linMusicInfo ?? this.linMusicInfo,
+      yunduTrack: yunduTrack ?? this.yunduTrack,
     );
   }
 

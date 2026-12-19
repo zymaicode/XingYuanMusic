@@ -1082,6 +1082,9 @@ class KugouProvider extends ChangeNotifier {
     String? localIdentity,
     bool forceRefresh = false,
     void Function(KugouLyric lyric)? onProgress,
+    String? title,
+    String? artist,
+    int? durationMs,
   }) async {
     // 本地歌曲优先以路径作为身份；没有路径时退回 songName，避免所有空 hash 共用一个键。
     final trackKey = hash.isEmpty
@@ -1187,6 +1190,9 @@ class KugouProvider extends ChangeNotifier {
           hash,
           songName: songName,
           fmt: fmt,
+          title: title,
+          artist: artist,
+          durationMs: durationMs,
           onProgress: (lyric) {
             _lyricPartialResults[requestKey] = lyric;
             for (final listener
@@ -1481,16 +1487,18 @@ class KugouProvider extends ChangeNotifier {
     final ids = albumIdsToFetch.toList();
     for (var i = 0; i < ids.length; i += maxConcurrent) {
       final batch = ids.skip(i).take(maxConcurrent);
-      await Future.wait(batch.map((albumId) async {
-        try {
-          final detail = await _apiClient.getAlbumDetail(albumId);
-          if (detail != null && detail.name.isNotEmpty) {
-            albumNameCache[albumId] = detail.name;
+      await Future.wait(
+        batch.map((albumId) async {
+          try {
+            final detail = await _apiClient.getAlbumDetail(albumId);
+            if (detail != null && detail.name.isNotEmpty) {
+              albumNameCache[albumId] = detail.name;
+            }
+          } catch (_) {
+            // 获取失败不影响其他歌曲
           }
-        } catch (_) {
-          // 获取失败不影响其他歌曲
-        }
-      }));
+        }),
+      );
     }
 
     if (albumNameCache.isEmpty) return;

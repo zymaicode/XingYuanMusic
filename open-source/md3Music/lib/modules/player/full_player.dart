@@ -77,6 +77,7 @@ import '../../providers/comment_display_provider.dart';
 import '../../services/depth_cover_service.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import '../../services/xy_bridge/xy_lyric_bridge.dart'; // [XY] 落雪歌词
+import '../../services/musicdl/yundu_lyric_service.dart'; // [云渡] 云渡歌曲歌词
 import '../../services/kugou_api/kugou_api_client.dart';
 import '../../services/kugou_api/comment_reply_target.dart';
 import 'comment_compose_sheet.dart';
@@ -2113,19 +2114,34 @@ class _FullPlayerState extends State<FullPlayer>
         final searchName = (song is Song && song.artist != '未知艺术家')
             ? '${song.title} ${song.artist}'
             : song.title;
-        // [XY] 歌词只走落雪音源（酷狗 API 保留用于其他功能）
+        // [云渡] 云渡歌曲按歌名+歌手+时长匹配同版本歌词，避免错版本时间轴漂移；
+        // 非云渡歌曲保持落雪链路。
         String lyricText2 = '';
         String? transText2;
         String? romaText2;
-        final xyLrc = await XyLyricBridge.instance.fetchLrc(
-          name: (song is Song) ? song.title : song.title,
-          artist: (song is Song && song.artist != '未知艺术家') ? song.artist : '',
-          // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
-          kgHash: (song is Song && song.isOnline) ? song.id : null,
-          onLog: XyDiag.onLog,
-        );
-        if (xyLrc != null && xyLrc.isNotEmpty) {
-          lyricText2 = xyLrc;
+        if (song is Song && YunduLyricService.isYunduSong(song)) {
+          try {
+            final yd = await YunduLyricService.fetch(song, kugouProvider);
+            if (yd != null) {
+              lyricText2 = yd.text;
+              transText2 = yd.translation;
+              romaText2 = yd.roma;
+            }
+          } catch (e) {
+            XyDiag.warn('[XyLyric] 云渡歌词匹配失败: ' + e.toString());
+          }
+        } else {
+          final xyLrc = await XyLyricBridge.instance.fetchLrc(
+            name: (song is Song) ? song.title : song.title,
+            artist: (song is Song && song.artist != '未知艺术家') ? song.artist : '',
+            durationSec: song is Song ? song.duration.inSeconds : null,
+            // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
+            kgHash: (song is Song && song.isOnline) ? song.id : null,
+            onLog: XyDiag.onLog,
+          );
+          if (xyLrc != null && xyLrc.isNotEmpty) {
+            lyricText2 = xyLrc;
+          }
         }
         if (mounted && generation == _lyricFetchGeneration) {
           lyricText = lyricText2;

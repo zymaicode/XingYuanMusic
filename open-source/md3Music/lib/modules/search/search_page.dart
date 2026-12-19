@@ -882,6 +882,7 @@ class _SearchPageState extends State<SearchPage>
       isOnline: true,
       quality: track.quality,
       sourceTag: 'yd:' + track.source + ':' + platform,
+      yunduTrack: track.toJson(),
     );
   }
 

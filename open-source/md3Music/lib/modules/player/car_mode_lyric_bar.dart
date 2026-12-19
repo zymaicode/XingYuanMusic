@@ -33,6 +33,7 @@ import '../../core/services/desktop_lyric_service.dart'
     show parseLyricOffMainThread;
 import '../../core/utils/local_lyric_loader.dart';
 import '../../services/xy_bridge/xy_lyric_bridge.dart'; // [XY] 落雪歌词
+import '../../services/musicdl/yundu_lyric_service.dart'; // [云渡] 云渡歌曲歌词
 import '../../data/models/song.dart';
 import '../../data/repositories/song_match_repository.dart';
 import '../../providers/kugou_provider.dart';
@@ -176,25 +177,41 @@ class _CarModeLyricBarState extends State<CarModeLyricBar> {
         final matchedHash = (matchInfo != null && matchInfo.isMatched)
             ? matchInfo.hash
             : null;
-        // [XY] 歌词优先走落雪源（酷狗 API 保留用于其他功能）
-        final xyLrc = await XyLyricBridge.instance.fetchLrc(
-          name: song.title,
-          artist: song.artist != '未知艺术家' ? song.artist : '',
-          // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
-          kgHash: (song is Song && song.isOnline) ? song.id : null,
-        );
-        if (xyLrc != null && xyLrc.isNotEmpty) {
-          text = xyLrc;
-          translation = null;
+        // [云渡] 云渡歌曲按版本/时长匹配歌词；其他歌曲保持落雪优先、酷狗兜底。
+        if (YunduLyricService.isYunduSong(song)) {
+          final kugou = _kugou;
+          if (kugou != null) {
+            try {
+              final yd = await YunduLyricService.fetch(song, kugou);
+              if (yd != null) {
+                text = yd.text;
+                translation = yd.translation;
+              }
+            } catch (_) {
+              // 云渡歌词匹配失败时保持无歌词，不回落到错版本歌词。
+            }
+          }
         } else {
-          // 回退：落雪拿不到时才用酷狗
-          final lyric = await _kugou?.getLyric(
-            matchedHash ?? (song.isOnline ? song.id : ''),
-            songName: searchName,
-            fmt: 'lrc',
+          final xyLrc = await XyLyricBridge.instance.fetchLrc(
+            name: song.title,
+            artist: song.artist != '未知艺术家' ? song.artist : '',
+            durationSec: song.duration.inSeconds,
+            // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
+            kgHash: song.isOnline ? song.id : null,
           );
-          text = lyric?.displayLyric;
-          translation = lyric?.translatedContent;
+          if (xyLrc != null && xyLrc.isNotEmpty) {
+            text = xyLrc;
+            translation = null;
+          } else {
+            // 回退：落雪拿不到时才用酷狗
+            final lyric = await _kugou?.getLyric(
+              matchedHash ?? (song.isOnline ? song.id : ''),
+              songName: searchName,
+              fmt: 'lrc',
+            );
+            text = lyric?.displayLyric;
+            translation = lyric?.translatedContent;
+          }
         }
       }
       if (text == null || text.isEmpty) {

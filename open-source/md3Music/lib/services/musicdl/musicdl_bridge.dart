@@ -8,6 +8,7 @@ import 'engines/native_dart_engine.dart';
 import 'engines/remote_engine.dart';
 import 'musicdl_engine.dart';
 import 'musicdl_models.dart';
+import 'musicdl_ranking.dart';
 import 'sources/fivesing_source.dart';
 import 'sources/kugou_source.dart';
 import 'sources/kuwo_source.dart';
@@ -312,7 +313,54 @@ class MusicDlBridge {
         resolvedSources = enabled;
       } catch (_) {}
     }
-    return engine.search(keyword, sources: resolvedSources, limit: limit);
+    final rows = await engine.search(
+      keyword,
+      sources: resolvedSources,
+      limit: limit,
+    );
+    return MusicDlRanker.rankAndDedupe(
+      keyword,
+      rows,
+      limit: limit,
+      dropUnmatched: true,
+    );
+  }
+
+  /// 直接解析一条已知的 [MusicDlTrack]（云渡搜索结果点播）。
+  ///
+  /// 不做重新搜索匹配，保证播放的就是用户点选的那条曲目版本。
+  Future<MusicDlResolveResult?> resolveTrack(
+    MusicDlTrack track, {
+    required String quality,
+  }) async {
+    final engine = _engine;
+    if (engine == null || !engine.isAvailable || !_userEnabled) return null;
+    final sw = Stopwatch()..start();
+    _govAttempts++;
+    try {
+      final result = await engine.resolve(track, quality: quality);
+      final ms = sw.elapsedMilliseconds;
+      _govTotalElapsedMs += ms;
+      if (result != null && result.url.isNotEmpty) {
+        _govSuccesses++;
+        final now = DateTime.now();
+        _govLastSuccessAt = now;
+        final key = '${result.source}|${result.platform}';
+        final stat = _govBySource.putIfAbsent(
+          key,
+          () => _MutableSourceMetrics(result.source, result.platform),
+        );
+        stat.successes++;
+        stat.totalElapsedMs += ms;
+        stat.lastSuccessAt = now;
+      } else {
+        _govLastFailureAt = DateTime.now();
+      }
+      return result;
+    } catch (_) {
+      _govLastFailureAt = DateTime.now();
+      return null;
+    }
   }
 
   /// 落雪取链失败后的统一 fallback。

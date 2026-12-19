@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../core/services/xy_event.dart';
 import '../musicdl_engine.dart';
 import '../musicdl_models.dart';
+import '../musicdl_ranking.dart';
 import '../sources/musicdl_source.dart';
 
 /// 逐源迁移到 Dart 的引擎。
@@ -97,17 +98,17 @@ class NativeDartEngine implements MusicDlEngine {
     for (final list in lists) {
       if (list.length > maxLen) maxLen = list.length;
     }
-    // 轮询合并，避免第一个源填满 limit 后其他源的结果完全被丢弃。
-    for (var i = 0; i < maxLen && merged.length < limit; i++) {
+    // 轮询收集所有源的候选，再由统一排序器按搜索相关度重排、去重并截断。
+    // 旧实现边轮询边截断，导致 limit 被各源原始顺序占满、原唱可能排不进列表。
+    for (var i = 0; i < maxLen; i++) {
       for (final list in lists) {
         if (i >= list.length) continue;
         final track = list[i];
         final key = '${track.source}|${track.identifier}';
         if (seen.add(key)) merged.add(track);
-        if (merged.length >= limit) break;
       }
     }
-    return merged;
+    return MusicDlRanker.rankAndDedupe(keyword, merged, limit: limit);
   }
 
   @override

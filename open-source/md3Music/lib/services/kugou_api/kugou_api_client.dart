@@ -13,6 +13,7 @@ import '../../data/models/mv_models.dart';
 import '../../data/models/song.dart';
 import 'kugou_endpoints.dart';
 import 'kugou_models.dart';
+import 'lyric_candidate_ranker.dart';
 import 'lyric_lookup_result.dart';
 import 'comment_send_result.dart';
 import 'favorite_list_paging.dart';
@@ -282,11 +283,8 @@ class KugouApiClient {
   static String _kwDigest(Map<String, dynamic>? q) {
     // 酷狗搜索的参数名是 `keywords`（复数）—— 之前写成 `keyword` 单数，
     // 于是 903 次 /search 一条摘要都没记到，白加了这个埋点。
-    final raw = q?['keywords'] ??
-        q?['keyword'] ??
-        q?['key'] ??
-        q?['words'] ??
-        q?['q'];
+    final raw =
+        q?['keywords'] ?? q?['keyword'] ?? q?['key'] ?? q?['words'] ?? q?['q'];
     final s = raw?.toString() ?? '';
     if (s.isEmpty) return '';
     var h = 0;
@@ -1851,6 +1849,9 @@ class KugouApiClient {
     String fmt = 'lrc',
     bool decode = true,
     void Function(KugouLyric lyric)? onProgress,
+    String? title,
+    String? artist,
+    int? durationMs,
   }) async {
     final failures = _LyricFailureTracker();
     if (hash.trim().isEmpty && (songName == null || songName.trim().isEmpty)) {
@@ -1886,7 +1887,26 @@ class KugouApiClient {
         }
       }
       if (validCandidates.isEmpty) return;
-      final first = validCandidates.first;
+      final Map<String, dynamic> first;
+      final hasExpectedTitle = title != null && title.trim().isNotEmpty;
+      if (hasExpectedTitle) {
+        final picked = LyricCandidateRanker.pickBest(
+          validCandidates,
+          title: title,
+          artist: artist,
+          durationMs: durationMs,
+        );
+        if (picked == null) return;
+        first = picked;
+        // 首选候选置顶；其余保留给翻译回退扫描（去重）。
+        lyricCandidates.add(first);
+        for (final candidate in validCandidates) {
+          if (!identical(candidate, first)) lyricCandidates.add(candidate);
+        }
+      } else {
+        first = validCandidates.first;
+        lyricCandidates.addAll(validCandidates);
+      }
       final id = first['id']?.toString();
       if (id == null || id.isEmpty) {
         failures.record(_LyricApiFailure.invalidData);
@@ -1894,7 +1914,6 @@ class KugouApiClient {
       }
       lyricId = id;
       lyricAccesskey = first['accesskey']?.toString();
-      lyricCandidates.addAll(validCandidates);
     }
 
     // man=yes 才会返回带翻译/罗马音的完整候选列表；man=no 只返回官方主版本，

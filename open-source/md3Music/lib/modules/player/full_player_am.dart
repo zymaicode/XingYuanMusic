@@ -1,5 +1,6 @@
 import '../../core/utils/lyric_timeline.dart';
 import '../../services/xy_bridge/xy_lyric_bridge.dart'; // [XY] 落雪歌词
+import '../../services/musicdl/yundu_lyric_service.dart'; // [云渡] 云渡歌曲歌词
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -1917,40 +1918,65 @@ class _AmStyleFullPlayerState extends State<AmStyleFullPlayer>
         final searchName = (song is Song && song.artist != '未知艺术家')
             ? '${song.title} ${song.artist}'
             : song.title;
-        // [XY] 歌词优先走落雪源（酷狗 API 保留用于其他功能）
+        // [云渡] 云渡歌曲走版本/时长匹配的歌词查询；非云渡歌曲保持落雪优先、酷狗兜底。
         String lyricText2 = '';
-        final xyLrc = await XyLyricBridge.instance.fetchLrc(
-          name: song.title,
-          artist: (song is Song && song.artist != '未知艺术家') ? song.artist : '',
-          // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
-          kgHash: (song is Song && song.isOnline) ? song.id : null,
-        );
-        if (xyLrc != null && xyLrc.isNotEmpty) {
-          lyricText2 = xyLrc;
-        } else {
-          // 回退：落雪拿不到时才用酷狗
-          final lyric = await kugouProvider.getLyric(
-            lyricHash,
-            songName: searchName,
-            onProgress: (partial) => showLyrics(
-              partial.displayKrcLyric ??
-                  partial.displayLrcLyric ??
-                  partial.displayLyric ??
-                  '',
-              translationText: partial.translatedContent,
-              romaText: partial.romaContent,
-            ),
-          );
-          lyricText2 =
-              lyric?.displayKrcLyric ??
-              lyric?.displayLrcLyric ??
-              lyric?.displayLyric ??
-              '';
-          if (lyric?.translatedContent != null) {
-            translationText = lyric?.translatedContent;
+        if (song is Song && YunduLyricService.isYunduSong(song)) {
+          try {
+            final yd = await YunduLyricService.fetch(
+              song,
+              kugouProvider,
+              onProgress: (partial) => showLyrics(
+                partial.displayKrcLyric ??
+                    partial.displayLrcLyric ??
+                    partial.displayLyric ??
+                    '',
+                translationText: partial.translatedContent,
+                romaText: partial.romaContent,
+              ),
+            );
+            if (yd != null) {
+              lyricText2 = yd.text;
+              translationText = yd.translation;
+              romaText = yd.roma;
+            }
+          } catch (e) {
+            debugPrint('[XyLyric] 云渡歌词匹配失败: $e');
           }
-          if (lyric?.romaContent != null) {
-            romaText = lyric?.romaContent;
+        } else {
+          final xyLrc = await XyLyricBridge.instance.fetchLrc(
+            name: song.title,
+            artist: (song is Song && song.artist != '未知艺术家') ? song.artist : '',
+            durationSec: song is Song ? song.duration.inSeconds : null,
+            // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频的歌词
+            kgHash: (song is Song && song.isOnline) ? song.id : null,
+          );
+          if (xyLrc != null && xyLrc.isNotEmpty) {
+            lyricText2 = xyLrc;
+          } else {
+            // 回退：落雪拿不到时才用酷狗
+            final lyric = await kugouProvider.getLyric(
+              lyricHash,
+              songName: searchName,
+              onProgress: (partial) => showLyrics(
+                partial.displayKrcLyric ??
+                    partial.displayLrcLyric ??
+                    partial.displayLyric ??
+                    '',
+                translationText: partial.translatedContent,
+                romaText: partial.romaContent,
+              ),
+            );
+            lyricText2 =
+                lyric?.displayKrcLyric ??
+                lyric?.displayLrcLyric ??
+                lyric?.displayLyric ??
+                '';
+            if (lyric?.translatedContent != null) {
+              translationText = lyric?.translatedContent;
+            }
+            if (lyric?.romaContent != null) {
+              romaText = lyric?.romaContent;
+            }
           }
         }
 

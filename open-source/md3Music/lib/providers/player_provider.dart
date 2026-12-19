@@ -68,6 +68,7 @@ import '../main.dart';
 import '../services/kugou_server.dart';
 import '../services/xy_bridge/xy_playback_bridge.dart'; // [XY] 落雪音源桥
 import '../services/xy_bridge/xy_lyric_bridge.dart'; // [XY] 落雪歌词桥
+import '../services/musicdl/yundu_lyric_service.dart'; // [云渡] 云渡歌曲歌词
 import 'package:md3music/widgets/apple_lyrics/models/lyric_line.dart';
 import '../widgets/apple_lyrics/parsers/lyric_parser_chain.dart';
 import 'favorites_provider.dart';
@@ -574,14 +575,17 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       RemoteConfig.instance.getInt('stall.minPositionSec') + 7;
   static const Duration _rateCheckInterval = Duration(seconds: 2);
   static const double _minPlaybackRate = 0.5;
+
   /// URL刷新在AVD观测需5～6秒；期间不重建解码器。
   static Duration get _minBufferedHeadroomForStallWait =>
       RemoteConfig.instance.getDuration('stall.minBufferedHeadroomMs');
   static const int _stallMaxRetries = 3;
   int _stallRetries = 0;
   String? _stallSongId;
+
   /// [XY] v0.1.45：调试强制换源是否已触发（每首歌只触发一次）。
   bool _debugStallFired = false;
+
   /// [XY] v0.1.49：`stall.check` 上次采样时刻（60 秒节流，避免刷屏）。
   DateTime? _lastStallCheckLogAt;
   DateTime _rateCheckTime = DateTime.now();
@@ -645,6 +649,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   // 预取的 CDN 播放 URL（卡死时直接使用，免 API 等待）
   String? _prefetchedCdnUrl;
   String? _prefetchedCdnSongId;
+
   /// 已经尝试过 CDN 预取（无论成功失败）的歌曲：防止失败后每个 200ms tick 重试。
   String? _prefetchCdnAttemptSongId;
   String? _prefetchedCdnQuality;
@@ -2759,8 +2764,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         //
         // 配 config.json: stall.debugForceStallAfterMs = 12000（12 秒后触发一次）
         // 设 0 即完全关闭，没有任何副作用。
-        final debugForceMs =
-            RemoteConfig.instance.getInt('stall.debugForceStallAfterMs');
+        final debugForceMs = RemoteConfig.instance.getInt(
+          'stall.debugForceStallAfterMs',
+        );
         if (debugForceMs > 0 &&
             !_debugStallFired &&
             platformPlaying &&
@@ -2770,15 +2776,16 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             _currentSong?.isOnline == true &&
             watchdogPos.inMilliseconds >= debugForceMs) {
           _debugStallFired = true;
-          debugPrint('[CdnStall][DEBUG] 强制触发换源 pos=${watchdogPos.inSeconds}s '
-              'threshold=${debugForceMs}ms');
+          debugPrint(
+            '[CdnStall][DEBUG] 强制触发换源 pos=${watchdogPos.inSeconds}s '
+            'threshold=${debugForceMs}ms',
+          );
           XyEvent.log('stall.debugFire', {
             'song': _currentSong?.id,
             'pos': watchdogPos.inMilliseconds,
             'threshold': debugForceMs,
-            'buffered':
-                (_audioService?.player.bufferedPosition ?? watchdogPos)
-                    .inMilliseconds,
+            'buffered': (_audioService?.player.bufferedPosition ?? watchdogPos)
+                .inMilliseconds,
           });
           _handleCdnStall();
           return;
@@ -4808,6 +4815,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         quality: _audioQuality.value,
         preloadedMusicInfo: song.linMusicInfo,
         preloadedPlatform: _linPlatformOf(song),
+        yunduTrack: song.yunduTrack,
         onLog: XyDiag.onLog,
       );
       if (!_isPlaybackRequestCurrent(request)) return;
@@ -5116,6 +5124,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           quality: _audioQuality.value,
           preloadedMusicInfo: _currentSong!.linMusicInfo,
           preloadedPlatform: _linPlatformOf(_currentSong),
+          yunduTrack: _currentSong!.yunduTrack,
           onLog: XyDiag.onLog,
         );
         final KugouPlayUrl? result = (xyResult != null && xyResult.ok)
@@ -8233,6 +8242,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     Song song, {
     String? qualityOverride,
     bool chargeFailure = true,
+
     /// 后台预取/换源准备失败时不得污染全局播放错误态，否则界面会误导用户点“重试”。
     bool markFailure = true,
     void Function(String)? onLog,
@@ -8248,6 +8258,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       chargeFailure: chargeFailure,
       preloadedMusicInfo: song.linMusicInfo,
       preloadedPlatform: _linPlatformOf(song),
+      yunduTrack: song.yunduTrack,
       onLog: onLog ?? XyDiag.onLog,
     );
     if (xyResult == null || !xyResult.ok) {
@@ -8637,21 +8648,31 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
               // 自己不请求。而 `extraCache` 由同脚本的 `musicUrl` 写入。
               // 所以 `fetchLrc` 内部会先「预热」一次取链，再请求 lyric。
               String? lyricText;
-              try {
-                lyricText = await XyLyricBridge.instance.fetchLrc(
-                  name: song.title,
-                  artist: isUnknownArtist(song.artist) ? '' : song.artist,
-                  durationSec: song.duration.inSeconds,
-                  // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频
-                  kgHash: song.isOnline ? song.id : null,
-                  onLog: XyDiag.onLog,
-                );
-              } catch (e) {
-                // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
-                XyDiag.warn('[XyLyric] 落雪取词失败: ' + e.toString());
+              final isYunduSong = YunduLyricService.isYunduSong(song);
+              if (isYunduSong) {
+                try {
+                  final yd = await YunduLyricService.fetch(song, kugou);
+                  if (yd != null) lyricText = yd.text;
+                } catch (e) {
+                  XyDiag.warn('[XyLyric] 云渡歌词匹配失败: ' + e.toString());
+                }
+              } else {
+                try {
+                  lyricText = await XyLyricBridge.instance.fetchLrc(
+                    name: song.title,
+                    artist: isUnknownArtist(song.artist) ? '' : song.artist,
+                    durationSec: song.duration.inSeconds,
+                    // 酷狗 hash：内置 kg 歌词实现靠它精确命中同一条音频
+                    kgHash: song.isOnline ? song.id : null,
+                    onLog: XyDiag.onLog,
+                  );
+                } catch (e) {
+                  // [XY] 不再静默吞掉：至少留一条错误痕迹，否则这类问题无法定位。
+                  XyDiag.warn('[XyLyric] 落雪取词失败: ' + e.toString());
+                }
               }
-              // 酷狗兜底：落雪源无词时（很多取链源不提供歌词）
-              if (lyricText == null || lyricText.isEmpty) {
+              // 酷狗兜底：落雪源无词时（很多取链源不提供歌词）；云渡已按版本匹配，跳过错 hash 查询。
+              if (!isYunduSong && (lyricText == null || lyricText.isEmpty)) {
                 try {
                   final result = await kugou.getLyricResult(
                     lyricHash,
