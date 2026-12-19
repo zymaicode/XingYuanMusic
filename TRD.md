@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.0 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
+> 版本 v0.5.1 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版按 v0.1.0 的实际实现修订，与 v0.2.0 的差异见 §12。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -645,8 +645,8 @@ void _showLoginRequiredDialog() {
 - **业务入口**：`lib/services/musicdl/musicdl_bridge.dart`，仅通过 `MusicDlEngine` 接口调用；`xy_playback_bridge.dart` 只在落雪全部失败后的 fallback 调用，默认 `MUSICDL_ENGINE=native_dart`；传 `disabled` 可回滚。
 - **统一协议**：`search(keyword, sources, limit)` / `resolve(track, quality)`；统一字段 `source/platform/identifier/title/artist/durationSec/quality/downloadUrl/headers/cookies`，搜索与解析均有 `musicdl.*` 日志。
 - **A 路（已删除）**：用户决策删除本地 Python；已移除 `local_python_engine.dart`、`android/musicdl_engine/`、embedded_python 配置分支及 Chaquopy PoC 工作树。历史 PoC 证明完整依赖被 `pycryptodomex>=3.23` 阻塞且体积开销大；不再支持该路线。
-- **B 路**：`lib/services/musicdl/sources/` 已注册 7 个国内源：`MiguSource`、`FiveSingSource`、`NeteaseSource`、`KuwoSource`、`KugouSource`、`QQSource`、`SodaSource`，均通过真实网络搜索+取链验证。`KuwoSource` 使用搜索列表 + `KuwoCrypto` 加密 mobi 查询；`KugouSource` 优先签名 `/v5/url`，回落 `getSongInfo`（付费/VIP 曲目按上游返回失败，音质按 bitRate 标注）；`QQSource` 搜索走 musicu，取链走 vkeys 公开接口并按 kbps/后缀标注实际音质（320k/flac 已验证）；`SodaSource` 搜索走匿名 `/luna/sug` 联想并经 `/luna/h5/track_v2?device_platform=web` 补全元数据，解析使用 H5 `video_model.video_list` 并按其实际 bitrate 标注音质；当 `video_duration` 明显小于 `track.duration`（试听片段）时返回失败，不冒充整曲，交由桥接层继续匹配。多源结果按源轮询合并，避免首个源占满 limit；同曲同音质并发解析做 in-flight 去重；真机 native fallback 已命中咪咕 FLAC 与网易云 128k；`QianqianSource` 搜索可用但 tracklink 对主流曲目无播放路径，暂未注册。默认引擎 `native_dart`，`MUSICDL_ENGINE=disabled` 可回滚。
-- **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`）；生产默认 `KuwoDirect`（直连酷我搜索与 mobi 取链），使用 keep-alive `requests.Session`、300 秒/128 条搜索缓存及 `MUSICDL_MAX_CONCURRENCY=4`。新增 `/resolve_song` 服务端单次完成搜索、匹配、解析，Dart `RemoteMusicDlEngine` 通过 `MusicDlMetadataResolver` 接入合并路径，减少设备到服务端的第二次往返；真机热路径约 2.5–3.5 秒（首次冷路径可能 6–10 秒），已确认播放器 ready、播放命令接受与进度推进。保留 `/search` + `/resolve` 的客户端匹配回退；可选 `KuwoMusicClient`、`FiveSingMusicClient`、`NeteaseDirect`。`MiguMusicClient` 在 VPS 返回空结构；服务端已禁用 musicdl logging；remote 搜索超时 90 秒。
+- **B 路**：`lib/services/musicdl/sources/` 已注册 7 个国内源：`MiguSource`、`FiveSingSource`、`NeteaseSource`、`KuwoSource`、`KugouSource`、`QQSource`、`SodaSource`，均通过真实网络搜索+取链验证。`KuwoSource` 使用搜索列表 + `KuwoCrypto` 加密 mobi 查询；`KugouSource` 优先签名 `/v5/url`，回落 `getSongInfo`（付费/VIP 曲目按上游返回失败，音质按 bitRate 标注）；`QQSource` 搜索走 musicu，取链走 vkeys 公开接口并按 kbps/后缀标注实际音质（320k/flac 已验证）；`SodaSource` 搜索走匿名 `/luna/sug` 联想并经 `/luna/h5/track_v2?device_platform=web` 补全元数据，解析使用 H5 `video_model.video_list` 并按其实际 bitrate 标注音质；当 `video_duration` 明显小于 `track.duration`（试听片段）时返回失败，不冒充整曲，交由桥接层继续匹配。`NativeDartEngine` 对每个源的搜索加 8 秒超时（构造函数可注入覆盖），超时记录 `timeout` 并返回空结果，不阻塞其他源；`SodaSource` 的 H5 详情使用 8 分钟/64 条内存缓存，搜索后解析复用详情并按 `expiresAtMs` 提前 30 秒失效。多源结果按源轮询合并，避免首个源占满 limit；同曲同音质并发解析做 in-flight 去重；真机 native fallback 已命中咪咕 FLAC 与网易云 128k；`QianqianSource` 搜索可用但 tracklink 对主流曲目无播放路径，暂未注册。默认引擎 `native_dart`，`MUSICDL_ENGINE=disabled` 可回滚。
+- **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`）；生产默认 `KuwoDirect,SodaDirect`（直连源搜索并行、结果按源轮询合并），使用 keep-alive `requests.Session`、300 秒/128 条搜索缓存及 `MUSICDL_MAX_CONCURRENCY=4`。新增 `/resolve_song` 服务端单次完成搜索、匹配、解析，Dart `RemoteMusicDlEngine` 通过 `MusicDlMetadataResolver` 接入合并路径，减少设备到服务端的第二次往返；真机热路径约 2.5–3.5 秒（首次冷路径可能 6–10 秒），已确认播放器 ready、播放命令接受与进度推进。直连适配含 `KuwoDirect`、`NeteaseDirect`、`SodaDirect`（汽水匿名联想 + H5 整曲详情，详情缓存复用搜索缓存 TTL/最多 256 条，试听片段拒绝）；`/resolve_song` 支持可选 `source`/`sources`，按候选直连源顺序逐个搜索-匹配-解析并在首个成功时返回。保留 `/search` + `/resolve` 的客户端匹配回退；可选 `KuwoMusicClient`、`FiveSingMusicClient`。`MiguMusicClient` 在 VPS 返回空结构；服务端已禁用 musicdl logging；remote 搜索超时 90 秒。
 - **产品命名与页面**：musicdl 对外名 **云渡音源**；主页面 `/lin_sources` 定名 **洛林音源**，展示落雪 + 云渡的合计音源数、已启用数、统一成功率和累计请求，并声明统一调度口径“落雪优先、落雪失败后云渡补位”。二级页 `/luoxue_source`（落雪音源，原池页）与 `/yundu_source`（云渡音源）；治理层分开为 `/lin_governance`（落雪治理）与 `/yundu_governance`（云渡治理，自身成功率/耗时/源统计）。云渡治理指标由 `MusicDlBridge.governanceSnapshot` 维护，独立于落雪健康度。
 - **歌曲标签**：UI 徽章使用洛林短码 `lx`+平台码（落雪：`lxkg/lxkw/lxwy/lxmg/lxtx` 等）与 `yd`+平台码（云渡：`ydkg/ydkw/ydwy/ydmg/yd5s/ydsd` 等），统一映射实现于 `lib/services/xy_governance/xy_source_labels.dart`；内部 `sourceTag` 仍保留 `lin:<platform>:<platform>` 等格式以兼容既有取链与数据。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
@@ -657,6 +657,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.1 | 2026-12-19 | B 路新增单源 8 秒搜索超时与汽水 H5 详情缓存；C 路新增 SodaDirect、直连源并行搜索、`/resolve_song` 多源顺序回退，线上默认 `KuwoDirect,SodaDirect` |
 | v0.5.0 | 2026-12-19 | B 路新增汽水 `SodaSource` 并注册（匿名联想搜索 + H5 整曲详情/取链）；试听片段过滤不冒充整曲；默认引擎达 7 个国内源 |
 | v0.4.9 | 2026-12-19 | B 路新增酷我/酷狗/QQ 三个 Dart 原生源并注册；真实网络搜索/取链验证通过 |
 | v0.4.8 | 2026-12-19 | musicdl 定名云渡音源；音源入口改为洛林统一总览 + 落雪/云渡二级页与独立治理；歌曲标签改为 lx*/yd* 短码 |

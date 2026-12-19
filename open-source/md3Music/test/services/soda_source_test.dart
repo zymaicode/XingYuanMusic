@@ -7,6 +7,8 @@ import 'package:md3music/services/musicdl/musicdl_models.dart';
 import 'package:md3music/services/musicdl/sources/soda_source.dart';
 
 class _SodaAdapter implements HttpClientAdapter {
+  int h5Requests = 0;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -54,6 +56,7 @@ class _SodaAdapter implements HttpClientAdapter {
       );
     }
     if (options.uri.path.endsWith('/luna/h5/track_v2')) {
+      h5Requests++;
       final id = options.uri.queryParameters['track_id'];
       final preview = id == '2222222222222222222';
       final duration = preview ? 240000 : 200000;
@@ -118,10 +121,12 @@ class _SodaAdapter implements HttpClientAdapter {
 
 void main() {
   late SodaSource source;
+  late _SodaAdapter adapter;
 
   setUp(() {
+    adapter = _SodaAdapter();
     final dio = Dio(BaseOptions(validateStatus: (_) => true))
-      ..httpClientAdapter = _SodaAdapter();
+      ..httpClientAdapter = adapter;
     source = SodaSource(dio: dio);
   });
 
@@ -173,4 +178,32 @@ void main() {
       expect(preview, isNull);
     },
   );
+
+  test('soda source reuses detail cache between search and resolve', () async {
+    await source.search('整曲 歌手', limit: 10);
+    expect(adapter.h5Requests, 2);
+    final full = await source.resolve(
+      const MusicDlTrack(
+        source: 'SodaMusicClient',
+        platform: 'soda',
+        identifier: '1111111111111111111',
+        title: '整曲测试',
+        artist: '歌手甲',
+      ),
+      quality: '128k',
+    );
+    expect(full, isNotNull);
+    final preview = await source.resolve(
+      const MusicDlTrack(
+        source: 'SodaMusicClient',
+        platform: 'soda',
+        identifier: '2222222222222222222',
+        title: '试听曲',
+        artist: '歌手甲',
+      ),
+      quality: 'flac',
+    );
+    expect(preview, isNull);
+    expect(adapter.h5Requests, 2);
+  });
 }

@@ -7,7 +7,7 @@
   POST /search   {"keyword": "...", "sources": [...], "limit": 10}
   POST /resolve  {"track": {...}, "quality": "flac"}
 
-默认源可由 MUSICDL_SOURCES 指定（线上为 KuwoDirect，另支持 NeteaseDirect 直连适配与 musicdl 源）。
+默认源可由 MUSICDL_SOURCES 指定（线上为 KuwoDirect，另支持 SodaDirect、NeteaseDirect 直连适配与 musicdl 源）。
 所有响应都必须走 JSON；不在日志里打印搜索词、URL 或 token。
 """
 from __future__ import annotations
@@ -447,6 +447,314 @@ def _resolve_netease_direct(track: Dict[str, Any], quality: str) -> Optional[Dic
     return matched
 
 
+SODA_DIRECT = "SodaDirect"
+_SODA_PC_UA = "LunaPC/3.7.0(official)"
+_SODA_WEB_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+)
+_SODA_SEARCH_PARAMS = {
+    "aid": "386088",
+    "app_name": "luna_pc",
+    "region": "cn",
+    "geo_region": "cn",
+    "os_region": "cn",
+    "device_platform": "windows",
+    "device_type": "Windows",
+    "version_name": "3.7.0",
+    "version_code": "3.7.0",
+    "channel": "official",
+    "sug_scene": "search_sug",
+    "sug_search_id": "",
+}
+_SODA_PC_HEADERS = {
+    "User-Agent": _SODA_PC_UA,
+    "Accept": "application/json",
+    "X-Luna-Is-Local-User": "0",
+}
+_SODA_WEB_HEADERS = {
+    "User-Agent": _SODA_WEB_UA,
+    "Accept": "application/json",
+    "Referer": "https://music.douyin.com/",
+}
+_SODA_SESSION = _make_http_session()
+_soda_detail_cache: Dict[str, Any] = {}
+
+
+def _int_value(value: Any) -> int:
+    try:
+        return int(float(value or 0))
+    except Exception:
+        return 0
+
+
+def _soda_url(value: Any) -> str:
+    if isinstance(value, list):
+        for item in value:
+            candidate = _https_url(item)
+            if candidate.startswith(("http://", "https://")):
+                return candidate
+        return ""
+    candidate = _https_url(value)
+    return candidate if candidate.startswith(("http://", "https://")) else ""
+
+
+def _soda_quality_label(bitrate: int, url: str) -> str:
+    bps = bitrate * 1000 if 0 < bitrate < 1000 else bitrate
+    if ".flac" in url.lower() or bps >= 900000:
+        return "flac"
+    if bps >= 300000:
+        return "320k"
+    if bps >= 120000:
+        return "128k"
+    if bps >= 60000:
+        return "64k"
+    return "unknown"
+
+
+def _get_soda_detail(track_id: str) -> Optional[Dict[str, Any]]:
+    if _CACHE_TTL > 0:
+        with _cache_lock:
+            hit = _soda_detail_cache.get(track_id)
+            if hit is not None and time.time() - hit[0] <= _CACHE_TTL:
+                return copy.deepcopy(hit[1])
+    try:
+        resp = _SODA_SESSION.get(
+            "https://api.qishui.com/luna/h5/track_v2",
+            params={"track_id": track_id, "device_platform": "web"},
+            headers=_SODA_WEB_HEADERS,
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            return None
+        root = resp.json()
+    except Exception:
+        return None
+    if not isinstance(root, dict):
+        return None
+    track = root.get("track") if isinstance(root.get("track"), dict) else {}
+    title = str(track.get("name") or "").strip()
+    if not title:
+        return None
+    identifier = str(track.get("id") or track_id).strip()
+    artists: List[str] = []
+    for raw_artist in track.get("artists") or []:
+        if isinstance(raw_artist, dict) and raw_artist.get("name"):
+            artists.append(str(raw_artist.get("name")))
+    album = track.get("album") if isinstance(track.get("album"), dict) else {}
+    cover = ""
+    cover_info = album.get("url_cover") if isinstance(album.get("url_cover"), dict) else {}
+    cover_urls = cover_info.get("urls") if isinstance(cover_info.get("urls"), list) else []
+    cover_base = str(cover_urls[0]).strip() if cover_urls else ""
+    cover_uri = str(cover_info.get("uri") or "").strip()
+    if cover_base and cover_uri:
+        cover = cover_base.rstrip("/") + "/" + cover_uri.lstrip("/")
+    if not cover:
+        cover = _https_url(album.get("cover_url") or album.get("coverUrl") or "")
+
+    duration_ms = _int_value(track.get("duration"))
+    player = root.get("track_player") if isinstance(root.get("track_player"), dict) else {}
+    video_model = player.get("video_model")
+    if isinstance(video_model, str):
+        try:
+            video_model = json.loads(video_model)
+        except Exception:
+            video_model = {}
+    if not isinstance(video_model, dict):
+        video_model = {}
+    try:
+        video_duration = float(video_model.get("video_duration") or 0)
+    except Exception:
+        video_duration = 0.0
+    full_length = (
+        duration_ms > 0
+        and video_duration > 0
+        and video_duration * 1000 >= duration_ms - 1500
+    )
+
+    tiers: List[Dict[str, Any]] = []
+    for raw in video_model.get("video_list") or []:
+        if not isinstance(raw, dict):
+            continue
+        url = _soda_url(raw.get("main_url")) or _soda_url(raw.get("backup_url"))
+        if not url:
+            continue
+        meta = raw.get("video_meta") if isinstance(raw.get("video_meta"), dict) else {}
+        bitrate_value = meta.get("bitrate")
+        if bitrate_value is None:
+            bitrate_value = meta.get("real_bitrate")
+        tiers.append(
+            {
+                "url": url,
+                "bitrate": _int_value(bitrate_value),
+                "quality": str(meta.get("quality") or ""),
+            }
+        )
+    tiers.sort(key=lambda item: int(item.get("bitrate") or 0), reverse=True)
+    top_quality = (
+        _soda_quality_label(int(tiers[0].get("bitrate") or 0), str(tiers[0].get("url") or ""))
+        if tiers
+        else None
+    )
+    expire_at = _int_value(root.get("expire_at"))
+    detail: Dict[str, Any] = {
+        "identifier": identifier,
+        "title": title,
+        "artist": " / ".join(artists),
+        "album": str(album.get("name") or "").strip() or None,
+        "durationSec": int(duration_ms / 1000) if duration_ms > 0 else 0,
+        "coverUrl": cover or None,
+        "topQuality": top_quality,
+        "tiers": tiers,
+        "fullLength": full_length,
+        "expiresAtMs": expire_at * 1000 if expire_at > 0 else None,
+    }
+    if _CACHE_TTL > 0:
+        with _cache_lock:
+            if len(_soda_detail_cache) >= max(256, _CACHE_MAX * 2):
+                _soda_detail_cache.clear()
+            _soda_detail_cache[track_id] = (time.time(), copy.deepcopy(detail))
+    return detail
+
+
+def _soda_row_from_detail(detail: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "source": SODA_DIRECT,
+        "platform": "soda",
+        "identifier": str(detail.get("identifier") or "").strip(),
+        "title": str(detail.get("title") or "").strip(),
+        "artist": str(detail.get("artist") or "").strip(),
+        "album": detail.get("album"),
+        "durationSec": int(detail.get("durationSec") or 0),
+        "coverUrl": detail.get("coverUrl"),
+        "lyric": None,
+        "quality": detail.get("topQuality"),
+        "ext": None,
+        "protocol": "HTTP",
+        "downloadUrl": None,
+        "headers": dict(_SODA_WEB_HEADERS),
+        "cookies": {},
+        "raw": {},
+    }
+
+
+def _search_soda_direct(keyword: str, limit: int) -> List[Dict[str, Any]]:
+    params = dict(_SODA_SEARCH_PARAMS)
+    params["q"] = keyword
+    try:
+        resp = _SODA_SESSION.get(
+            "https://api.qishui.com/luna/sug",
+            params=params,
+            headers=_SODA_PC_HEADERS,
+            timeout=8,
+        )
+        if resp.status_code != 200:
+            return []
+        root = resp.json()
+    except Exception:
+        return []
+    sugs = root.get("sugs") if isinstance(root, dict) else None
+    if not isinstance(sugs, list):
+        return []
+    ids: List[str] = []
+    seen = set()
+    for raw in sugs:
+        if not isinstance(raw, dict) or str(raw.get("content_type") or "") != "track":
+            continue
+        entity = raw.get("entity") if isinstance(raw.get("entity"), dict) else {}
+        track = entity.get("track") if isinstance(entity.get("track"), dict) else {}
+        track_id = str(track.get("id") or "").strip()
+        if not track_id or track_id in seen:
+            continue
+        seen.add(track_id)
+        ids.append(track_id)
+        if len(ids) >= 10:
+            break
+    if not ids:
+        return []
+    with ThreadPoolExecutor(max_workers=min(5, len(ids))) as pool:
+        details = list(pool.map(_get_soda_detail, ids))
+    out: List[Dict[str, Any]] = []
+    for detail in details:
+        if not isinstance(detail, dict) or not detail.get("fullLength"):
+            continue
+        row = _soda_row_from_detail(detail)
+        if not row["identifier"] or not row["title"]:
+            continue
+        out.append(row)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _pick_soda_tier(tiers: List[Dict[str, Any]], quality: str) -> Optional[Dict[str, Any]]:
+    if not tiers:
+        return None
+    q = (quality or "").lower()
+    if not q or any(x in q for x in ("auto", "flac", "lossless", "high", "viper")):
+        return tiers[0]
+    target = 0
+    if "320" in q:
+        target = 320000
+    elif "128" in q:
+        target = 128000
+    elif "64" in q:
+        target = 64000
+    if target <= 0:
+        return tiers[0]
+    return min(
+        tiers,
+        key=lambda item: (
+            abs(int(item.get("bitrate") or 0) - target),
+            -int(item.get("bitrate") or 0),
+        ),
+    )
+
+
+def _resolve_soda_direct(track: Dict[str, Any], quality: str) -> Optional[Dict[str, Any]]:
+    identifier = str(track.get("identifier") or "").strip()
+    if not identifier:
+        return None
+    detail = _get_soda_detail(identifier)
+    if not isinstance(detail, dict) or not detail.get("fullLength"):
+        return None
+    tier = _pick_soda_tier(detail.get("tiers") or [], quality)
+    if not isinstance(tier, dict):
+        return None
+    url = _soda_url(tier.get("url"))
+    if not url:
+        return None
+    matched = dict(track)
+    matched.update(
+        {
+            "downloadUrl": url,
+            "url": url,
+            "quality": _soda_quality_label(int(tier.get("bitrate") or 0), url),
+            "ext": "m4a",
+            "headers": dict(_SODA_WEB_HEADERS),
+            "cookies": {},
+            "expiresAtMs": detail.get("expiresAtMs"),
+            "raw": {},
+        }
+    )
+    return matched
+
+
+DIRECT_SOURCES = (KUWO_DIRECT, NETEASE_DIRECT, SODA_DIRECT)
+
+
+def _resolve_direct_track(
+    source: str, track: Dict[str, Any], quality: str
+) -> Optional[Dict[str, Any]]:
+    if source == NETEASE_DIRECT:
+        return _resolve_netease_direct(track, quality)
+    if source == SODA_DIRECT:
+        return _resolve_soda_direct(track, quality)
+    if source == KUWO_DIRECT:
+        return _resolve_kuwo_direct(track, quality)
+    return None
+
+
 def _norm_match(value: Any) -> str:
     return re.sub(r"[\s\-_()（）\[\]【】&、,，/+]", "", str(value or "").lower())
 
@@ -483,10 +791,14 @@ def _match_direct_track(rows: List[Dict[str, Any]], name: str, artist: str, dura
 
 def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, Any]]:
     requested = [str(s).strip() for s in sources if str(s).strip()]
-    direct_requested = [s for s in requested if s in (NETEASE_DIRECT, KUWO_DIRECT)]
+    if not requested:
+        requested = [str(s).strip() for s in DEFAULT_SOURCES if str(s).strip()]
+    direct_requested = [s for s in requested if s in DIRECT_SOURCES]
     valid = [s for s in requested if s in MusicClientBuilder.REGISTERED_MODULES]
     if not valid and not direct_requested:
-        valid = [s for s in DEFAULT_SOURCES if s in MusicClientBuilder.REGISTERED_MODULES]
+        requested = [str(s).strip() for s in DEFAULT_SOURCES if str(s).strip()]
+        direct_requested = [s for s in requested if s in DIRECT_SOURCES]
+        valid = [s for s in requested if s in MusicClientBuilder.REGISTERED_MODULES]
     limit = max(1, min(limit, 30))
     cache_key = (keyword, tuple(requested), limit)
     if _CACHE_TTL > 0:
@@ -496,11 +808,19 @@ def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, 
             if hit is not None and now - hit[0] <= _CACHE_TTL:
                 return copy.deepcopy(hit[1])
     result_lists: List[List[Dict[str, Any]]] = []
-    for direct_source in direct_requested:
-        if direct_source == NETEASE_DIRECT:
-            result_lists.append(_search_netease_direct(keyword, limit))
-        elif direct_source == KUWO_DIRECT:
-            result_lists.append(_search_kuwo_direct(keyword, limit))
+    if direct_requested:
+        def _search_direct(source: str) -> List[Dict[str, Any]]:
+            if source == NETEASE_DIRECT:
+                return _search_netease_direct(keyword, limit)
+            if source == SODA_DIRECT:
+                return _search_soda_direct(keyword, limit)
+            return _search_kuwo_direct(keyword, limit)
+
+        if len(direct_requested) == 1:
+            result_lists.append(_search_direct(direct_requested[0]))
+        else:
+            with ThreadPoolExecutor(max_workers=min(4, len(direct_requested))) as pool:
+                result_lists.extend(list(pool.map(_search_direct, direct_requested)))
     if valid:
         cfg = {
             s: {
@@ -577,7 +897,7 @@ class Handler(BaseHTTPRequestHandler):
             _json_response(self, 200, {"ok": True, "service": "musicdl", "sources": DEFAULT_SOURCES})
             return
         if path == "/sources":
-            names = [NETEASE_DIRECT, KUWO_DIRECT] + sorted(
+            names = [NETEASE_DIRECT, KUWO_DIRECT, SODA_DIRECT] + sorted(
                 n for n, cls in MusicClientBuilder.REGISTERED_MODULES.items()
             )
             _json_response(self, 200, {"ok": True, "sources": names})
@@ -612,27 +932,30 @@ class Handler(BaseHTTPRequestHandler):
                 if not name:
                     _json_response(self, 400, {"ok": False, "error": "name_required"})
                     return
-                source = str(body.get("source", "")).strip()
-                if not source:
-                    source = DEFAULT_SOURCES[0] if DEFAULT_SOURCES else KUWO_DIRECT
-                if source not in (NETEASE_DIRECT, KUWO_DIRECT):
+                raw_source = str(body.get("source", "")).strip()
+                raw_sources = body.get("sources")
+                if isinstance(raw_sources, list) and raw_sources:
+                    candidates = [str(s).strip() for s in raw_sources if str(s).strip()]
+                elif raw_source:
+                    candidates = [raw_source]
+                else:
+                    candidates = [str(s).strip() for s in DEFAULT_SOURCES if str(s).strip()]
+                candidates = [s for s in candidates if s in DIRECT_SOURCES]
+                if not candidates:
                     _json_response(self, 400, {"ok": False, "error": "direct_source_required"})
                     return
                 quality = str(body.get("quality", "auto"))
-                rows = _search((name + " " + artist).strip(), [source], 5)
-                matched = _match_direct_track(rows, name, artist, body.get("durationSec"))
-                if matched is None:
-                    _json_response(self, 404, {"ok": False, "error": "not_found"})
-                    return
-                direct = (
-                    _resolve_netease_direct(matched, quality)
-                    if source == NETEASE_DIRECT
-                    else _resolve_kuwo_direct(matched, quality)
-                )
-                if direct is None:
-                    _json_response(self, 404, {"ok": False, "error": "not_found"})
-                    return
-                _json_response(self, 200, {"ok": True, "result": direct})
+                keyword = (name + " " + artist).strip()
+                for source in candidates:
+                    rows = _search(keyword, [source], 5)
+                    matched = _match_direct_track(rows, name, artist, body.get("durationSec"))
+                    if matched is None:
+                        continue
+                    direct = _resolve_direct_track(source, matched, quality)
+                    if direct is not None:
+                        _json_response(self, 200, {"ok": True, "result": direct})
+                        return
+                _json_response(self, 404, {"ok": False, "error": "not_found"})
                 return
             if path == "/resolve":
                 track = body.get("track")
@@ -647,12 +970,8 @@ class Handler(BaseHTTPRequestHandler):
                     _json_response(self, 400, {"ok": False, "error": "track_incomplete"})
                     return
                 quality = str(body.get("quality", "flac"))
-                if source in (NETEASE_DIRECT, KUWO_DIRECT):
-                    direct = (
-                        _resolve_netease_direct(track, quality)
-                        if source == NETEASE_DIRECT
-                        else _resolve_kuwo_direct(track, quality)
-                    )
+                if source in DIRECT_SOURCES:
+                    direct = _resolve_direct_track(source, track, quality)
                     if direct is None:
                         _json_response(self, 404, {"ok": False, "error": "not_found"})
                         return

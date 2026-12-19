@@ -41,6 +41,7 @@ MUSICDL_REMOTE_TOKEN=...
 - 已验证：`MiguSource`（搜索 + listen-url + 响应解密 + flac 取链）、`FiveSingSource`（搜索 + getSongUrl 取链）和 `NeteaseSource`（公开搜索 + enhance player url，实测 320k HTTPS 直链）均在真实网络通过；真机 native_dart 已验证咪咕 FLAC 解析与预取，并已命中网易云 128k 实际音质、prefetch applied=true。
 - 新增并注册 `KuwoSource`、`KugouSource`、`QQSource`：酷我搜索 + `KuwoCrypto` 加密 mobi 取链（实测 FLAC）；酷狗搜索 + 签名 `/v5/url`/`getSongInfo` 取链（实测 128k，受版权限制部分曲目无 URL）；QQ musicu 搜索 + vkeys 取链（实测 FLAC/320k）。
 - 新增并注册 `SodaSource`（汽水音乐）：匿名 `/luna/sug` 搜索候选 + `/luna/h5/track_v2?device_platform=web` 补全详情/取链，音质按实际 bitrate 标注；仅返回整曲，试听片段（video_duration 明显小于 track.duration）不返回；真实网络验证搜索 3 首整曲与 HTTPS 直链解析。默认引擎当前共注册 7 个国内源。
+- `NativeDartEngine` 为每个源的搜索加 8 秒超时（可注入覆盖），慢源超时记 `timeout` 并返回空结果，不拖住其他源；汽水 `SodaSource` H5 详情使用 8 分钟/64 条内存缓存，搜索后解析复用详情并提前 30 秒失效。
 - 多源搜索结果按源轮询合并，避免首个源填满 limit 导致后续源被丢弃；有单元测试覆盖。
 - `MiguSource`/`FiveSingSource` 的 `auto` 档已修正为优先高品质格式。
 - `QianqianSource` 协议已写，但当前 tracklink 返回 `sign无效`，暂不注册。
@@ -49,10 +50,11 @@ MUSICDL_REMOTE_TOKEN=...
 ## C 路：服务端 musicdl
 
 - `server/musicdl_engine/server.py`
-- API：`/health`、`/sources`、`/search`、`/resolve`
-- 已部署 `/opt/xy-musicdl`（systemd），经 Caddy 暴露为 `https://chuanyunyunzang.art/xy-musicdl/*`；线上默认 `MUSICDL_SOURCES=KuwoDirect`、`MUSICDL_MAX_CONCURRENCY=4`；公网 `/health`、`/search` 通过。
+- API：`/health`、`/sources`、`/search`、`/resolve`、`/resolve_song`
+- 已部署 `/opt/xy-musicdl`（systemd），经 Caddy 暴露为 `https://chuanyunyunzang.art/xy-musicdl/*`；线上默认 `MUSICDL_SOURCES=KuwoDirect,SodaDirect`、`MUSICDL_MAX_CONCURRENCY=4`；直连源搜索并行、结果按源轮询合并；公网 `/health`、`/search` 通过。
 - 服务端新增 `KuwoDirect`：直连酷我搜索列表 + musicdl 的 mobi 取链工具，公网搜索约 3.9 秒、解析约 2.1 秒；旧 `KuwoMusicClient` 保留为可选慢路径（约 15–60 秒）。
-- 服务端 `search` 多源轮询合并、带 `downloadUrl` 的 `/resolve` 直接复用；`NeteaseDirect` 可选直连适配已实现（VPS 上仅部分曲目可解析）；`MiguMusicClient` 在 VPS 返回空结构，不作为默认源。
+- 服务端 `search` 多源轮询合并、带 `downloadUrl` 的 `/resolve` 直接复用；新增 `SodaDirect`（匿名联想搜索 + H5 整曲详情、详情缓存、试听片段拒绝），直连适配现含 `KuwoDirect`、`NeteaseDirect`、`SodaDirect`；`NeteaseDirect` 在 VPS 上仅部分曲目可解析；`MiguMusicClient` 在 VPS 返回空结构，不作为默认源。
+- `/resolve_song` 支持可选 `source`/`sources`，按候选直连源顺序逐个搜索-匹配-解析并在首个成功时返回；VPS 实测 SodaDirect 搜索 3 行约 0.9 秒、解析 128k HTTPS 约 0.5 秒、默认回退 SodaDirect 约 2.5 秒。
 - `RemoteMusicDlEngine` 真机通过 `KuwoDirect` 已完成；新增 `/resolve_song` 服务端单请求 search+match+resolve（Dart `MusicDlMetadataResolver` 接入），服务端长连接 Session 与 300 秒/128 条搜索缓存；真机热路径约 2.5–3.5 秒（冷路径约 6–10 秒），播放器 ready 与播放命令正常。
 - 同曲同音质并发解析已 in-flight 去重；多歌手匹配已扩展 `&、,，/` 归一化。
 - 服务端已禁用 musicdl logging，避免搜索词写入 journal。

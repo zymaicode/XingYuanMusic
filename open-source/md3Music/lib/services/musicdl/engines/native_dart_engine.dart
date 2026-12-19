@@ -9,12 +9,16 @@ import '../sources/musicdl_source.dart';
 ///
 /// 每个源实现 [MusicDlSource]；删除或新增源不需要改播放器/桥接层。
 class NativeDartEngine implements MusicDlEngine {
-  NativeDartEngine({List<MusicDlSource>? sources})
-      : _sources = List<MusicDlSource>.unmodifiable(
-          sources ?? const <MusicDlSource>[],
-        );
+  NativeDartEngine({
+    List<MusicDlSource>? sources,
+    Duration searchTimeout = const Duration(seconds: 8),
+  }) : _sources = List<MusicDlSource>.unmodifiable(
+         sources ?? const <MusicDlSource>[],
+       ),
+       _searchTimeout = searchTimeout;
 
   final List<MusicDlSource> _sources;
+  final Duration _searchTimeout;
 
   @override
   String get id => 'native_dart';
@@ -43,31 +47,45 @@ class NativeDartEngine implements MusicDlEngine {
     }
     if (selected.isEmpty) return <MusicDlTrack>[];
 
-    final lists = await Future.wait(selected.map((source) async {
-      final sw = Stopwatch()..start();
-      try {
-        final result = await source.search(keyword, limit: limit);
-        XyEvent.log('musicdl.source.search', {
-          'engine': id,
-          'src': source.sourceId,
-          'plat': source.platform,
-          'ok': result.isNotEmpty,
-          'n': result.length,
-          'ms': sw.elapsedMilliseconds,
-        });
-        return result;
-      } catch (e) {
-        XyEvent.log('musicdl.source.search', {
-          'engine': id,
-          'src': source.sourceId,
-          'plat': source.platform,
-          'ok': false,
-          'err': e.runtimeType.toString(),
-          'ms': sw.elapsedMilliseconds,
-        });
-        return <MusicDlTrack>[];
-      }
-    }));
+    final lists = await Future.wait(
+      selected.map((source) async {
+        final sw = Stopwatch()..start();
+        try {
+          final result = await source
+              .search(keyword, limit: limit)
+              .timeout(_searchTimeout);
+          XyEvent.log('musicdl.source.search', {
+            'engine': id,
+            'src': source.sourceId,
+            'plat': source.platform,
+            'ok': result.isNotEmpty,
+            'n': result.length,
+            'ms': sw.elapsedMilliseconds,
+          });
+          return result;
+        } on TimeoutException {
+          XyEvent.log('musicdl.source.search', {
+            'engine': id,
+            'src': source.sourceId,
+            'plat': source.platform,
+            'ok': false,
+            'err': 'timeout',
+            'ms': sw.elapsedMilliseconds,
+          });
+          return <MusicDlTrack>[];
+        } catch (e) {
+          XyEvent.log('musicdl.source.search', {
+            'engine': id,
+            'src': source.sourceId,
+            'plat': source.platform,
+            'ok': false,
+            'err': e.runtimeType.toString(),
+            'ms': sw.elapsedMilliseconds,
+          });
+          return <MusicDlTrack>[];
+        }
+      }),
+    );
 
     final seen = <String>{};
     final merged = <MusicDlTrack>[];
@@ -98,8 +116,7 @@ class NativeDartEngine implements MusicDlEngine {
   }) async {
     MusicDlSource? source;
     for (final item in _sources) {
-      if (item.sourceId == track.source ||
-          item.platform == track.platform) {
+      if (item.sourceId == track.source || item.platform == track.platform) {
         source = item;
         break;
       }

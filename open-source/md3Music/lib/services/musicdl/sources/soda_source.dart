@@ -29,7 +29,12 @@ class SodaSource implements MusicDlSource {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
+  static const int _detailCacheMax = 64;
+  static const Duration _detailCacheTtl = Duration(minutes: 8);
+
   final Dio _dio;
+  final Map<String, _CachedSodaDetail> _detailCache =
+      <String, _CachedSodaDetail>{};
 
   @override
   String get sourceId => 'SodaMusicClient';
@@ -162,6 +167,8 @@ class SodaSource implements MusicDlSource {
   }
 
   Future<_SodaDetail?> _fetchDetail(String id) async {
+    final cached = _readCachedDetail(id);
+    if (cached != null) return cached;
     try {
       final resp = await _dio.get<dynamic>(
         'https://api.qishui.com/luna/h5/track_v2',
@@ -240,15 +247,42 @@ class SodaSource implements MusicDlSource {
         raw: <String, dynamic>{'track_id': trackId, 'full_length': fullLength},
       );
 
-      return _SodaDetail(
+      final detail = _SodaDetail(
         track: trackModel,
         tiers: tiers,
         expiresAtMs: expireAt > 0 ? expireAt * 1000 : null,
         fullLength: fullLength,
       );
+      _cacheDetail(id, detail);
+      return detail;
     } catch (_) {
       return null;
     }
+  }
+
+  _SodaDetail? _readCachedDetail(String id) {
+    final entry = _detailCache[id];
+    if (entry == null) return null;
+    final now = DateTime.now();
+    if (now.difference(entry.at) > _detailCacheTtl) {
+      _detailCache.remove(id);
+      return null;
+    }
+    final expiresAtMs = entry.detail.expiresAtMs;
+    if (expiresAtMs != null &&
+        expiresAtMs <= now.millisecondsSinceEpoch + 30000) {
+      _detailCache.remove(id);
+      return null;
+    }
+    return entry.detail;
+  }
+
+  void _cacheDetail(String id, _SodaDetail detail) {
+    if (_detailCache.length >= _detailCacheMax &&
+        !_detailCache.containsKey(id)) {
+      _detailCache.remove(_detailCache.keys.first);
+    }
+    _detailCache[id] = _CachedSodaDetail(detail: detail, at: DateTime.now());
   }
 
   _SodaTier? _pickTier(List<_SodaTier> tiers, String quality) {
@@ -376,6 +410,13 @@ class SodaSource implements MusicDlSource {
     final parsed = double.tryParse(value?.toString() ?? '');
     return parsed ?? 0;
   }
+}
+
+class _CachedSodaDetail {
+  const _CachedSodaDetail({required this.detail, required this.at});
+
+  final _SodaDetail detail;
+  final DateTime at;
 }
 
 class _SodaDetail {
