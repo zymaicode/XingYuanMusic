@@ -12,6 +12,7 @@ import 'sources/migu_source.dart';
 import 'sources/musicdl_source.dart';
 import 'sources/netease_source.dart';
 import 'sources/qq_source.dart';
+import 'sources/soda_source.dart';
 
 /// musicdl 引擎选择开关。
 ///
@@ -40,13 +41,14 @@ MusicDlEngine? _buildConfiguredEngine() {
     case 'native_dart':
       return NativeDartEngine(sources: <MusicDlSource>[
         // 千千源协议文件保留在 sources/qianqian_source.dart；当前 tracklink 返回
-        // sign 错误，先不注册，等协议复核后再加入。
+        // sign 错误，先不注册，等协议复核后再加入。汽水源已注册。
         MiguSource(),
         FiveSingSource(),
         NeteaseSource(),
         KuwoSource(),
         KugouSource(),
         QQSource(),
+        SodaSource(),
       ]);
     case 'remote':
       if (MusicDlConfig.remoteUrl.isEmpty) return null;

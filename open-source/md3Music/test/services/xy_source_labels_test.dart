@@ -16,6 +16,7 @@ void main() {
     expect(XySourceLabels.yunduSourceTag('FiveSingSource'), 'yd5s');
     expect(XySourceLabels.yunduSourceTag('KugouMusicClient'), 'ydkg');
     expect(XySourceLabels.yunduSourceTag('QQMusicClient'), 'ydtx');
+    expect(XySourceLabels.yunduSourceTag('SodaMusicClient'), 'ydsd');
     expect(XySourceLabels.displayTagForSourceTag('yd:kw:kw'), 'ydkw');
   });
 

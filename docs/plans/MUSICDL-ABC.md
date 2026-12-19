@@ -39,7 +39,8 @@ MUSICDL_REMOTE_TOKEN=...
 ## B 路：逐源 Dart
 
 - 已验证：`MiguSource`（搜索 + listen-url + 响应解密 + flac 取链）、`FiveSingSource`（搜索 + getSongUrl 取链）和 `NeteaseSource`（公开搜索 + enhance player url，实测 320k HTTPS 直链）均在真实网络通过；真机 native_dart 已验证咪咕 FLAC 解析与预取，并已命中网易云 128k 实际音质、prefetch applied=true。
-- 新增并注册 `KuwoSource`、`KugouSource`、`QQSource`：酷我搜索 + `KuwoCrypto` 加密 mobi 取链（实测 FLAC）；酷狗搜索 + 签名 `/v5/url`/`getSongInfo` 取链（实测 128k，受版权限制部分曲目无 URL）；QQ musicu 搜索 + vkeys 取链（实测 FLAC/320k）。默认引擎当前共注册 6 个国内源。
+- 新增并注册 `KuwoSource`、`KugouSource`、`QQSource`：酷我搜索 + `KuwoCrypto` 加密 mobi 取链（实测 FLAC）；酷狗搜索 + 签名 `/v5/url`/`getSongInfo` 取链（实测 128k，受版权限制部分曲目无 URL）；QQ musicu 搜索 + vkeys 取链（实测 FLAC/320k）。
+- 新增并注册 `SodaSource`（汽水音乐）：匿名 `/luna/sug` 搜索候选 + `/luna/h5/track_v2?device_platform=web` 补全详情/取链，音质按实际 bitrate 标注；仅返回整曲，试听片段（video_duration 明显小于 track.duration）不返回；真实网络验证搜索 3 首整曲与 HTTPS 直链解析。默认引擎当前共注册 7 个国内源。
 - 多源搜索结果按源轮询合并，避免首个源填满 limit 导致后续源被丢弃；有单元测试覆盖。
 - `MiguSource`/`FiveSingSource` 的 `auto` 档已修正为优先高品质格式。
 - `QianqianSource` 协议已写，但当前 tracklink 返回 `sign无效`，暂不注册。
@@ -62,7 +63,7 @@ MUSICDL_REMOTE_TOKEN=...
 - `/lin_sources`：**洛林音源**统一总览，显示落雪 + 云渡的音源总数、已启用、统一成功率、累计请求与统一调度口径（落雪优先、云渡补位）。
 - `/luoxue_source`：落雪音源二级页（原音源池页），内含落雪治理入口 `/lin_governance`。
 - `/yundu_source`：云渡音源二级页，展示 B/C 引擎与可用源；云渡治理独立页面 `/yundu_governance`，指标来自 `MusicDlBridge.governanceSnapshot`。
-- 歌曲来源标签：落雪 `lx` + 平台码（`lxkg/lxkw/lxwy` 等），云渡 `yd` + 平台码（`ydkg/ydkw/ydwy` 等）；映射集中在 `lib/services/xy_governance/xy_source_labels.dart`，内部 `sourceTag` 兼容旧格式。
+- 歌曲来源标签：落雪 `lx` + 平台码（`lxkg/lxkw/lxwy` 等），云渡 `yd` + 平台码（`ydkg/ydkw/ydwy/ydsd` 等）；映射集中在 `lib/services/xy_governance/xy_source_labels.dart`，内部 `sourceTag` 兼容旧格式。
 
 ## 后续清理清单（仅 B/C）
 
