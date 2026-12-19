@@ -68,7 +68,7 @@ class _XyGovernanceViewState extends State<XyGovernanceView> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('音源治理'),
+        title: const Text('落雪治理'),
         actions: [
           IconButton(
             onPressed: _probing ? null : _probeAll,

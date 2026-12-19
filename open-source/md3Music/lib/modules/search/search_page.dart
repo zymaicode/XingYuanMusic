@@ -44,6 +44,7 @@ import '../../services/lin/search_interaction_policy.dart'; // [Luolin] T-056
 import '../../services/lin/unplayable_reason.dart'; // [Luolin] T-056 原因标签 // [Luolin] 双源并列搜索
 import '../../services/xy_bridge/xy_playback_bridge.dart'; // [XY] v0.1.5 预演前等源就绪
 import '../../services/lin/lin_runtime.dart'; // [Luolin] 搜索结果封面补取
+import '../../services/xy_governance/xy_source_labels.dart';
 import '../../data/repositories/settings_repository.dart'; // [Luolin] F-008 双源开关
 
 /// 搜索页签单一来源:(接口 type, 展示文案)。
@@ -494,7 +495,7 @@ class _SearchPageState extends State<SearchPage>
 
                     // 两源同级并列，用户需要能在搜索上下文里直接管理音源
                     IconButton(
-                      tooltip: '落雪音源',
+                      tooltip: '洛林音源',
                       icon: Icon(
                         Icons.extension_outlined,
                         size: 18,
@@ -1140,7 +1141,7 @@ class _SearchPageState extends State<SearchPage>
               '',
             ),
             artist:
-                '${pl['total'] ?? pl['trackCount'] ?? 0} 首 · 落雪·$platform',
+                '${pl['total'] ?? pl['trackCount'] ?? 0} 首 · ${XySourceLabels.lxTag(platform)}',
             artworkUri: pl['img']?.toString() ?? pl['cover']?.toString(),
             icon: Icons.queue_music,
             // [XY] v0.1.46：歌单卡片此前**完全没有 onTap**，点了没反应 ——

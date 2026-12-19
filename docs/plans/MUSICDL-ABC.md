@@ -55,6 +55,14 @@ MUSICDL_REMOTE_TOKEN=...
 - 同曲同音质并发解析已 in-flight 去重；多歌手匹配已扩展 `&、,，/` 归一化。
 - 服务端已禁用 musicdl logging，避免搜索词写入 journal。
 
+## 产品命名与 UI 落地（2026-12-19）
+
+- 新音源对外名：**云渡音源**；主页面定名：**洛林音源**。
+- `/lin_sources`：**洛林音源**统一总览，显示落雪 + 云渡的音源总数、已启用、统一成功率、累计请求与统一调度口径（落雪优先、云渡补位）。
+- `/luoxue_source`：落雪音源二级页（原音源池页），内含落雪治理入口 `/lin_governance`。
+- `/yundu_source`：云渡音源二级页，展示 B/C 引擎与可用源；云渡治理独立页面 `/yundu_governance`，指标来自 `MusicDlBridge.governanceSnapshot`。
+- 歌曲来源标签：落雪 `lx` + 平台码（`lxkg/lxkw/lxwy` 等），云渡 `yd` + 平台码（`ydkg/ydkw/ydwy` 等）；映射集中在 `lib/services/xy_governance/xy_source_labels.dart`，内部 `sourceTag` 兼容旧格式。
+
 ## 后续清理清单（仅 B/C）
 
 1. 删除 B 路只需移除 `sources/` 注册和 `native_dart_engine.dart` 引用

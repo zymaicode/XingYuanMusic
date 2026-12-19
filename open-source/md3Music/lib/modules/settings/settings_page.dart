@@ -7805,8 +7805,8 @@ class _SettingsPageState extends State<SettingsPage>
       children: [
         ListTile(
           leading: const Icon(Icons.insights_outlined),
-          title: const Text('音源治理'),
-          subtitle: const Text('查看各源健康度与熔断状态'),
+          title: const Text('落雪治理'),
+          subtitle: const Text('查看落雪音源健康度与熔断状态'),
           trailing: const Icon(Icons.chevron_right, size: 20),
           onTap: () => Navigator.of(context).pushNamed('/xy_gov_view'),
         ),

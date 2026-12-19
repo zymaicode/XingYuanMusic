@@ -53,7 +53,58 @@ MusicDlEngine? _buildConfiguredEngine() {
   }
 }
 
-/// musicdl 的统一业务入口。
+/// 云渡音源自身的治理快照（进程内统计，独立于落雪治理层）。
+class MusicDlGovernanceSnapshot {
+  const MusicDlGovernanceSnapshot({
+    required this.attempts,
+    required this.successes,
+    required this.failures,
+    required this.totalElapsedMs,
+    this.lastSuccessAt,
+    this.lastFailureAt,
+    this.sources = const <String, MusicDlSourceMetrics>{},
+  });
+
+  final int attempts;
+  final int successes;
+  final int failures;
+  final int totalElapsedMs;
+  final DateTime? lastSuccessAt;
+  final DateTime? lastFailureAt;
+  final Map<String, MusicDlSourceMetrics> sources;
+
+  double get successRate => attempts == 0 ? 0 : successes / attempts;
+  int get averageMs => attempts == 0 ? 0 : (totalElapsedMs / attempts).round();
+}
+
+class MusicDlSourceMetrics {
+  const MusicDlSourceMetrics({
+    required this.source,
+    required this.platform,
+    required this.successes,
+    required this.totalElapsedMs,
+    this.lastSuccessAt,
+  });
+
+  final String source;
+  final String platform;
+  final int successes;
+  final int totalElapsedMs;
+  final DateTime? lastSuccessAt;
+
+  int get averageMs => successes == 0 ? 0 : (totalElapsedMs / successes).round();
+}
+
+class _MutableSourceMetrics {
+  _MutableSourceMetrics(this.source, this.platform);
+  final String source;
+  final String platform;
+  int successes = 0;
+  int totalElapsedMs = 0;
+  DateTime? lastSuccessAt;
+}
+
+/// musicdl（对外名称：云渡音源）的统一业务入口。
 ///
 /// 只暴露 search / resolveForSong，不包含任何引擎实现细节。
 class MusicDlBridge {
@@ -65,12 +116,41 @@ class MusicDlBridge {
   final MusicDlEngine? _engine;
   final Map<String, Future<MusicDlResolveResult?>> _inflight =
       <String, Future<MusicDlResolveResult?>>{};
+  int _govAttempts = 0;
+  int _govSuccesses = 0;
+  int _govTotalElapsedMs = 0;
+  DateTime? _govLastSuccessAt;
+  DateTime? _govLastFailureAt;
+  final Map<String, _MutableSourceMetrics> _govBySource =
+      <String, _MutableSourceMetrics>{};
 
   MusicDlEngine? get engine => _engine;
 
   bool get isEnabled => _engine?.isAvailable ?? false;
 
   String get engineId => _engine?.id ?? 'disabled';
+
+  /// 云渡音源自己的治理指标；与落雪音源治理数据分开维护。
+  MusicDlGovernanceSnapshot get governanceSnapshot {
+    return MusicDlGovernanceSnapshot(
+      attempts: _govAttempts,
+      successes: _govSuccesses,
+      failures: _govAttempts - _govSuccesses,
+      totalElapsedMs: _govTotalElapsedMs,
+      lastSuccessAt: _govLastSuccessAt,
+      lastFailureAt: _govLastFailureAt,
+      sources: <String, MusicDlSourceMetrics>{
+        for (final e in _govBySource.entries)
+          e.key: MusicDlSourceMetrics(
+            source: e.value.source,
+            platform: e.value.platform,
+            successes: e.value.successes,
+            totalElapsedMs: e.value.totalElapsedMs,
+            lastSuccessAt: e.value.lastSuccessAt,
+          ),
+      },
+    );
+  }
 
   Future<List<String>> sources() async => _engine?.sources() ?? <String>[];
 
@@ -98,7 +178,7 @@ class MusicDlBridge {
     final existing = _inflight[key];
     if (existing != null) return existing;
     late final Future<MusicDlResolveResult?> tracked;
-    tracked = _resolveForSongImpl(
+    tracked = _resolveForSongTracked(
       name: name,
       artist: artist,
       durationSec: durationSec,
@@ -109,6 +189,47 @@ class MusicDlBridge {
     });
     _inflight[key] = tracked;
     return tracked;
+  }
+
+  Future<MusicDlResolveResult?> _resolveForSongTracked({
+    required String name,
+    required String artist,
+    int? durationSec,
+    required String quality,
+    required String songId,
+  }) async {
+    final sw = Stopwatch()..start();
+    _govAttempts++;
+    MusicDlResolveResult? result;
+    try {
+      result = await _resolveForSongImpl(
+        name: name,
+        artist: artist,
+        durationSec: durationSec,
+        quality: quality,
+        songId: songId,
+      );
+      return result;
+    } finally {
+      final ms = sw.elapsedMilliseconds;
+      _govTotalElapsedMs += ms;
+      final r = result;
+      if (r != null && r.url.isNotEmpty) {
+        _govSuccesses++;
+        final now = DateTime.now();
+        _govLastSuccessAt = now;
+        final key = '${r.source}|${r.platform}';
+        final stat = _govBySource.putIfAbsent(
+          key,
+          () => _MutableSourceMetrics(r.source, r.platform),
+        );
+        stat.successes++;
+        stat.totalElapsedMs += ms;
+        stat.lastSuccessAt = now;
+      } else {
+        _govLastFailureAt = DateTime.now();
+      }
+    }
   }
 
   /// 落雪取链失败后的统一 fallback。

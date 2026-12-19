@@ -98,8 +98,11 @@ import 'modules/xy_selfcheck/xy_playback_test_page.dart'; // [XY] 播放验证
 import 'modules/xy_selfcheck/xy_source_compare_page.dart'; // [XY] 多源对比
 import 'modules/xy_selfcheck/xy_governance_page.dart'; // [XY] 治理层
 import 'modules/xy_selfcheck/xy_governance_view.dart'; // [XY] 治理可视化
-// [XY] 音源管理页（ll music 原样复用）
+// [XY] 洛林音源（落雪 + 云渡）页面
+import 'modules/lin_source/luolin_source_hub_page.dart';
 import 'modules/lin_source/luolin_source_pool_page.dart';
+import 'modules/lin_source/yundu_source_page.dart';
+import 'modules/lin_source/yundu_governance_page.dart';
 import 'modules/lin_selfcheck/lin_selfcheck_page.dart'; // [XY] ll music 运行时自检
 import 'modules/lin_source/lin_source_health_page.dart';
 import 'modules/lin_source/lin_governance_page.dart';
@@ -1119,7 +1122,10 @@ class _AppViewState extends State<_AppView> {
         '/xy_compare': (_) => const XySourceComparePage(), // [XY] 多源对比
         '/xy_governance': (_) => const XyGovernancePage(), // [XY] 治理层
         // [XY] 音源管理（ll music 原样复用，1536 行 UI）
-        '/lin_sources': (_) => const LuolinSourcePoolPage(),
+        '/lin_sources': (_) => const LuolinSourceHubPage(),
+        '/luoxue_source': (_) => const LuoxueSourcePage(),
+        '/yundu_source': (_) => const YunduSourcePage(),
+        '/yundu_governance': (_) => const YunduGovernancePage(),
         '/lin_source_health': (_) => const LinSourceHealthPage(),
         '/lin_governance': (_) => const LinGovernancePage(),
         '/lin_local_playlist': (_) => const LocalPlaylistPage(),
@@ -1548,7 +1554,7 @@ class _MainLayoutState extends State<_MainLayout>
         break;
       // [XY] 音源管理页（ll music 原样复用，1064 行）
       case 'lin_sources':
-        page = const LuolinSourcePoolPage();
+        page = const LuolinSourceHubPage();
         break;
       case 'discover':
         page = const DiscoverPage();

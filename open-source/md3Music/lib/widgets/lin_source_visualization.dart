@@ -4,9 +4,9 @@
 // 纯 Flutter 原生实现（CustomPainter + Material），无外部图表依赖（铁律10可逆）。
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../data/models/song.dart';
 import '../data/repositories/candidate_pool.dart';
 import '../services/lin/luolin_source_service.dart';
+import '../services/xy_governance/xy_source_labels.dart';
 
 /// [XY] v0.2.4：统一分区标题，减少整页临时拼出来的 13px 粗体标题。
 class LinSectionHeader extends StatelessWidget {
@@ -639,23 +639,8 @@ class _LinSongCandidatePoolState extends State<LinSongCandidatePool> {
   }
 
   String _sourceLabel(String? tag) {
-    if (tag == null || tag.isEmpty) return '酷狗';
-    final parts = tag.split(':');
-    final platform = parts.length >= 2 ? parts.last : tag;
-    switch (platform) {
-      case 'kg':
-        return '酷狗';
-      case 'kw':
-        return '酷我';
-      case 'tx':
-        return 'QQ 音乐';
-      case 'wy':
-        return '网易云';
-      case 'mg':
-        return '咪咕';
-      default:
-        return platform.toUpperCase();
-    }
+    if (tag == null || tag.isEmpty) return 'kg';
+    return XySourceLabels.displayTagForSourceTag(tag) ?? tag;
   }
 
   Widget _candidateRow(

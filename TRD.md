@@ -647,6 +647,8 @@ void _showLoginRequiredDialog() {
 - **A 路（已删除）**：用户决策删除本地 Python；已移除 `local_python_engine.dart`、`android/musicdl_engine/`、embedded_python 配置分支及 Chaquopy PoC 工作树。历史 PoC 证明完整依赖被 `pycryptodomex>=3.23` 阻塞且体积开销大；不再支持该路线。
 - **B 路**：`lib/services/musicdl/sources/`；`MiguSource`、`FiveSingSource`、`NeteaseSource` 均通过真实网络搜索+取链验证（网易云返回 320k HTTPS 直链）；多源结果按源轮询合并，避免首个源占满 limit；同曲同音质并发解析做 in-flight 去重；真机 native fallback 已命中咪咕 FLAC 与网易云 128k（5sing 已通过真实网络取链，真机未单独命中）；`QianqianSource` tracklink 仍返回 sign 错误，暂未注册。默认引擎 `native_dart`，`MUSICDL_ENGINE=disabled` 可回滚。
 - **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`）；生产默认 `KuwoDirect`（直连酷我搜索与 mobi 取链），使用 keep-alive `requests.Session`、300 秒/128 条搜索缓存及 `MUSICDL_MAX_CONCURRENCY=4`。新增 `/resolve_song` 服务端单次完成搜索、匹配、解析，Dart `RemoteMusicDlEngine` 通过 `MusicDlMetadataResolver` 接入合并路径，减少设备到服务端的第二次往返；真机热路径约 2.5–3.5 秒（首次冷路径可能 6–10 秒），已确认播放器 ready、播放命令接受与进度推进。保留 `/search` + `/resolve` 的客户端匹配回退；可选 `KuwoMusicClient`、`FiveSingMusicClient`、`NeteaseDirect`。`MiguMusicClient` 在 VPS 返回空结构；服务端已禁用 musicdl logging；remote 搜索超时 90 秒。
+- **产品命名与页面**：musicdl 对外名 **云渡音源**；主页面 `/lin_sources` 定名 **洛林音源**，展示落雪 + 云渡的合计音源数、已启用数、统一成功率和累计请求，并声明统一调度口径“落雪优先、落雪失败后云渡补位”。二级页 `/luoxue_source`（落雪音源，原池页）与 `/yundu_source`（云渡音源）；治理层分开为 `/lin_governance`（落雪治理）与 `/yundu_governance`（云渡治理，自身成功率/耗时/源统计）。云渡治理指标由 `MusicDlBridge.governanceSnapshot` 维护，独立于落雪健康度。
+- **歌曲标签**：UI 徽章使用洛林短码 `lx`+平台码（落雪：`lxkg/lxkw/lxwy/lxmg/lxtx` 等）与 `yd`+平台码（云渡：`ydkg/ydkw/ydwy/ydmg/yd5s` 等），统一映射实现于 `lib/services/xy_governance/xy_source_labels.dart`；内部 `sourceTag` 仍保留 `lin:<platform>:<platform>` 等格式以兼容既有取链与数据。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
 ---
@@ -655,6 +657,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.4.8 | 2026-12-19 | musicdl 定名云渡音源；音源入口改为洛林统一总览 + 落雪/云渡二级页与独立治理；歌曲标签改为 lx*/yd* 短码 |
 | v0.4.7 | 2026-12-19 | C 路服务端长连接/缓存 + `/resolve_song` 单请求合并路径，Dart remote 接入；真机热路径约 2.5–3.5 秒 |
 | v0.4.6 | 2026-12-19 | C 路服务端新增 KuwoDirect 直连适配（搜索约 4 秒、解析约 2 秒），真机 remote 搜索/匹配/解析约 6–8 秒 |
 | v0.4.5 | 2026-12-19 | B 路默认启用 native_dart 并加并发去重；C 路默认酷我，真机 remote 完成匹配/取链/播放器 ready |

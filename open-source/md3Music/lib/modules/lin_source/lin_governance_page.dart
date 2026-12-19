@@ -61,7 +61,7 @@ class _LinGovernancePageState extends State<LinGovernancePage> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('音源治理'),
+        title: const Text('落雪治理'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),

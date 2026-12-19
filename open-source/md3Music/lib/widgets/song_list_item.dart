@@ -34,6 +34,7 @@ import '../providers/kugou_provider.dart';
 import '../providers/local_favorites_provider.dart';
 import '../providers/player_provider.dart';
 import '../services/kugou_api/kugou_api_client.dart';
+import '../services/xy_governance/xy_source_labels.dart';
 import 'add_to_playlist_dialog.dart';
 import 'menu_action_cell.dart';
 import 'play_next_flight.dart';
@@ -1197,17 +1198,8 @@ class _TappableSongMetaState extends State<_TappableSongMeta> {
 
 /// [XY] 来源标签：null 表示酷狗官方源（不显示徽章，保持原样）。
 ///
-/// 落雪源显示「落雪·平台」，如「落雪·KG」。
-///
-/// 为什么显示：多源合并后用户需要知道这条来自哪个源，
-/// 出现问题时才能判断「是不是这个源不行」。
-String? _sourceLabel(Song song) {
-  final tag = song.sourceTag;
-  if (tag == null || tag.isEmpty) return null;
-  final parts = tag.split(':');
-  if (parts.length < 3 || parts.first != 'lin') return tag;
-  return '落雪·' + parts.last.toUpperCase();
-}
+/// 洛林短标签：落雪显示 lxkg/lxkw/lxwy…，云渡显示 ydkg/ydkw/ydwy…。
+String? _sourceLabel(Song song) => XySourceLabels.songTag(song);
 
 /// [XY] 来源徽章：复用 titleSmall/labelSmall 字体与 colorScheme，
 /// 不引入任何自定义视觉（与 md3 现有一致）。
