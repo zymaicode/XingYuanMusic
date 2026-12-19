@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../core/services/xy_event.dart';
 import 'engines/native_dart_engine.dart';
 import 'engines/remote_engine.dart';
@@ -39,17 +42,19 @@ class MusicDlConfig {
 MusicDlEngine? _buildConfiguredEngine() {
   switch (MusicDlConfig.engine) {
     case 'native_dart':
-      return NativeDartEngine(sources: <MusicDlSource>[
-        // 千千源协议文件保留在 sources/qianqian_source.dart；当前 tracklink 返回
-        // sign 错误，先不注册，等协议复核后再加入。汽水源已注册。
-        MiguSource(),
-        FiveSingSource(),
-        NeteaseSource(),
-        KuwoSource(),
-        KugouSource(),
-        QQSource(),
-        SodaSource(),
-      ]);
+      return NativeDartEngine(
+        sources: <MusicDlSource>[
+          // 千千源协议文件保留在 sources/qianqian_source.dart；当前 tracklink 返回
+          // sign 错误，先不注册，等协议复核后再加入。汽水源已注册。
+          MiguSource(),
+          FiveSingSource(),
+          NeteaseSource(),
+          KuwoSource(),
+          KugouSource(),
+          QQSource(),
+          SodaSource(),
+        ],
+      );
     case 'remote':
       if (MusicDlConfig.remoteUrl.isEmpty) return null;
       return RemoteMusicDlEngine(
@@ -100,7 +105,8 @@ class MusicDlSourceMetrics {
   final int totalElapsedMs;
   final DateTime? lastSuccessAt;
 
-  int get averageMs => successes == 0 ? 0 : (totalElapsedMs / successes).round();
+  int get averageMs =>
+      successes == 0 ? 0 : (totalElapsedMs / successes).round();
 }
 
 class _MutableSourceMetrics {
@@ -118,10 +124,23 @@ class _MutableSourceMetrics {
 class MusicDlBridge {
   MusicDlBridge({MusicDlEngine? engine}) : _engine = engine;
 
-  static final MusicDlBridge instance =
-      MusicDlBridge(engine: _buildConfiguredEngine());
+  static final MusicDlBridge instance = MusicDlBridge(
+    engine: _buildConfiguredEngine(),
+  );
 
   final MusicDlEngine? _engine;
+
+  static const String _enabledPrefKey = 'yundu_source_enabled';
+  static const String _disabledPrefKey = 'yundu_source_disabled';
+  static const String _orderPrefKey = 'yundu_source_order';
+  final Set<String> _disabledSources = <String>{};
+  final List<String> _sourceOrder = <String>[];
+  bool _userEnabled = true;
+  bool _prefsLoaded = false;
+
+  /// 页面监听该值以刷新启停/排序状态；只影响 UI，不写入播放数据。
+  final ValueNotifier<int> configRevision = ValueNotifier<int>(0);
+
   final Map<String, Future<MusicDlResolveResult?>> _inflight =
       <String, Future<MusicDlResolveResult?>>{};
   int _govAttempts = 0;
@@ -134,9 +153,124 @@ class MusicDlBridge {
 
   MusicDlEngine? get engine => _engine;
 
-  bool get isEnabled => _engine?.isAvailable ?? false;
+  bool get hasEngine => _engine?.isAvailable ?? false;
+
+  /// 用户在云渡音源页配置的总开关；默认开启。
+  bool get userEnabled => _userEnabled;
+
+  bool get isEnabled => _userEnabled && hasEngine;
 
   String get engineId => _engine?.id ?? 'disabled';
+
+  /// 只有 B 路端侧源由 App 管理启停与排序；C 路源清单由服务端托管。
+  bool get canManageSources => engineId == 'native_dart';
+
+  bool isSourceEnabled(String sourceId) => !_disabledSources.contains(sourceId);
+
+  /// 按用户保存的顺序排列可用源，未记录的新源排在末尾。
+  List<String> orderedSources(Iterable<String> available) {
+    final list = available.toList();
+    if (_sourceOrder.isEmpty) return list;
+    final index = <String, int>{
+      for (var i = 0; i < _sourceOrder.length; i++) _sourceOrder[i]: i,
+    };
+    final ordered = list.where(index.containsKey).toList()
+      ..sort((a, b) => index[a]!.compareTo(index[b]!));
+    ordered.addAll(list.where((e) => !index.containsKey(e)));
+    return ordered;
+  }
+
+  List<String> enabledSources(List<String> available) =>
+      orderedSources(available).where(isSourceEnabled).toList(growable: false);
+
+  /// 从本地偏好恢复云渡总开关、源启停与排序；启动时和页面打开时都可调用。
+  Future<void> loadPreferences() async {
+    if (_prefsLoaded) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _userEnabled = prefs.getBool(_enabledPrefKey) ?? true;
+      _disabledSources
+        ..clear()
+        ..addAll(prefs.getStringList(_disabledPrefKey) ?? const <String>[]);
+      _sourceOrder
+        ..clear()
+        ..addAll(prefs.getStringList(_orderPrefKey) ?? const <String>[]);
+    } catch (_) {}
+    _prefsLoaded = true;
+    _bumpConfig();
+  }
+
+  Future<void> setUserEnabled(bool value) async {
+    if (_userEnabled == value) return;
+    _userEnabled = value;
+    _bumpConfig();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_enabledPrefKey, value);
+    } catch (_) {}
+  }
+
+  Future<void> setSourceEnabled(String sourceId, bool enabled) async {
+    if (!canManageSources) return;
+    final changed = enabled
+        ? _disabledSources.remove(sourceId)
+        : _disabledSources.add(sourceId);
+    if (!changed) return;
+    _bumpConfig();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sorted = _disabledSources.toList()..sort();
+      await prefs.setStringList(_disabledPrefKey, sorted);
+    } catch (_) {}
+  }
+
+  Future<void> saveSourceOrder(List<String> order) async {
+    if (!canManageSources) return;
+    if (listEquals(_sourceOrder, order)) return;
+    _sourceOrder
+      ..clear()
+      ..addAll(order);
+    _bumpConfig();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_orderPrefKey, _sourceOrder);
+    } catch (_) {}
+  }
+
+  /// 一键检测：对指定源各发一次轻量搜索，仅用于页面展示源是否响应。
+  Future<Map<String, bool>> probeSources(
+    List<String> sourceIds, {
+    String keyword = '晴天',
+  }) async {
+    final engine = _engine;
+    final out = <String, bool>{};
+    if (engine == null || !engine.isAvailable) return out;
+    await Future.wait(
+      sourceIds.map((id) async {
+        final sw = Stopwatch()..start();
+        var ok = false;
+        try {
+          final rows = await engine
+              .search(keyword, sources: <String>[id], limit: 1)
+              .timeout(const Duration(seconds: 8));
+          ok = rows.isNotEmpty;
+        } catch (_) {
+          ok = false;
+        }
+        out[id] = ok;
+        XyEvent.log('musicdl.probe.source', {
+          'src': id,
+          'ok': ok,
+          'ms': sw.elapsedMilliseconds,
+        });
+      }),
+    );
+    return out;
+  }
+
+  void _bumpConfig() {
+    configRevision.value = configRevision.value + 1;
+  }
 
   /// 云渡音源自己的治理指标；与落雪音源治理数据分开维护。
   MusicDlGovernanceSnapshot get governanceSnapshot {
@@ -169,7 +303,16 @@ class MusicDlBridge {
   }) async {
     final engine = _engine;
     if (engine == null || !engine.isAvailable) return <MusicDlTrack>[];
-    return engine.search(keyword, sources: sources, limit: limit);
+    var resolvedSources = sources;
+    if (engine.id == 'native_dart' && (sources == null || sources.isEmpty)) {
+      try {
+        final available = await engine.sources();
+        final enabled = enabledSources(available);
+        if (enabled.isEmpty) return <MusicDlTrack>[];
+        resolvedSources = enabled;
+      } catch (_) {}
+    }
+    return engine.search(keyword, sources: resolvedSources, limit: limit);
   }
 
   /// 落雪取链失败后的统一 fallback。
@@ -186,15 +329,16 @@ class MusicDlBridge {
     final existing = _inflight[key];
     if (existing != null) return existing;
     late final Future<MusicDlResolveResult?> tracked;
-    tracked = _resolveForSongTracked(
-      name: name,
-      artist: artist,
-      durationSec: durationSec,
-      quality: quality,
-      songId: songId,
-    ).whenComplete(() {
-      if (identical(_inflight[key], tracked)) _inflight.remove(key);
-    });
+    tracked =
+        _resolveForSongTracked(
+          name: name,
+          artist: artist,
+          durationSec: durationSec,
+          quality: quality,
+          songId: songId,
+        ).whenComplete(() {
+          if (identical(_inflight[key], tracked)) _inflight.remove(key);
+        });
     _inflight[key] = tracked;
     return tracked;
   }
@@ -253,6 +397,7 @@ class MusicDlBridge {
   }) async {
     final engine = _engine;
     if (engine == null || !engine.isAvailable) return null;
+    if (!_userEnabled) return null;
     final sw = Stopwatch()..start();
     final song = songId.length > 8 ? songId.substring(0, 8) : songId;
     final keyword = '$name $artist'.trim();
@@ -308,8 +453,23 @@ class MusicDlBridge {
       final searchTimeout = engine.id == 'remote'
           ? const Duration(seconds: 90)
           : const Duration(seconds: 16);
+      List<String>? nativeSources;
+      if (engine.id == 'native_dart') {
+        try {
+          final available = await engine.sources();
+          final enabled = enabledSources(available);
+          if (enabled.isEmpty) {
+            XyEvent.log('musicdl.fallback.skip', {
+              'engine': engine.id,
+              'reason': 'all_sources_disabled',
+            });
+            return null;
+          }
+          nativeSources = enabled;
+        } catch (_) {}
+      }
       final tracks = await engine
-          .search(keyword, limit: 10)
+          .search(keyword, sources: nativeSources, limit: 10)
           .timeout(searchTimeout);
       XyEvent.log('musicdl.search.end', {
         'engine': engine.id,
@@ -396,7 +556,8 @@ class MusicDlBridge {
       if (!nameOk) continue;
 
       final ta = _norm(track.artist);
-      final artistOk = normArtist.isEmpty ||
+      final artistOk =
+          normArtist.isEmpty ||
           ta.isEmpty ||
           ta.contains(normArtist) ||
           normArtist.contains(ta);
@@ -411,14 +572,14 @@ class MusicDlBridge {
           (track.durationSec - durationSec).abs() <= 2) {
         score += 3;
       }
-      if (track.downloadUrl != null && track.downloadUrl!.isNotEmpty) score += 1;
+      if (track.downloadUrl != null && track.downloadUrl!.isNotEmpty)
+        score += 1;
       scored.add(MapEntry(track, score));
     }
     scored.sort((a, b) => b.value.compareTo(a.value));
     return scored.map((e) => e.key).toList(growable: false);
   }
 
-  String _norm(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[\s\-_()（）\[\]【】&、,，/+]'), '');
+  String _norm(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[\s\-_()（）\[\]【】&、,，/+]'), '');
 }

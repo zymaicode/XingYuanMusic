@@ -37,13 +37,17 @@ class NativeDartEngine implements MusicDlEngine {
     int limit = 10,
   }) async {
     final selected = <MusicDlSource>[];
-    for (final source in _sources) {
-      if (sources != null &&
-          sources.isNotEmpty &&
-          !sources.contains(source.sourceId)) {
-        continue;
+    if (sources != null && sources.isNotEmpty) {
+      final byId = <String, MusicDlSource>{
+        for (final source in _sources) source.sourceId: source,
+      };
+      final added = <String>{};
+      for (final id in sources) {
+        final source = byId[id];
+        if (source != null && added.add(id)) selected.add(source);
       }
-      selected.add(source);
+    } else {
+      selected.addAll(_sources);
     }
     if (selected.isEmpty) return <MusicDlTrack>[];
 

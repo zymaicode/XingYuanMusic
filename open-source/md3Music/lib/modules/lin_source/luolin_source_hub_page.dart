@@ -27,6 +27,7 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
   late final Listenable _signals = Listenable.merge([
     LuolinSourceService.healthRevision,
     LuolinSourceService.configRevision,
+    MusicDlBridge.instance.configRevision,
   ]);
 
   @override
@@ -51,13 +52,14 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
     try {
       await LuolinSourceBootstrap.instance.loadAllEnabled();
     } catch (_) {}
-    var sources = const <String>[];
     final bridge = MusicDlBridge.instance;
-    if (bridge.isEnabled) {
+    try {
+      await bridge.loadPreferences();
+    } catch (_) {}
+    var sources = const <String>[];
+    if (bridge.hasEngine) {
       try {
-        sources = await bridge
-            .sources()
-            .timeout(const Duration(seconds: 4));
+        sources = await bridge.sources().timeout(const Duration(seconds: 4));
       } catch (_) {}
     }
     if (!mounted) return;
@@ -113,16 +115,16 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
 
     final md = MusicDlBridge.instance;
     final mdSnapshot = md.governanceSnapshot;
-    final yunduCodes = _yunduSources
-        .map(XySourceLabels.yunduSourceTag)
-        .toSet()
-        .toList()
-      ..sort();
+    final yunduCodes =
+        _yunduSources.map(XySourceLabels.yunduSourceTag).toSet().toList()
+          ..sort();
     final totalOk = lxOk + mdSnapshot.successes;
     final totalFail = lxFail + mdSnapshot.failures;
+    final yunduEnabled = md.isEnabled
+        ? _yunduSources.where(md.isSourceEnabled).length
+        : 0;
     final totalSources = scripts.length + _yunduSources.length;
-    final enabledSources =
-        svc.enabledScripts.length + (md.isEnabled ? _yunduSources.length : 0);
+    final enabledSources = svc.enabledScripts.length + yunduEnabled;
 
     return Scaffold(
       appBar: ScrollAwareAppBar(
@@ -229,7 +231,7 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
                     icon: Icons.cloud_queue_outlined,
                     title: '云渡音源',
                     subtitle:
-                        '${_engineLabel(md.engineId)} · ${md.isEnabled ? '已启用' : '未启用'} · ${_yunduSources.length} 个可用源 · 成功率 ${_rateText(mdSnapshot.successes, mdSnapshot.attempts)}',
+                        '${_engineLabel(md.engineId)} · ${md.isEnabled ? '已启用' : '未启用'} · ${_yunduSources.length} 个可用源 · ${md.canManageSources ? '已启用 $yunduEnabled 个' : '服务端托管'} · 成功率 ${_rateText(mdSnapshot.successes, mdSnapshot.attempts)}',
                     tags: yunduCodes,
                     primaryLabel: '进入云渡音源',
                     onPrimary: () => _open('/yundu_source'),
@@ -259,21 +261,21 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
   }
 
   Widget _metric(ColorScheme cs, String label, String value) => Expanded(
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: cs.primary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 10)),
-          ],
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: cs.primary,
+          ),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(fontSize: 10)),
+      ],
+    ),
+  );
 
   Widget _sourceCard(
     ColorScheme cs, {
@@ -370,12 +372,7 @@ class SettingsGroupHeadingLike extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        14,
-        AppSpacing.lg,
-        6,
-      ),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 14, AppSpacing.lg, 6),
       child: Text(
         text,
         style: TextStyle(

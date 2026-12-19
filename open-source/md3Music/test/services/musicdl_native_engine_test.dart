@@ -109,4 +109,22 @@ void main() {
     expect(result.map((e) => e.identifier).toList(), ['a0']);
     expect(sw.elapsedMilliseconds, lessThan(1000));
   });
+
+  test('native engine honors provided source order', () async {
+    final a = _FakeSource('A', 'pa', [
+      _track('A', 'pa', 'a0'),
+      _track('A', 'pa', 'a1'),
+    ]);
+    final b = _FakeSource('B', 'pb', [
+      _track('B', 'pb', 'b0'),
+      _track('B', 'pb', 'b1'),
+    ]);
+    final engine = NativeDartEngine(sources: [a, b]);
+    final result = await engine.search(
+      'test',
+      sources: const ['B', 'A'],
+      limit: 4,
+    );
+    expect(result.map((e) => e.identifier).toList(), ['b0', 'a0', 'b1', 'a1']);
+  });
 }

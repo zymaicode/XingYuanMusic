@@ -66,6 +66,7 @@ MUSICDL_REMOTE_TOKEN=...
 - `/luoxue_source`：落雪音源二级页（原音源池页），内含落雪治理入口 `/lin_governance`。
 - `/yundu_source`：云渡音源二级页，展示 B/C 引擎与可用源；云渡治理独立页面 `/yundu_governance`，指标来自 `MusicDlBridge.governanceSnapshot`。
 - 歌曲来源标签：落雪 `lx` + 平台码（`lxkg/lxkw/lxwy` 等），云渡 `yd` + 平台码（`ydkg/ydkw/ydwy/ydsd` 等）；映射集中在 `lib/services/xy_governance/xy_source_labels.dart`，内部 `sourceTag` 兼容旧格式。
+- 云渡二级页 `YunduSourcePage` 按落雪源页结构重做：健康度环形仪表、总开关、源卡片（`yd*` 标签、补位统计、逐源启停、排序、一键检测）与云渡治理入口；B 路配置持久化并作用于 `NativeDartEngine` 取源顺序，C 路源清单由服务端托管只读展示；洛林统一总览监听 `configRevision` 同步启用数量。
 
 ## 后续清理清单（仅 B/C）
 

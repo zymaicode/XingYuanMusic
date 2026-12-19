@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.1 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
+> 版本 v0.5.2 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版按 v0.1.0 的实际实现修订，与 v0.2.0 的差异见 §12。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -649,6 +649,7 @@ void _showLoginRequiredDialog() {
 - **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`）；生产默认 `KuwoDirect,SodaDirect`（直连源搜索并行、结果按源轮询合并），使用 keep-alive `requests.Session`、300 秒/128 条搜索缓存及 `MUSICDL_MAX_CONCURRENCY=4`。新增 `/resolve_song` 服务端单次完成搜索、匹配、解析，Dart `RemoteMusicDlEngine` 通过 `MusicDlMetadataResolver` 接入合并路径，减少设备到服务端的第二次往返；真机热路径约 2.5–3.5 秒（首次冷路径可能 6–10 秒），已确认播放器 ready、播放命令接受与进度推进。直连适配含 `KuwoDirect`、`NeteaseDirect`、`SodaDirect`（汽水匿名联想 + H5 整曲详情，详情缓存复用搜索缓存 TTL/最多 256 条，试听片段拒绝）；`/resolve_song` 支持可选 `source`/`sources`，按候选直连源顺序逐个搜索-匹配-解析并在首个成功时返回。保留 `/search` + `/resolve` 的客户端匹配回退；可选 `KuwoMusicClient`、`FiveSingMusicClient`。`MiguMusicClient` 在 VPS 返回空结构；服务端已禁用 musicdl logging；remote 搜索超时 90 秒。
 - **产品命名与页面**：musicdl 对外名 **云渡音源**；主页面 `/lin_sources` 定名 **洛林音源**，展示落雪 + 云渡的合计音源数、已启用数、统一成功率和累计请求，并声明统一调度口径“落雪优先、落雪失败后云渡补位”。二级页 `/luoxue_source`（落雪音源，原池页）与 `/yundu_source`（云渡音源）；治理层分开为 `/lin_governance`（落雪治理）与 `/yundu_governance`（云渡治理，自身成功率/耗时/源统计）。云渡治理指标由 `MusicDlBridge.governanceSnapshot` 维护，独立于落雪健康度。
 - **歌曲标签**：UI 徽章使用洛林短码 `lx`+平台码（落雪：`lxkg/lxkw/lxwy/lxmg/lxtx` 等）与 `yd`+平台码（云渡：`ydkg/ydkw/ydwy/ydmg/yd5s/ydsd` 等），统一映射实现于 `lib/services/xy_governance/xy_source_labels.dart`；内部 `sourceTag` 仍保留 `lin:<platform>:<platform>` 等格式以兼容既有取链与数据。
+- **云渡音源页（2026-12-19）**：`YunduSourcePage` 对齐 `LuoxueSourcePage` 的产品结构，复用 `LinSectionHeader` 并新增云渡健康度环形仪表、源卡片（标签/补位统计/启停/排序/一键检测）与治理入口。`MusicDlBridge` 新增总开关 `userEnabled`（偏好键 `yundu_source_enabled`）、逐源禁用集合（`yundu_source_disabled`）、顺序列表（`yundu_source_order`）、`configRevision` 与 `loadPreferences/setUserEnabled/setSourceEnabled/saveSourceOrder/orderedSources/enabledSources/probeSources`；B 路 `_resolveForSongImpl` 通过 `NativeDartEngine.search(sources: enabledOrdered)` 应用启停与顺序，引擎按传入 sources 顺序执行并轮询合并；`probeSources` 仅做每源一次轻量搜索并记录 `musicdl.probe.source`。C 路源清单由服务端托管，本页只读展示；洛林统一总览监听 `configRevision` 并同步已启用数量。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
 ---
@@ -657,6 +658,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.2 | 2026-12-19 | 云渡音源页对齐落雪源页：健康度仪表、源卡片、总开关、逐源启停/排序/一键检测与治理入口；MusicDlBridge 配置持久化并作用于 B 路取链，C 路源清单服务端托管 |
 | v0.5.1 | 2026-12-19 | B 路新增单源 8 秒搜索超时与汽水 H5 详情缓存；C 路新增 SodaDirect、直连源并行搜索、`/resolve_song` 多源顺序回退，线上默认 `KuwoDirect,SodaDirect` |
 | v0.5.0 | 2026-12-19 | B 路新增汽水 `SodaSource` 并注册（匿名联想搜索 + H5 整曲详情/取链）；试听片段过滤不冒充整曲；默认引擎达 7 个国内源 |
 | v0.4.9 | 2026-12-19 | B 路新增酷我/酷狗/QQ 三个 Dart 原生源并注册；真实网络搜索/取链验证通过 |

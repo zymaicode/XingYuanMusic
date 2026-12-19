@@ -31,7 +31,10 @@ class _YunduGovernancePageState extends State<YunduGovernancePage> {
     if (mounted) setState(() => _loading = true);
     var sources = const <String>[];
     final bridge = MusicDlBridge.instance;
-    if (bridge.isEnabled) {
+    try {
+      await bridge.loadPreferences();
+    } catch (_) {}
+    if (bridge.hasEngine) {
       try {
         sources = await bridge.sources().timeout(const Duration(seconds: 4));
       } catch (_) {}
@@ -104,8 +107,10 @@ class _YunduGovernancePageState extends State<YunduGovernancePage> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.health_and_safety_outlined,
-                                    color: cs.primary),
+                                Icon(
+                                  Icons.health_and_safety_outlined,
+                                  color: cs.primary,
+                                ),
                                 const SizedBox(width: 8),
                                 const Expanded(
                                   child: Text(
@@ -259,32 +264,27 @@ class _YunduGovernancePageState extends State<YunduGovernancePage> {
   }
 
   Widget _sectionTitle(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          14,
-          AppSpacing.lg,
-          8,
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 14, AppSpacing.lg, 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+    ),
+  );
 
   Widget _metric(ColorScheme cs, String label, String value) => Expanded(
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: cs.primary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 10)),
-          ],
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: cs.primary,
+          ),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(fontSize: 10)),
+      ],
+    ),
+  );
 }

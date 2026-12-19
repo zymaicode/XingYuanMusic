@@ -59,6 +59,7 @@ import 'core/config/remote_config.dart';
 import 'core/services/diagnostic_reporter.dart';
 import 'modules/update/update_route_mode.dart';
 import 'services/xy_bridge/xy_playback_bridge.dart';
+import 'services/musicdl/musicdl_bridge.dart';
 import 'core/services/xy_event.dart';
 import 'services/xy_announcement/xy_announcement_service.dart';
 import 'modules/xy_announcement/xy_announcement_pages.dart';
@@ -163,6 +164,9 @@ Future<void> _main() async {
       initialThemeMode: initialThemeMode,
     ),
   );
+
+  // 云渡音源配置：首帧后恢复总开关、源启停与排序，不阻塞启动。
+  unawaited(MusicDlBridge.instance.loadPreferences());
 
   // 安卓更新：后台下载完成后若面板已关闭，自动把它重新弹出来。
   UpdateDownloadController.instance.addListener(_onUpdateDownloadChanged);
@@ -486,7 +490,9 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
   // 仍然要等源装载）。ensureReady 现在只等首个源就绪，其余源后台继续装载。
   WidgetsBinding.instance.addPostFrameCallback((_) {
     Future.delayed(const Duration(milliseconds: 300), () {
-      unawaited(XyPlaybackBridge.instance.ensureReady().catchError((_) => false));
+      unawaited(
+        XyPlaybackBridge.instance.ensureReady().catchError((_) => false),
+      );
     });
   });
 
@@ -533,7 +539,8 @@ Future<(bool, bool, bool, ThemeMode?)> runBootstrap() async {
       );
     }
     // ② 再把游客期建的歌单并入当前账号（导入之后做，避免把刚导入的又算成游客）
-    final claimed = await LocalPlaylistRepository.instance.claimGuestPlaylists();
+    final claimed = await LocalPlaylistRepository.instance
+        .claimGuestPlaylists();
     if (claimed > 0) {
       debugPrint('[XY] 已把 $claimed 个游客歌单并入当前账号');
     }
