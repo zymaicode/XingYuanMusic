@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.4 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
+> 版本 v0.5.5 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版按 v0.1.0 的实际实现修订，与 v0.2.0 的差异见 §12。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -656,6 +656,7 @@ void _showLoginRequiredDialog() {
   - 直连点播：`Song` 新增 `yunduTrack`（`MusicDlTrack.toJson`，随队列序列化）；`MusicDlBridge.resolveTrack` 直接解析指定曲目；`XyPlaybackBridge.resolveFor` 接收 `yunduTrack` 时先直连原源，日志 `musicdl.track.resolve`，失败才回退统一链路。
   - 歌词：`YunduLyricService` 按内联歌词 → 原始平台 musicSdk（`LinRuntime.getLyric`）→ 酷狗歌词候选匹配的顺序获取；`LyricCandidateRanker` 按标题/歌手/时长/版本选候选，明显错版本返回空；`KugouApiClient.getLyricResult`/`KugouProvider.getLyricResult` 新增可选 `title/artist/durationMs` 参数；`full_player`、`full_player_am`、`car_mode_lyric_bar`、`player_provider` 的歌词链路接入云渡分支并记录 `musicdl.lyric`。
   - 评论：`LinCommentService.resolveSource` 识别 `yd:<source>:<platform>` 并映射到 kg/kw/tx/wy/mg，使用 `yunduTrack.identifier/raw` 构造评论所需 `hash/songmid/audioId/contentId/copyrightId`；`showSongCommentsSheet` 传入 `song`；`CommentsView` 对不支持平台（汽水/5sing）按标题/歌手/时长匹配酷狗同曲后回退 kg 评论。
+- **云渡歌词/时长与原 musicdl 对齐（2026-12-19）**：对照参考 `musicdl/modules/sources/migu.py`、`fivesing.py`，原项目在播放解析阶段取源歌词（咪咕 `search.lyricUrl` 或 `listen/v1.0.data.lrcUrl` 下载 LRC；5sing `song/newget.data.dynamicWords`）并用 `listen-url.data.song.duration` 回填真实时长；本移植搜索阶段未保留咪咕 `lyricUrl`、咪咕搜索 `duration` 为空导致 `Song.duration=0`，酷狗候选匹配无法用时长筛选从而选中短版本歌词。修复：`MiguSource.raw` 保留 `lyricUrl`；`YunduLyricService.fetch` 按内联歌词 → 咪咕直取 → 5sing 直取 → 原平台 musicSdk → 酷狗候选顺序，并新增 `musicdl.lyric src=migu_direct/fivesing_direct` 埋点；`MusicDlResolveResult.durationSec` 与 `XyResolveResult.durationSec` 透传，`MiguSource.resolve` 从 listen 响应解析实际时长，`PlayerProvider` 两处播放成功分支回填 `Song.duration`。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
 ---
@@ -664,6 +665,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.5 | 2026-12-19 | 对齐原 musicdl 咪咕/5sing 歌词直取与咪咕真实时长回填，修复歌词进度漂移 |
 | v0.5.4 | 2026-12-19 | 云渡播放四项修复：相关度排序去重、yunduTrack 直连取链、歌词版本时长匹配、评论原平台映射与酷狗回退 |
 | v0.5.3 | 2026-12-19 | 搜索页歌曲结果新增落雪源/云渡源并列双源分段，云渡结果独立并发加载、来源标签与点播；更新搜索与云渡页面口径 |
 | v0.5.2 | 2026-12-19 | 云渡音源页对齐落雪源页：健康度仪表、源卡片、总开关、逐源启停/排序/一键检测与治理入口；MusicDlBridge 配置持久化并作用于 B 路取链，C 路源清单服务端托管 |

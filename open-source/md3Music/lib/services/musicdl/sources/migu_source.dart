@@ -12,15 +12,16 @@ import 'musicdl_source.dart';
 /// 只做 search + listen-url 取链；响应解密逻辑来自 musicdl 的 MiguMusicClient。
 class MiguSource implements MusicDlSource {
   MiguSource({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 8),
-                sendTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 12),
-                validateStatus: (_) => true,
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 8),
+              sendTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 12),
+              validateStatus: (_) => true,
+            ),
+          );
 
   static const String _ua =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -88,6 +89,8 @@ class MiguSource implements MusicDlSource {
           raw: <String, dynamic>{
             'contentId': contentId,
             'copyrightId': copyrightId,
+            // [云渡] 参照 musicdl MiguMusicClient：保留搜索返回的 lyricUrl，播放/歌词直接取原平台 LRC。
+            'lyricUrl': item['lyricUrl'],
             'rateFormats': item['rateFormats'],
             'newRateFormats': item['newRateFormats'],
             'audioFormats': item['audioFormats'],
@@ -151,6 +154,9 @@ class MiguSource implements MusicDlSource {
         if (bytes == null || bytes.isEmpty) continue;
         final body = _decrypt(bytes, resp.headers.value('signature'));
         final data = _asMap(body['data']);
+        // [云渡] 参照 musicdl：搜索结果的 duration 为空，实际时长在 listen-url 响应的
+        // data.song.duration（秒）；回填给播放器与歌词匹配，避免用 0 选错歌词版本。
+        final actualDuration = _durationValue(_asMap(data['song'])['duration']);
         var url = _asString(data['url']);
         if (!url.startsWith('http://') && !url.startsWith('https://')) {
           XyEvent.log('musicdl.fetch.attempt', {
@@ -182,6 +188,7 @@ class MiguSource implements MusicDlSource {
           source: sourceId,
           platform: platform,
           headers: <String, dynamic>{'user-agent': _ua},
+          durationSec: actualDuration > 0 ? actualDuration : null,
         );
       } catch (e) {
         XyEvent.log('musicdl.fetch.attempt', {
@@ -216,7 +223,11 @@ class MiguSource implements MusicDlSource {
   ) {
     final q = quality.toLowerCase();
     List<String> wanted;
-    if (q.isEmpty || q.contains('auto') || q.contains('flac') || q.contains('high') || q.contains('viper')) {
+    if (q.isEmpty ||
+        q.contains('auto') ||
+        q.contains('flac') ||
+        q.contains('high') ||
+        q.contains('viper')) {
       wanted = const ['SQ', 'ZQ', 'ZQ24', 'ZQ32', 'HQ', 'PQ', 'LQ'];
     } else if (q.contains('320')) {
       wanted = const ['HQ', 'SQ', 'PQ', 'LQ'];
@@ -242,10 +253,8 @@ class MiguSource implements MusicDlSource {
 
   Map<String, dynamic> _decrypt(List<int> bytes, String? signature) {
     final raw = Uint8List.fromList(bytes);
-    final magic = raw.length >= 3 &&
-        raw[0] == 0xAB &&
-        raw[1] == 0xCD &&
-        raw[2] == 0x01;
+    final magic =
+        raw.length >= 3 && raw[0] == 0xAB && raw[1] == 0xCD && raw[2] == 0x01;
     if (!magic && signature != '1') {
       return _asMap(jsonDecode(utf8.decode(raw)));
     }
@@ -259,22 +268,22 @@ class MiguSource implements MusicDlSource {
   }
 
   Map<String, String> _headers() => const <String, String>{
-        'User-Agent': _ua,
-        'Accept': 'application/json, text/plain, */*',
-        'Origin': 'https://h5.nf.migu.cn',
-        'Referer': 'https://h5.nf.migu.cn/',
-        'ua': 'Android_migu',
-        'version': '6.8.8',
-        'channel': '014021I',
-        'subchannel': '014021I',
-      };
+    'User-Agent': _ua,
+    'Accept': 'application/json, text/plain, */*',
+    'Origin': 'https://h5.nf.migu.cn',
+    'Referer': 'https://h5.nf.migu.cn/',
+    'ua': 'Android_migu',
+    'version': '6.8.8',
+    'channel': '014021I',
+    'subchannel': '014021I',
+  };
 
   Map<String, String> _parseHeaders() => <String, String>{
-        ..._headers(),
-        'Content-Type': 'application/json;charset=UTF-8',
-        'birth': 'h5page',
-        'signature': '1',
-      };
+    ..._headers(),
+    'Content-Type': 'application/json;charset=UTF-8',
+    'birth': 'h5page',
+    'signature': '1',
+  };
 
   String _artists(dynamic value) {
     final list = _asList(value);
@@ -298,6 +307,15 @@ class MiguSource implements MusicDlSource {
     return names.isEmpty ? null : names.join(', ');
   }
 
+  int _durationValue(dynamic value) {
+    if (value is num) return value.round();
+    if (value is String) {
+      final n = double.tryParse(value.trim());
+      if (n != null) return n.round();
+    }
+    return 0;
+  }
+
   int _duration(dynamic value) {
     if (value is int) return value;
     if (value is num) return value.round();
@@ -306,7 +324,8 @@ class MiguSource implements MusicDlSource {
       if (s.contains(':')) {
         final parts = s.split(':').map((e) => int.tryParse(e) ?? 0).toList();
         if (parts.length == 2) return parts[0] * 60 + parts[1];
-        if (parts.length == 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        if (parts.length == 3)
+          return parts[0] * 3600 + parts[1] * 60 + parts[2];
       }
       return int.tryParse(s) ?? 0;
     }

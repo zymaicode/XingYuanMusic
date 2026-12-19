@@ -69,6 +69,7 @@ MUSICDL_REMOTE_TOKEN=...
 - 云渡二级页 `YunduSourcePage` 按落雪源页结构重做：健康度环形仪表、总开关、源卡片（`yd*` 标签、补位统计、逐源启停、排序、一键检测）与云渡治理入口；B 路配置持久化并作用于 `NativeDartEngine` 取源顺序，C 路源清单由服务端托管只读展示；洛林统一总览监听 `configRevision` 同步启用数量。
 - 搜索页歌曲结果新增「落雪源 / 云渡源」并列双源分段：`SearchPage` 在 `_performSearch` 并发调用 `MusicDlBridge.search(keyword, limit:20)`，云渡结果独立保存、使用 `yd:<source>:<platform>` 来源标签并可直接点播；落雪/云渡同级切换，非歌曲类型保持原有路径。
 - 云渡真实播放修复：`MusicDlRanker` 按标题/歌手/版本/时长排序去重；`Song.yunduTrack` + `MusicDlBridge.resolveTrack` 点播直连原曲目；`YunduLyricService` + `LyricCandidateRanker` 走原平台/酷狗候选版本时长匹配；`LinCommentService.resolveSource` 支持云渡平台评论映射，`CommentsView` 对汽水/5sing 走酷狗同曲回退。
+- 对齐原 musicdl：`MiguSource.raw` 保留 `lyricUrl`；`YunduLyricService` 按原项目协议直取咪咕/5sing 歌词；`MusicDlResolveResult/XyResolveResult` 增加 `durationSec` 并由咪咕 listen-url 回填 `Song.duration`。
 
 ## 后续清理清单（仅 B/C）
 

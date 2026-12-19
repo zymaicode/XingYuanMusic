@@ -50,7 +50,9 @@ class MusicDlTrack {
       title: _string(json['title'] ?? json['songName'] ?? json['song_name']),
       artist: _string(json['artist'] ?? json['singers']),
       album: _nullableString(json['album']),
-      durationSec: _intValue(json['durationSec'] ?? json['duration_s'] ?? json['duration']),
+      durationSec: _intValue(
+        json['durationSec'] ?? json['duration_s'] ?? json['duration'],
+      ),
       coverUrl: _nullableString(json['coverUrl'] ?? json['cover_url']),
       lyric: _nullableString(json['lyric']),
       quality: _nullableString(json['quality']),
@@ -64,23 +66,23 @@ class MusicDlTrack {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'source': source,
-        'platform': platform,
-        'identifier': identifier,
-        'title': title,
-        'artist': artist,
-        'album': album,
-        'durationSec': durationSec,
-        'coverUrl': coverUrl,
-        'lyric': lyric,
-        'quality': quality,
-        'ext': ext,
-        'protocol': protocol,
-        'downloadUrl': downloadUrl,
-        'headers': headers,
-        'cookies': cookies,
-        'raw': raw,
-      };
+    'source': source,
+    'platform': platform,
+    'identifier': identifier,
+    'title': title,
+    'artist': artist,
+    'album': album,
+    'durationSec': durationSec,
+    'coverUrl': coverUrl,
+    'lyric': lyric,
+    'quality': quality,
+    'ext': ext,
+    'protocol': protocol,
+    'downloadUrl': downloadUrl,
+    'headers': headers,
+    'cookies': cookies,
+    'raw': raw,
+  };
 
   static String platformFromSource(String source) {
     const known = <String, String>{
@@ -110,6 +112,9 @@ class MusicDlResolveResult {
   final Map<String, dynamic> headers;
   final Map<String, dynamic> cookies;
   final int? expiresAtMs;
+
+  /// 取链响应里的实际曲目时长（秒）；部分源搜索结果是空，需要用播放解析回填。
+  final int? durationSec;
   final Map<String, dynamic> raw;
 
   const MusicDlResolveResult({
@@ -120,6 +125,7 @@ class MusicDlResolveResult {
     this.headers = const <String, dynamic>{},
     this.cookies = const <String, dynamic>{},
     this.expiresAtMs,
+    this.durationSec,
     this.raw = const <String, dynamic>{},
   });
 
@@ -128,24 +134,33 @@ class MusicDlResolveResult {
       url: _string(json['url'] ?? json['downloadUrl'] ?? json['download_url']),
       quality: _string(json['quality'], 'unknown'),
       source: _string(json['source']),
-      platform: _string(json['platform'], platformFromSourceName(_string(json['source']))),
+      platform: _string(
+        json['platform'],
+        platformFromSourceName(_string(json['source'])),
+      ),
       headers: _stringMap(json['headers']),
       cookies: _stringMap(json['cookies']),
-      expiresAtMs: json['expiresAtMs'] == null ? null : _intValue(json['expiresAtMs']),
+      expiresAtMs: json['expiresAtMs'] == null
+          ? null
+          : _intValue(json['expiresAtMs']),
+      durationSec: json['durationSec'] == null
+          ? null
+          : _intValue(json['durationSec']),
       raw: _map(json['raw']),
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'url': url,
-        'quality': quality,
-        'source': source,
-        'platform': platform,
-        'headers': headers,
-        'cookies': cookies,
-        'expiresAtMs': expiresAtMs,
-        'raw': raw,
-      };
+    'url': url,
+    'quality': quality,
+    'source': source,
+    'platform': platform,
+    'headers': headers,
+    'cookies': cookies,
+    'expiresAtMs': expiresAtMs,
+    'durationSec': durationSec,
+    'raw': raw,
+  };
 }
 
 String platformFromSourceName(String source) =>

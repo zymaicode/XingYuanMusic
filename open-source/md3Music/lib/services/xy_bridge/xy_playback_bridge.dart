@@ -681,6 +681,7 @@ class XyPlaybackBridge {
         quality: md.quality,
         source: 'musicdl:' + md.source,
         platform: md.platform,
+        durationSec: md.durationSec,
       );
     } catch (e) {
       XyEvent.log('musicdl.track.resolve', {
@@ -820,6 +821,9 @@ class XyResolveResult {
   final int elapsedMs;
   final List<String> attemptLog;
 
+  /// 取链响应回填的实际曲目时长（秒），用于更新播放器元数据与歌词匹配。
+  final int? durationSec;
+
   const XyResolveResult({
     required this.url,
     required this.quality,
@@ -827,6 +831,7 @@ class XyResolveResult {
     required this.platform,
     this.elapsedMs = 0,
     this.attemptLog = const <String>[],
+    this.durationSec,
   });
 
   bool get ok => url != null && url!.isNotEmpty;

@@ -4833,7 +4833,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (result != null && result.url.isNotEmpty) {
         _actualPlayingQuality = result.quality;
         _warnQualityDowngrade(_audioQuality.value, result.quality);
-        final resolvedSong = song.copyWith(url: result.url);
+        final resolvedSong = song.copyWith(
+          url: result.url,
+          duration: _durationFromXy(xyResult),
+        );
         _currentSong = resolvedSong;
         _playlist = [resolvedSong];
         _isResolvingUrl = false;
@@ -5139,7 +5142,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (result != null && result.url.isNotEmpty) {
           _actualPlayingQuality = result.quality;
           _warnQualityDowngrade(_audioQuality.value, result.quality);
-          final resolvedSong = _currentSong!.copyWith(url: result.url);
+          final resolvedSong = _currentSong!.copyWith(
+            url: result.url,
+            duration: _durationFromXy(xyResult),
+          );
           _currentSong = resolvedSong;
           _playlist[_currentIndex] = resolvedSong;
           _isResolvingUrl = false;
@@ -8230,6 +8236,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   //
   // 返回 KugouPlayUrl? 保持与原 getSongUrlWithFallback 兼容，
   // 下游代码（result.url / result.quality）无需改动。
+  /// 取链响应带回的真实时长（部分源搜索时长为空）。
+  Duration? _durationFromXy(XyResolveResult? result) {
+    final seconds = result?.durationSec;
+    if (seconds == null || seconds <= 0) return null;
+    return Duration(seconds: seconds);
+  }
+
   /// 从落雪歌曲来源标记里取平台；恢复队列的歌曲也会保留该标记。
   String? _linPlatformOf(Song? song) {
     final tag = song?.sourceTag;

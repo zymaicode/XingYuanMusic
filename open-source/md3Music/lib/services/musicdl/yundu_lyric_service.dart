@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+
 import '../../core/services/xy_event.dart';
 import '../../data/models/song.dart';
 import '../../providers/kugou_provider.dart';
@@ -26,6 +30,23 @@ class YunduLyricResult {
 ///    选版本/时长最接近的一条；明显错版本宁可返回空，不用错歌词。
 class YunduLyricService {
   YunduLyricService._();
+
+  static final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 12),
+      validateStatus: (_) => true,
+      followRedirects: true,
+    ),
+  );
+
+  static const String _desktopUa =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+  static const String _mobileUa =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) '
+      'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 '
+      'Mobile/15E148 Safari/604.1';
 
   static const Map<String, String> _platformMap = <String, String>{
     'kugou': 'kg',
@@ -57,6 +78,13 @@ class YunduLyricService {
         // 旧队列或异常数据：继续走原始平台/歌名 + 歌手 + 时长匹配。
       }
     }
+
+    // [云渡] 参照原 musicdl 的播放解析：咪咕/5sing 在取链时直接取源歌词，
+    // 不依赖歌名+时长去酷狗歌词库猜版本。
+    final miguLyric = await _fetchMiguDirectLyric(song);
+    if (miguLyric != null) return miguLyric;
+    final fiveSingLyric = await _fetchFiveSingDirectLyric(song);
+    if (fiveSingLyric != null) return fiveSingLyric;
 
     final source = _originalSource(song);
     if (source != null) {
@@ -178,6 +206,153 @@ class YunduLyricService {
       'song': _songKey(song.id),
       'ok': false,
     });
+    return null;
+  }
+
+  static String _rawPlatform(Song song) {
+    final tag = song.sourceTag ?? '';
+    if (!tag.startsWith('yd:')) return '';
+    final parts = tag.split(':');
+    return parts.length >= 3 ? parts.last : '';
+  }
+
+  static Map<String, dynamic> _trackRawMap(Song song) {
+    final track = song.yunduTrack;
+    final raw = track?['raw'];
+    if (raw is Map) return raw.map((k, v) => MapEntry(k.toString(), v));
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return decoded.map((k, v) => MapEntry(k.toString(), v));
+        }
+      } catch (_) {}
+    }
+    return const <String, dynamic>{};
+  }
+
+  static Map<String, dynamic> _mapOf(dynamic value) {
+    if (value is Map) return value.map((k, v) => MapEntry(k.toString(), v));
+    if (value is String && value.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is Map) {
+          return decoded.map((k, v) => MapEntry(k.toString(), v));
+        }
+      } catch (_) {}
+    }
+    return const <String, dynamic>{};
+  }
+
+  static void _logLyric(Song song, String src, bool ok) {
+    XyEvent.log('musicdl.lyric', {
+      'src': src,
+      'song': _songKey(song.id),
+      'ok': ok,
+    });
+  }
+
+  /// 咪咕：search 结果自带 `lyricUrl`（无则查 listen 接口取 `lrcUrl`），
+  /// 直接下载 LRC。对应 musicdl MiguMusicClient._parsewithofficialapiv1。
+  static Future<YunduLyricResult?> _fetchMiguDirectLyric(Song song) async {
+    if (_rawPlatform(song) != 'migu') return null;
+    final track = song.yunduTrack;
+    final raw = _trackRawMap(song);
+    final contentId = (raw['contentId'] ?? track?['identifier'] ?? song.id)
+        .toString();
+    final copyrightId = (raw['copyrightId'] ?? '').toString();
+    var lyricUrl = (raw['lyricUrl'] ?? '').toString().trim();
+    try {
+      if (lyricUrl.isEmpty) {
+        final resp = await _dio.get<dynamic>(
+          'https://app.c.nf.migu.cn/MIGUM3.0/strategy/pc/listen/v1.0',
+          queryParameters: <String, dynamic>{
+            'scene': '',
+            'netType': '01',
+            'resourceType': '2',
+            'copyrightId': copyrightId,
+            'contentId': contentId,
+            'toneFlag': 'PQ',
+          },
+          options: Options(
+            headers: <String, String>{
+              'User-Agent': _mobileUa,
+              'Referer': 'https://y.migu.cn/',
+            },
+          ),
+        );
+        if (resp.statusCode == 200) {
+          final root = _mapOf(resp.data);
+          final data = _mapOf(root['data']);
+          lyricUrl = (data['lrcUrl'] ?? '').toString().trim();
+        }
+      }
+      if (lyricUrl.isEmpty) {
+        _logLyric(song, 'migu_direct', false);
+        return null;
+      }
+      final resp = await _dio.get<String>(
+        lyricUrl,
+        options: Options(
+          responseType: ResponseType.plain,
+          headers: <String, String>{
+            'User-Agent': _desktopUa,
+            'Referer': 'https://y.migu.cn/',
+          },
+        ),
+      );
+      final text = (resp.data ?? '').toString().trim();
+      if (text.isEmpty || text == 'null') {
+        _logLyric(song, 'migu_direct', false);
+        return null;
+      }
+      _logLyric(song, 'migu_direct', true);
+      return YunduLyricResult(text: text);
+    } catch (_) {
+      _logLyric(song, 'migu_direct', false);
+      return null;
+    }
+  }
+
+  /// 5sing：newget 返回 `data.dynamicWords` LRC。对应 musicdl FiveSingMusicClient。
+  static Future<YunduLyricResult?> _fetchFiveSingDirectLyric(Song song) async {
+    if (_rawPlatform(song) != 'fivesing') return null;
+    final track = song.yunduTrack;
+    final raw = _trackRawMap(song);
+    final songId = (raw['songId'] ?? track?['identifier'] ?? song.id)
+        .toString();
+    final type = (raw['typeEname'] ?? '').toString();
+    if (songId.isEmpty || type.isEmpty) {
+      _logLyric(song, 'fivesing_direct', false);
+      return null;
+    }
+    try {
+      final resp = await _dio.get<dynamic>(
+        'http://mobileapi.5sing.kugou.com/song/newget',
+        queryParameters: <String, String>{
+          'songid': songId,
+          'songtype': type,
+          'songfields': '',
+          'userfields': '',
+        },
+        options: Options(
+          headers: <String, String>{
+            'User-Agent': _desktopUa,
+            'Referer': 'https://5sing.kugou.com/',
+          },
+        ),
+      );
+      if (resp.statusCode == 200) {
+        final root = _mapOf(resp.data);
+        final data = _mapOf(root['data']);
+        final text = (data['dynamicWords'] ?? '').toString().trim();
+        if (text.isNotEmpty && text != 'null') {
+          _logLyric(song, 'fivesing_direct', true);
+          return YunduLyricResult(text: text);
+        }
+      }
+    } catch (_) {}
+    _logLyric(song, 'fivesing_direct', false);
     return null;
   }
 
