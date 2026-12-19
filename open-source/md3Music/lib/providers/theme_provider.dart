@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/layout/ui_density.dart';
 import '../core/services/custom_font_loader.dart';
+import '../core/services/xy_event.dart';
 import '../core/theme/app_theme.dart';
 import '../core/services/windows_default_font.dart';
 import '../data/repositories/settings_repository.dart';
@@ -38,8 +39,7 @@ class ThemeProvider extends ChangeNotifier {
   // 自定义背景图片（全局界面背景）
   static const String backgroundImageEnabledPreferenceKey =
       'use_background_image';
-  static const String _bgImageEnabledKey =
-      backgroundImageEnabledPreferenceKey;
+  static const String _bgImageEnabledKey = backgroundImageEnabledPreferenceKey;
   static const String _bgImagePathKey = 'background_image_path';
   static const String _bgBlurKey = 'background_blur';
   // AM 播放器模糊封面背景强度（高斯模糊 sigma，0~30）
@@ -58,13 +58,14 @@ class ThemeProvider extends ChangeNotifier {
   // 开启且提取成功时优先级高于系统壁纸色（见 effectiveSeedColor）。
   bool _useCoverSeedColor = false;
   Color? _coverSeedColor;
-  bool _useAmStylePlayer = false;
+
+  /// 播放页风格默认值：Apple Music（可在设置/引导页切换为星缘音乐播放页）。
+  bool _useAmStylePlayer = true;
   late final Future<void> amStylePlayerReady;
   late final Future<void> windowsSettingsReady;
   Color? _manualSeedColor;
   bool _useOledBlack = false;
-  double _displayScale =
-      defaultDisplayScaleForPlatform(defaultTargetPlatform);
+  double _displayScale = defaultDisplayScaleForPlatform(defaultTargetPlatform);
   // 底部导航栏文字显示行为（默认始终不显示）
   NavigationDestinationLabelBehavior _navLabelBehavior =
       NavigationDestinationLabelBehavior.alwaysHide;
@@ -144,6 +145,7 @@ class ThemeProvider extends ChangeNotifier {
       return false;
     }
   }
+
   double get backgroundBlur => _backgroundBlur;
   double get amPlayerBlur => _amPlayerBlur;
   double get backgroundOpacity => _backgroundOpacity;
@@ -170,7 +172,9 @@ class ThemeProvider extends ChangeNotifier {
     if (_useCoverSeedColor && _coverSeedColor != null) {
       return _coverSeedColor!;
     }
-    if (_useBackgroundImage && _useBackgroundMonet && _backgroundSeedColor != null) {
+    if (_useBackgroundImage &&
+        _useBackgroundMonet &&
+        _backgroundSeedColor != null) {
       return _backgroundSeedColor!;
     }
     if (_useDynamicColor && _systemSeedColor != null) {
@@ -233,12 +237,21 @@ class ThemeProvider extends ChangeNotifier {
 
   Future<void> _loadWindowsSettings() async {
     await Future.wait<void>([
-      _loadThemeMode(), _loadDynamicColor(), _loadUseCoverSeedColor(),
-      _loadAmStylePlayer(), _loadManualSeedColor(), _loadOledBlack(),
-      _loadDisplayScale(), _loadNavLabelBehavior(), _loadFontSource(),
-      _loadCustomTextColor(), _loadArtistPhotoBackground(),
-      _loadLyricDoubleTapToJump(), _loadBackgroundImage(),
-      _loadAmPlayerBlur(), _loadEmphasizedTypography(),
+      _loadThemeMode(),
+      _loadDynamicColor(),
+      _loadUseCoverSeedColor(),
+      _loadAmStylePlayer(),
+      _loadManualSeedColor(),
+      _loadOledBlack(),
+      _loadDisplayScale(),
+      _loadNavLabelBehavior(),
+      _loadFontSource(),
+      _loadCustomTextColor(),
+      _loadArtistPhotoBackground(),
+      _loadLyricDoubleTapToJump(),
+      _loadBackgroundImage(),
+      _loadAmPlayerBlur(),
+      _loadEmphasizedTypography(),
     ]);
   }
 
@@ -259,7 +272,9 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> _loadThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
     final savedIndex = prefs.getInt(_key);
-    if (savedIndex != null && savedIndex >= 0 && savedIndex < ThemeMode.values.length) {
+    if (savedIndex != null &&
+        savedIndex >= 0 &&
+        savedIndex < ThemeMode.values.length) {
       _themeMode = ThemeMode.values[savedIndex];
       notifyListeners();
     }
@@ -332,7 +347,8 @@ class ThemeProvider extends ChangeNotifier {
   /// 与「封面动态取色」互斥：开启其中一个自动关闭另一个（取色来源只能有一个，
   /// 两者同时开时用户无法从界面判断当前生效的是哪个）。持久化两处同步写入。
   Future<void> setUseDynamicColor(bool enabled) async {
-    if (_useDynamicColor == enabled && (!enabled || !_useCoverSeedColor)) return;
+    if (_useDynamicColor == enabled && (!enabled || !_useCoverSeedColor))
+      return;
     final prefs = await SharedPreferences.getInstance();
     _useDynamicColor = enabled;
     if (enabled && _useCoverSeedColor) {
@@ -359,7 +375,8 @@ class ThemeProvider extends ChangeNotifier {
   /// 系统主题色；关闭时不立即清空 [_coverSeedColor]，由优先级链天然忽略，
   /// 切歌桥接仍会持续更新缓存色。
   Future<void> setUseCoverSeedColor(bool enabled) async {
-    if (_useCoverSeedColor == enabled && (!enabled || !_useDynamicColor)) return;
+    if (_useCoverSeedColor == enabled && (!enabled || !_useDynamicColor))
+      return;
     final prefs = await SharedPreferences.getInstance();
     _useCoverSeedColor = enabled;
     if (enabled && _useDynamicColor) {
@@ -380,10 +397,15 @@ class ThemeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 加载「Apple Music 风格播放页」开关持久化值，默认关闭。
+  /// 加载「Apple Music 风格播放页」开关持久化值，默认开启。
   Future<void> _loadAmStylePlayer() async {
     final prefs = await SharedPreferences.getInstance();
-    _useAmStylePlayer = prefs.getBool(_amStylePlayerKey) ?? false;
+    final persisted = prefs.containsKey(_amStylePlayerKey);
+    _useAmStylePlayer = prefs.getBool(_amStylePlayerKey) ?? true;
+    XyEvent.log('settings.player_style', {
+      'style': _useAmStylePlayer ? 'am' : 'md3',
+      'persisted': persisted,
+    });
     notifyListeners();
   }
 
@@ -393,7 +415,13 @@ class ThemeProvider extends ChangeNotifier {
   /// 已打开的播放页通过 ThemeProvider 订阅该值，切换时同步更换样式。
   Future<void> setUseAmStylePlayer(bool enabled) async {
     if (_useAmStylePlayer == enabled) return;
+    final previous = _useAmStylePlayer;
     _useAmStylePlayer = enabled;
+    XyEvent.setting(
+      'player_style',
+      previous ? 'am' : 'md3',
+      enabled ? 'am' : 'md3',
+    );
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_amStylePlayerKey, enabled);
@@ -497,8 +525,8 @@ class ThemeProvider extends ChangeNotifier {
 
   /// 加载「强调排版」开关持久化值（M3E Emphasized Typography），默认开启。
   Future<void> _loadEmphasizedTypography() async {
-    _emphasizedTypography =
-        await SettingsRepository().getEmphasizedTypographyEnabled();
+    _emphasizedTypography = await SettingsRepository()
+        .getEmphasizedTypographyEnabled();
     notifyListeners();
   }
 
@@ -517,9 +545,10 @@ class ThemeProvider extends ChangeNotifier {
   /// 沿用会让存了 3.0 的用户拿到 131dp 宽的视口。不迁移旧值，使用平台默认档位。
   Future<void> _loadDisplayScale() async {
     final prefs = await SharedPreferences.getInstance();
-    _displayScale = (prefs.getDouble(_displayScaleKey) ??
-            defaultDisplayScaleForPlatform(defaultTargetPlatform))
-        .clamp(kMinDisplayScale, kMaxDisplayScale);
+    _displayScale =
+        (prefs.getDouble(_displayScaleKey) ??
+                defaultDisplayScaleForPlatform(defaultTargetPlatform))
+            .clamp(kMinDisplayScale, kMaxDisplayScale);
     notifyListeners();
     await prefs.remove(_legacyUiScaleKey);
   }
@@ -567,7 +596,9 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   /// 设置底部导航栏文字显示行为并持久化（存 enum 的 name，不再存 index）。
-  Future<void> setNavLabelBehavior(NavigationDestinationLabelBehavior value) async {
+  Future<void> setNavLabelBehavior(
+    NavigationDestinationLabelBehavior value,
+  ) async {
     if (_navLabelBehavior == value) return;
     _navLabelBehavior = value;
     notifyListeners();

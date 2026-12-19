@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/page_layout.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../services/lin/luolin_source_bootstrap.dart';
 import '../../services/lin/luolin_source_service.dart';
@@ -48,24 +49,43 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
   }
 
   Future<void> _refresh() async {
+    final sw = Stopwatch()..start();
+    var ok = true;
     if (mounted) setState(() => _loading = true);
     try {
       await LuolinSourceBootstrap.instance.loadAllEnabled();
-    } catch (_) {}
+    } catch (_) {
+      ok = false;
+    }
     final bridge = MusicDlBridge.instance;
     try {
       await bridge.loadPreferences();
-    } catch (_) {}
+    } catch (_) {
+      ok = false;
+    }
     var sources = const <String>[];
     if (bridge.hasEngine) {
       try {
         sources = await bridge.sources().timeout(const Duration(seconds: 4));
-      } catch (_) {}
+      } catch (_) {
+        ok = false;
+      }
     }
     if (!mounted) return;
     setState(() {
       _yunduSources = sources;
       _loading = false;
+    });
+    final svc = LuolinSourceService.instance;
+    XyEvent.log('lin_hub.refresh', {
+      'ok': ok,
+      'ms': sw.elapsedMilliseconds,
+      'lx': svc.loadedScripts.length,
+      'lxEnabled': svc.enabledScripts.length,
+      'yd': sources.length,
+      'ydEnabled': bridge.isEnabled
+          ? sources.where(bridge.isSourceEnabled).length
+          : 0,
     });
   }
 
@@ -84,6 +104,7 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
       total == 0 ? '—' : '${(ok * 100 / total).round()}%';
 
   void _open(String route) {
+    XyEvent.log('lin_hub.open', {'route': route});
     Navigator.of(context, rootNavigator: true).pushNamed(route);
   }
 

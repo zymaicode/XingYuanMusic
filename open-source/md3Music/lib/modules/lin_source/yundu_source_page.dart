@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/page_layout.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../services/musicdl/musicdl_bridge.dart';
 import '../../services/xy_governance/xy_source_labels.dart';
@@ -47,6 +48,7 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
   }
 
   Future<void> _load() async {
+    final sw = Stopwatch()..start();
     if (mounted) setState(() => _loading = true);
     final bridge = MusicDlBridge.instance;
     try {
@@ -62,6 +64,14 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
     setState(() {
       _sources = sources;
       _loading = false;
+    });
+    XyEvent.log('yundu.source.load', {
+      'engine': bridge.engineId,
+      'hasEngine': bridge.hasEngine,
+      'sources': sources.length,
+      'managed': bridge.canManageSources,
+      'enabled': bridge.userEnabled,
+      'ms': sw.elapsedMilliseconds,
     });
   }
 
@@ -101,15 +111,18 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
   Future<void> _runProbe() async {
     final bridge = MusicDlBridge.instance;
     if (!bridge.canManageSources) {
+      XyEvent.log('yundu.probe.skip', {'reason': 'server_managed'});
       _toast('C 路源由服务端托管，刷新即可查看服务端状态');
       return;
     }
     if (!bridge.userEnabled) {
+      XyEvent.log('yundu.probe.skip', {'reason': 'disabled'});
       _toast('请先开启云渡音源总开关');
       return;
     }
     final ids = bridge.enabledSources(_sources);
     if (ids.isEmpty) {
+      XyEvent.log('yundu.probe.skip', {'reason': 'no_sources'});
       _toast('没有已启用的云渡源可检测');
       return;
     }
@@ -117,6 +130,7 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
       _probingAll = true;
       _probePhase = '检测中…';
     });
+    final probeSw = Stopwatch()..start();
     Map<String, bool> results = <String, bool>{};
     try {
       results = await bridge.probeSources(ids);
@@ -128,10 +142,16 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
       _probePhase = '';
       _probeResults = results;
     });
+    XyEvent.log('yundu.probe', {
+      'total': ids.length,
+      'ok': okCount,
+      'ms': probeSw.elapsedMilliseconds,
+    });
     _toast('检测完成：$okCount / ' + ids.length.toString() + ' 个源返回结果');
   }
 
   Future<void> _openGovernance() async {
+    XyEvent.log('yundu.open', {'target': 'governance'});
     await Navigator.of(
       context,
       rootNavigator: true,

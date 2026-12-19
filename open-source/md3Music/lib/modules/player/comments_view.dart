@@ -7,6 +7,7 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/build_flags.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/song.dart';
@@ -476,11 +477,17 @@ class _CommentsViewState extends State<CommentsView> {
           best = candidate;
         }
       }
-      if (best != null && bestScore >= 50) {
+      final matched = best != null && bestScore >= 50;
+      if (matched) {
         _yunduKugouHash = best.hash;
         _yunduKugouAlbumAudioId = best.albumAudioId;
       }
+      XyEvent.log('comment.yundu.fallback', {
+        'ok': matched,
+        'score': bestScore,
+      });
     } catch (_) {
+      XyEvent.log('comment.yundu.fallback', {'ok': false});
       // 匹配失败保持无评论，不影响其他平台评论路径。
     }
   }
@@ -578,6 +585,11 @@ class _CommentsViewState extends State<CommentsView> {
       });
     }
     final src = _linSource;
+    final tag = widget.song?.sourceTag ?? '';
+    final via = tag.startsWith('yd:')
+        ? 'yundu'
+        : (tag.startsWith('lin:') ? 'luoxue' : 'kugou_fallback');
+    XyEvent.log('comment.source', {'via': via, 'platform': src.platform});
     final recent = await LinCommentService.instance.fetchComments(
       platform: src.platform,
       musicInfo: src.info,

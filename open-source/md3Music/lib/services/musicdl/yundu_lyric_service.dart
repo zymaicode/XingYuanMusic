@@ -72,6 +72,7 @@ class YunduLyricService {
         final track = MusicDlTrack.fromJson(raw);
         final inline = track.lyric;
         if (inline != null && inline.trim().isNotEmpty) {
+          _logLyric(song, 'inline', true);
           return YunduLyricResult(text: inline);
         }
       } catch (_) {

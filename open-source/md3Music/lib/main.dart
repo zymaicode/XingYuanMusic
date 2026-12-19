@@ -156,6 +156,10 @@ Future<void> _main() async {
     initialThemeMode,
   ) = await runBootstrap();
 
+  // [云渡] 结构化事件提前就绪：主题播放页默认值、云渡配置恢复等启动期日志
+  // 在 runApp 之后立即写入，若等启动物理流程结束后才 init 会丢失这些事件。
+  await XyEvent.init();
+
   runApp(
     MyApp(
       showOnboarding: needsOnboarding,

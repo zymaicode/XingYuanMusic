@@ -834,6 +834,13 @@ class _SearchPageState extends State<SearchPage>
       final bridge = MusicDlBridge.instance;
       if (!bridge.isEnabled) {
         if (!mounted || _currentYunduQuery != keywords) return;
+        XyEvent.log('search.yundu', {
+          'ok': false,
+          'n': 0,
+          'ms': sw.elapsedMilliseconds,
+          'qh': _queryHash(keywords),
+          'reason': 'disabled',
+        });
         setState(() => _yunduSearching = false);
         return;
       }
@@ -856,9 +863,17 @@ class _SearchPageState extends State<SearchPage>
         'ok': out.isNotEmpty,
         'n': out.length,
         'ms': sw.elapsedMilliseconds,
+        'qh': _queryHash(keywords),
       });
     } catch (e) {
       if (!mounted || _currentYunduQuery != keywords) return;
+      XyEvent.log('search.yundu', {
+        'ok': false,
+        'n': 0,
+        'ms': sw.elapsedMilliseconds,
+        'qh': _queryHash(keywords),
+        'err': e.runtimeType.toString(),
+      });
       setState(() {
         _yunduResults = const <Song>[];
         _yunduSearching = false;
@@ -1407,7 +1422,13 @@ class _SearchPageState extends State<SearchPage>
 
   void _setSourceTab(int index) {
     if (_sourceTabIndex == index) return;
+    final previous = _sourceTabIndex == 2 ? 'yundu' : 'luoxue';
     setState(() => _sourceTabIndex = index);
+    XyEvent.log('search.source', {
+      'from': previous,
+      'to': index == 2 ? 'yundu' : 'luoxue',
+      'qh': _queryHash(_query),
+    });
   }
 
   Widget _sourceSwitchButton(
@@ -1491,6 +1512,15 @@ class _SearchPageState extends State<SearchPage>
           showDuration: false,
           trailingActions: SongTrailingActions.detailAndMv,
           onTap: () {
+            XyEvent.log('search.yundu.play', {
+              'qh': _queryHash(_query),
+              'song': rowSong.id.length > 8
+                  ? rowSong.id.substring(0, 8)
+                  : rowSong.id,
+              'idx': index,
+              'n': _yunduResults.length,
+              'src': rowSong.sourceTag ?? '',
+            });
             context.read<PlayerProvider>().playOnlinePlaylist(
               _yunduResults,
               index,

@@ -259,7 +259,7 @@ class _SettingsPageState extends State<SettingsPage>
   // 封面动态取色开关（与系统主题色独立、可叠加；开启时封面优先）
   bool _useCoverSeedColor = false;
   // Apple Music 风格播放页开关（默认关闭，开启后用 AM 风格 FullPlayer）
-  bool _useAmStylePlayer = false;
+  bool _useAmStylePlayer = true;
   bool _useGaussianBlur = false;
   bool _useArtistPhotoBackground = false;
   int _artistPhotoInterval = 15;
@@ -1250,13 +1250,16 @@ class _SettingsPageState extends State<SettingsPage>
         setState(() => _configCheckStatus = '已是最新配置');
         showToast('已是最新配置');
       } else {
-        setState(() =>
-            _configCheckStatus = '发现 ${pending.changes.length} 项变更，待确认');
+        setState(
+          () => _configCheckStatus = '发现 ${pending.changes.length} 项变更，待确认',
+        );
         await showConfigUpdateDialog(context, pending);
         if (!mounted) return;
-        setState(() => _configCheckStatus = RemoteConfig.instance.pending == null
-            ? '配置已更新'
-            : '有变更待确认');
+        setState(
+          () => _configCheckStatus = RemoteConfig.instance.pending == null
+              ? '配置已更新'
+              : '有变更待确认',
+        );
       }
     } catch (e) {
       if (mounted) setState(() => _configCheckStatus = '检查失败：$e');
@@ -1272,11 +1275,11 @@ class _SettingsPageState extends State<SettingsPage>
     await UpdateRouteModeStore.instance.set(mode);
     if (mounted) {
       final label = switch (mode) {
-      UpdateRouteMode.direct => '直链',
-      UpdateRouteMode.gitee => 'Gitee',
-      UpdateRouteMode.mirror => '镜像加速',
-    };
-    showToast('已切到' + label + '下载');
+        UpdateRouteMode.direct => '直链',
+        UpdateRouteMode.gitee => 'Gitee',
+        UpdateRouteMode.mirror => '镜像加速',
+      };
+      showToast('已切到' + label + '下载');
     }
   }
 
@@ -1298,7 +1301,9 @@ class _SettingsPageState extends State<SettingsPage>
     try {
       await DiagnosticReporter.instance.maybeUpload(force: true);
       if (!mounted) return;
-      setState(() => _diagUploadStatus = DiagnosticReporter.instance.lastResult);
+      setState(
+        () => _diagUploadStatus = DiagnosticReporter.instance.lastResult,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _diagUploadStatus = '上报失败: $e');
@@ -8286,10 +8291,7 @@ class _SettingsPageState extends State<SettingsPage>
         return;
       }
       setState(() => _pendingUpdateVersion = release.version);
-      await showAndroidUpdateDialog(
-        context,
-        release: release,
-      );
+      await showAndroidUpdateDialog(context, release: release);
     } catch (e) {
       if (mounted) showToast('检查更新失败：' + e.toString(), long: true);
     } finally {

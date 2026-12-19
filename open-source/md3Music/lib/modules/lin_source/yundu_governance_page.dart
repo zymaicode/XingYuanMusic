@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/page_layout.dart';
+import '../../core/services/xy_event.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../services/musicdl/musicdl_bridge.dart';
 import '../../services/xy_governance/xy_source_labels.dart';
@@ -28,6 +29,7 @@ class _YunduGovernancePageState extends State<YunduGovernancePage> {
   }
 
   Future<void> _load() async {
+    final sw = Stopwatch()..start();
     if (mounted) setState(() => _loading = true);
     var sources = const <String>[];
     final bridge = MusicDlBridge.instance;
@@ -43,6 +45,15 @@ class _YunduGovernancePageState extends State<YunduGovernancePage> {
     setState(() {
       _sources = sources;
       _loading = false;
+    });
+    final snap = bridge.governanceSnapshot;
+    XyEvent.log('yundu.governance.load', {
+      'engine': bridge.engineId,
+      'sources': sources.length,
+      'attempts': snap.attempts,
+      'successes': snap.successes,
+      'failures': snap.failures,
+      'ms': sw.elapsedMilliseconds,
     });
   }
 

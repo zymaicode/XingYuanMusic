@@ -199,12 +199,20 @@ class MusicDlBridge {
     } catch (_) {}
     _prefsLoaded = true;
     _bumpConfig();
+    XyEvent.log('yundu.config', {
+      'engine': engineId,
+      'enabled': _userEnabled,
+      'disabled': _disabledSources.length,
+      'order': _sourceOrder.length,
+    });
   }
 
   Future<void> setUserEnabled(bool value) async {
     if (_userEnabled == value) return;
+    final previous = _userEnabled;
     _userEnabled = value;
     _bumpConfig();
+    XyEvent.setting('yundu_enabled', previous, value);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_enabledPrefKey, value);
@@ -218,6 +226,11 @@ class MusicDlBridge {
         : _disabledSources.add(sourceId);
     if (!changed) return;
     _bumpConfig();
+    XyEvent.log('yundu.source.toggle', {
+      'src': sourceId,
+      'from': !enabled,
+      'to': enabled,
+    });
     try {
       final prefs = await SharedPreferences.getInstance();
       final sorted = _disabledSources.toList()..sort();
@@ -232,6 +245,10 @@ class MusicDlBridge {
       ..clear()
       ..addAll(order);
     _bumpConfig();
+    XyEvent.log('yundu.source.order', {
+      'order': _sourceOrder.join(','),
+      'count': _sourceOrder.length,
+    });
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_orderPrefKey, _sourceOrder);
@@ -245,7 +262,15 @@ class MusicDlBridge {
   }) async {
     final engine = _engine;
     final out = <String, bool>{};
-    if (engine == null || !engine.isAvailable) return out;
+    if (engine == null || !engine.isAvailable) {
+      XyEvent.log('musicdl.probe.end', {
+        'total': sourceIds.length,
+        'ok': 0,
+        'reason': 'no_engine',
+      });
+      return out;
+    }
+    final probeSw = Stopwatch()..start();
     await Future.wait(
       sourceIds.map((id) async {
         final sw = Stopwatch()..start();
@@ -266,6 +291,11 @@ class MusicDlBridge {
         });
       }),
     );
+    XyEvent.log('musicdl.probe.end', {
+      'total': sourceIds.length,
+      'ok': out.values.where((value) => value).length,
+      'ms': probeSw.elapsedMilliseconds,
+    });
     return out;
   }
 
