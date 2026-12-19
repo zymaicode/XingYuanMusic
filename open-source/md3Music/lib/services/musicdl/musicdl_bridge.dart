@@ -8,6 +8,7 @@ import 'musicdl_models.dart';
 import 'sources/fivesing_source.dart';
 import 'sources/migu_source.dart';
 import 'sources/musicdl_source.dart';
+import 'sources/netease_source.dart';
 
 /// musicdl 引擎选择开关。
 ///
@@ -38,6 +39,7 @@ MusicDlEngine? _buildConfiguredEngine() {
         // sign 错误，先不注册，等协议复核后再加入。
         MiguSource(),
         FiveSingSource(),
+        NeteaseSource(),
       ]);
     case 'remote':
       if (MusicDlConfig.remoteUrl.isEmpty) return null;

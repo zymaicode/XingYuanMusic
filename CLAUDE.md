@@ -177,10 +177,10 @@
 | 音源管理（导入 / 启停 / 更新 / 治理页） | ✅ 6 页面，主导航第 5 位 |
 | 发布工程（签名 / CI / 更新通道） | ✅ tag 触发，约 10 分钟出 Release |
 | 公告 / 应用内更新 / 诊断 | ✅ 公告中心、后台更新自动弹窗、更新检查超时与日志埋点已上线 |
-| musicdl 补充音源（B+C） | ✅ B 路咪咕 + 5sing Dart 源已验证；C 路服务端已部署（5sing 可用，VPS 咪咕空响应）；A 路本地 Python 已按用户决策删除 |
+| musicdl 补充音源（B+C） | ✅ B 路咪咕 + 5sing + 网易云 Dart 源已验证；C 路服务端已部署（5sing 可用，VPS 咪咕空响应）；A 路本地 Python 已按用户决策删除 |
 | 首页发现页 | ⚠️ 仍走酷狗公开接口（已接受的产品现状，见 PRD §4） |
 | PC 端 / Android TV | ⏸ 未开始 |
-| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C 章节；CLAUDE / AGENT 同步到 v1.5.0 / v1.4.0 |
+| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C 章节；CLAUDE / AGENT 同步到 v1.6.0 / v1.5.0 |
 
 ## 变更记录
 
@@ -188,6 +188,7 @@
 | --- | --- | --- |
 | v1.0.0 | 2026-12-02 | 项目建立；定名 XY Music / 星缘音乐；三层架构定稿 |
 | v1.2.0 | 2026-12-11 | **§5 账号策略重写**：从「登录置空」改为「账号即酷狗账号、歌单/收藏需登录、游客歌单自动并入」。v0.1.16 落地 |
+| v1.6.0 | 2026-12-19 | B 路新增 `NeteaseSource`（公开搜索 + enhance player url），已验证搜索与 320k HTTPS 直链；B+C 继续扩充 |
 | v1.5.0 | 2026-12-19 | 按用户决策**直接删除 A 路本地 Python**（Dart 适配、Android 隔离目录、PoC 工作树与配置分支）；musicdl 仅保留 B 路 Dart + C 路远程服务端 |
 | v1.4.0 | 2026-12-19 | 补 ABC 第二层结果：服务端部署、5sing Dart 源与真机 native fallback 验证；Chaquopy PoC 确认完整依赖受阻，A 路取舍待决策 |
 | v1.3.0 | 2026-12-18 | 同步 v0.3.5 状态；新增 musicdl ABC 接入：A 本地内嵌 Python、B 逐源 Dart、C 服务端引擎，统一接口与默认关闭 fallback，快照可溯源 |
