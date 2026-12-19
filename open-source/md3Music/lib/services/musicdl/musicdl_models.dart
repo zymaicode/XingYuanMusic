@@ -2,7 +2,7 @@ import 'dart:convert';
 
 /// musicdl 引擎的统一歌曲结果。
 ///
-/// 三种引擎（本地 Python、远程服务、逐源 Dart）都只通过这一模型交互，
+/// 两种引擎（远程服务、逐源 Dart）都只通过这一模型交互，
 /// 避免业务层感知具体实现。
 class MusicDlTrack {
   final String source;

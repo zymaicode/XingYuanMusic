@@ -12,14 +12,15 @@ import 'sources/netease_source.dart';
 
 /// musicdl 引擎选择开关。
 ///
-/// 默认 disabled：不启用任何 musicdl 引擎，保证原有包体与行为不变。
+/// 默认 native_dart：B 路只在落雪失败后补充取链；需要回滚时显式传 disabled。
 /// 构建时通过 dart-define 切换：
+///   --dart-define=MUSICDL_ENGINE=disabled
 ///   --dart-define=MUSICDL_ENGINE=native_dart
 ///   --dart-define=MUSICDL_ENGINE=remote --dart-define=MUSICDL_REMOTE_URL=...
 class MusicDlConfig {
   static const String engine = String.fromEnvironment(
     'MUSICDL_ENGINE',
-    defaultValue: 'disabled',
+    defaultValue: 'native_dart',
   );
   static const String remoteUrl = String.fromEnvironment(
     'MUSICDL_REMOTE_URL',
@@ -62,6 +63,8 @@ class MusicDlBridge {
       MusicDlBridge(engine: _buildConfiguredEngine());
 
   final MusicDlEngine? _engine;
+  final Map<String, Future<MusicDlResolveResult?>> _inflight =
+      <String, Future<MusicDlResolveResult?>>{};
 
   MusicDlEngine? get engine => _engine;
 
@@ -83,9 +86,36 @@ class MusicDlBridge {
 
   /// 落雪取链失败后的统一 fallback。
   ///
+  /// 同一歌曲、同一音质的并发请求会合并为一次解析，避免当前播放与预取重复打源。
+  Future<MusicDlResolveResult?> resolveForSong({
+    required String name,
+    required String artist,
+    int? durationSec,
+    required String quality,
+    required String songId,
+  }) {
+    final key = '$songId|$quality';
+    final existing = _inflight[key];
+    if (existing != null) return existing;
+    late final Future<MusicDlResolveResult?> tracked;
+    tracked = _resolveForSongImpl(
+      name: name,
+      artist: artist,
+      durationSec: durationSec,
+      quality: quality,
+      songId: songId,
+    ).whenComplete(() {
+      if (identical(_inflight[key], tracked)) _inflight.remove(key);
+    });
+    _inflight[key] = tracked;
+    return tracked;
+  }
+
+  /// 落雪取链失败后的统一 fallback。
+  ///
   /// 只返回中性的 [MusicDlResolveResult]，由桥接层包装成 XyResolveResult，
   /// 避免 musicdl 层反向依赖播放桥接。
-  Future<MusicDlResolveResult?> resolveForSong({
+  Future<MusicDlResolveResult?> _resolveForSongImpl({
     required String name,
     required String artist,
     int? durationSec,
@@ -103,9 +133,12 @@ class MusicDlBridge {
       'q': quality,
     });
     try {
+      final searchTimeout = engine.id == 'remote'
+          ? const Duration(seconds: 90)
+          : const Duration(seconds: 16);
       final tracks = await engine
           .search(keyword, limit: 10)
-          .timeout(const Duration(seconds: 16));
+          .timeout(searchTimeout);
       XyEvent.log('musicdl.search.end', {
         'engine': engine.id,
         'song': song,
@@ -215,5 +248,5 @@ class MusicDlBridge {
 
   String _norm(String value) => value
       .toLowerCase()
-      .replaceAll(RegExp(r'[\s\-_()（）\[\]【】]'), '');
+      .replaceAll(RegExp(r'[\s\-_()（）\[\]【】&、,，/+]'), '');
 }

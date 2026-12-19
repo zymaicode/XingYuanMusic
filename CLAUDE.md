@@ -168,7 +168,7 @@
 
 ## 12. 当前状态
 
-详见 [ARD.md](ARD.md)。当前阶段：**v0.3.5 已公开发布（2026-12-18）**；musicdl 补充音源按 B+C 双路在 `feature/musicdl-abc` 实验分支推进，默认关闭（A 本地 Python 已删除）。
+详见 [ARD.md](ARD.md)。当前阶段：**v0.3.5 已公开发布（2026-12-18）**；musicdl 补充音源按 B+C 双路在 `feature/musicdl-abc` 实验分支推进，默认 `native_dart`（B 路），可用 `MUSICDL_ENGINE=disabled` 回滚；A 本地 Python 已删除。
 
 | 项 | 状态 |
 | --- | --- |
@@ -177,10 +177,10 @@
 | 音源管理（导入 / 启停 / 更新 / 治理页） | ✅ 6 页面，主导航第 5 位 |
 | 发布工程（签名 / CI / 更新通道） | ✅ tag 触发，约 10 分钟出 Release |
 | 公告 / 应用内更新 / 诊断 | ✅ 公告中心、后台更新自动弹窗、更新检查超时与日志埋点已上线 |
-| musicdl 补充音源（B+C） | ✅ B 路咪咕 + 5sing + 网易云 Dart 源已验证，真机 native fallback 已命中网易云；C 路服务端已部署（5sing 可用，VPS 咪咕空响应）；A 路本地 Python 已按用户决策删除 |
+| musicdl 补充音源（B+C） | ✅ B 路咪咕 + 5sing + 网易云，默认 `native_dart`；C 路服务端已部署，默认 `KuwoMusicClient`，真机 remote 已匹配、取链并进入播放；A 路本地 Python 已按用户决策删除 |
 | 首页发现页 | ⚠️ 仍走酷狗公开接口（已接受的产品现状，见 PRD §4） |
 | PC 端 / Android TV | ⏸ 未开始 |
-| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C 章节；CLAUDE / AGENT 同步到 v1.7.0 / v1.6.0 |
+| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C 章节；CLAUDE / AGENT 同步到 v1.8.0 / v1.7.0 |
 
 ## 变更记录
 
@@ -188,6 +188,7 @@
 | --- | --- | --- |
 | v1.0.0 | 2026-12-02 | 项目建立；定名 XY Music / 星缘音乐；三层架构定稿 |
 | v1.2.0 | 2026-12-11 | **§5 账号策略重写**：从「登录置空」改为「账号即酷狗账号、歌单/收藏需登录、游客歌单自动并入」。v0.1.16 落地 |
+| v1.8.0 | 2026-12-19 | B 路默认启用 `native_dart`（可用 disabled 回滚）；新增请求去重；C 路服务端默认酷我，真机 remote 命中并完成取链/播放器 ready；服务端支持直链 resolve 复用与可选 NeteaseDirect |
 | v1.7.0 | 2026-12-19 | B 路多源合并改为轮询，避免首源占满 limit；新增单元测试，真机 native fallback 已命中网易云（128k 实际音质） |
 | v1.6.0 | 2026-12-19 | B 路新增 `NeteaseSource`（公开搜索 + enhance player url），已验证搜索与 320k HTTPS 直链；B+C 继续扩充 |
 | v1.5.0 | 2026-12-19 | 按用户决策**直接删除 A 路本地 Python**（Dart 适配、Android 隔离目录、PoC 工作树与配置分支）；musicdl 仅保留 B 路 Dart + C 路远程服务端 |

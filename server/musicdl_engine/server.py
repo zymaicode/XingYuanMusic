@@ -7,6 +7,7 @@
   POST /search   {"keyword": "...", "sources": [...], "limit": 10}
   POST /resolve  {"track": {...}, "quality": "flac"}
 
+默认源可由 MUSICDL_SOURCES 指定（线上为 KuwoMusicClient，另支持 NeteaseDirect 直连适配）。
 所有响应都必须走 JSON；不在日志里打印搜索词、URL 或 token。
 """
 from __future__ import annotations
@@ -20,6 +21,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, Iterable, List, Optional
+
+import requests
 
 # 本地调试可指向 open-source/musicdl 的父目录；部署时直接 pip install musicdl。
 _repo_path = os.environ.get("MUSICDL_REPO_PATH", "").strip()
@@ -36,7 +39,7 @@ TOKEN = os.environ.get("MUSICDL_TOKEN", "").strip()
 DEFAULT_SOURCES = [
     s.strip()
     for s in os.environ.get(
-        "MUSICDL_SOURCES", "QianqianMusicClient,MiguMusicClient"
+        "MUSICDL_SOURCES", "KuwoMusicClient"
     ).split(",")
     if s.strip()
 ]
@@ -144,49 +147,217 @@ def _platform_from_source(source: str) -> str:
     return known.get(source, source.replace("MusicClient", "").lower())
 
 
-def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, Any]]:
-    valid = [s for s in sources if s in MusicClientBuilder.REGISTERED_MODULES]
-    if not valid:
-        valid = [s for s in DEFAULT_SOURCES if s in MusicClientBuilder.REGISTERED_MODULES]
-    if not valid:
-        return []
-    limit = max(1, min(limit, 30))
-    cfg = {
-        s: {
-            "search_size_per_source": limit,
-            "disable_print": True,
-            "work_dir": os.path.join(WORK_DIR, "search"),
-            "max_retries": 1,
-            "auto_set_proxies": False,
-            "random_update_ua": False,
-        }
-        for s in valid
-    }
-    overrides = {s: {"timeout": 12} for s in valid}
-    client = MusicClient(
-        music_sources=valid,
-        init_music_clients_cfg=cfg,
-        requests_overrides=overrides,
-        clients_threadings={s: 2 for s in valid},
+NETEASE_DIRECT = "NeteaseDirect"
+_NETEASE_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
+    "Referer": "https://music.163.com/",
+    "Cookie": "os=pc; appver=2.9.7",
+}
+
+
+def _https_url(value: Any) -> str:
+    url = str(value or "").strip()
+    if url.startswith("http://"):
+        return "https://" + url[7:]
+    return url
+
+
+def _netease_get(path: str, params: Dict[str, Any], timeout: int = 8) -> Optional[Dict[str, Any]]:
+    try:
+        resp = requests.get(
+            "https://music.163.com" + path,
+            params=params,
+            headers=_NETEASE_HEADERS,
+            timeout=timeout,
+        )
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _netease_quality(item: Dict[str, Any]) -> str:
+    type_name = str(item.get("type") or "").lower()
+    if any(x in type_name for x in ("flac", "alac", "ape")):
+        return "flac"
+    try:
+        br = int(item.get("br") or 0)
+    except Exception:
+        br = 0
+    if br >= 900000:
+        return "flac"
+    if br >= 300000:
+        return "320k"
+    if br >= 120000:
+        return "128k"
+    return "unknown"
+
+
+def _netease_br(quality: str) -> int:
+    q = (quality or "").lower()
+    if q == "" or any(x in q for x in ("auto", "flac", "high", "viper")):
+        return 999000
+    if "320" in q:
+        return 320000
+    if "128" in q:
+        return 128000
+    if "64" in q:
+        return 64000
+    return 999000
+
+
+def _search_netease_direct(keyword: str, limit: int) -> List[Dict[str, Any]]:
+    data = _netease_get(
+        "/api/search/get",
+        {"s": keyword, "type": 1, "limit": max(1, min(limit, 30)), "offset": 0},
     )
-    with _search_lock:
-        found = client.search(keyword=keyword)
-    results: List[Dict[str, Any]] = []
+    result = (data or {}).get("result") or {}
+    songs = result.get("songs") if isinstance(result, dict) else None
+    if not isinstance(songs, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for raw in songs:
+        if not isinstance(raw, dict):
+            continue
+        sid = str(raw.get("id") or "").strip()
+        name = str(raw.get("name") or "").strip()
+        if not sid or not name:
+            continue
+        artists: List[str] = []
+        for a in raw.get("artists") or []:
+            if isinstance(a, dict) and a.get("name"):
+                artists.append(str(a.get("name")))
+        album = raw.get("album") if isinstance(raw.get("album"), dict) else {}
+        cover = _https_url(album.get("picUrl") or "")
+        try:
+            duration_ms = int(raw.get("duration") or 0)
+        except Exception:
+            duration_ms = 0
+        out.append(
+            {
+                "source": NETEASE_DIRECT,
+                "platform": "netease",
+                "identifier": sid,
+                "title": name,
+                "artist": ", ".join(artists),
+                "album": str(album.get("name")) if album.get("name") else None,
+                "durationSec": int(duration_ms / 1000),
+                "coverUrl": cover or None,
+                "lyric": None,
+                "quality": None,
+                "ext": None,
+                "protocol": "HTTP",
+                "downloadUrl": None,
+                "headers": {
+                    "user-agent": _NETEASE_HEADERS["User-Agent"],
+                    "referer": "https://music.163.com/",
+                },
+                "cookies": {},
+                "raw": {},
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _resolve_netease_direct(track: Dict[str, Any], quality: str) -> Optional[Dict[str, Any]]:
+    sid = str(track.get("identifier") or "").strip()
+    if not sid:
+        return None
+    data = _netease_get(
+        "/api/song/enhance/player/url",
+        {"ids": "[" + sid + "]", "br": _netease_br(quality)},
+    )
+    rows = (data or {}).get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not rows:
+        return None
+    item = rows[0] if isinstance(rows[0], dict) else {}
+    url = _https_url(item.get("url") or "")
+    if not url:
+        return None
+    matched = dict(track)
+    matched.update(
+        {
+            "downloadUrl": url,
+            "url": url,
+            "quality": _netease_quality(item),
+            "ext": str(item.get("type") or "mp3"),
+            "headers": {
+                "user-agent": _NETEASE_HEADERS["User-Agent"],
+                "referer": "https://music.163.com/",
+            },
+            "cookies": {},
+            "raw": {},
+        }
+    )
+    return matched
+
+
+def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, Any]]:
+    requested = [str(s).strip() for s in sources if str(s).strip()]
+    direct_requested = NETEASE_DIRECT in requested
+    valid = [s for s in requested if s in MusicClientBuilder.REGISTERED_MODULES]
+    if not valid and not direct_requested:
+        valid = [s for s in DEFAULT_SOURCES if s in MusicClientBuilder.REGISTERED_MODULES]
+    limit = max(1, min(limit, 30))
+    result_lists: List[List[Dict[str, Any]]] = []
+    if direct_requested:
+        result_lists.append(_search_netease_direct(keyword, limit))
+    if valid:
+        cfg = {
+            s: {
+                "search_size_per_source": limit,
+                "disable_print": True,
+                "work_dir": os.path.join(WORK_DIR, "search"),
+                "max_retries": 1,
+                "auto_set_proxies": False,
+                "random_update_ua": False,
+            }
+            for s in valid
+        }
+        overrides = {s: {"timeout": 12} for s in valid}
+        client = MusicClient(
+            music_sources=valid,
+            init_music_clients_cfg=cfg,
+            requests_overrides=overrides,
+            clients_threadings={s: 2 for s in valid},
+        )
+        with _search_lock:
+            found = client.search(keyword=keyword)
+        for source in valid:
+            items: List[Dict[str, Any]] = []
+            for song in found.get(source, []) or []:
+                if not getattr(song, "with_valid_download_url", False):
+                    continue
+                item = _song_to_dict(song)
+                if not item["identifier"]:
+                    continue
+                items.append(item)
+                if len(items) >= limit:
+                    break
+            result_lists.append(items)
+    if not result_lists:
+        return []
     seen = set()
-    for source in valid:
-        for song in found.get(source, []) or []:
-            if not getattr(song, "with_valid_download_url", False):
+    results: List[Dict[str, Any]] = []
+    max_len = max((len(items) for items in result_lists), default=0)
+    for i in range(max_len):
+        for items in result_lists:
+            if i >= len(items):
                 continue
-            item = _song_to_dict(song)
-            key = (item["source"], item["identifier"])
-            if not item["identifier"] or key in seen:
+            item = items[i]
+            key = (item.get("source"), item.get("identifier"))
+            if key in seen:
                 continue
             seen.add(key)
             results.append(item)
             if len(results) >= limit:
                 return results
     return results
-
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "XYMusicDl/1"
@@ -204,7 +375,7 @@ class Handler(BaseHTTPRequestHandler):
             _json_response(self, 200, {"ok": True, "service": "musicdl", "sources": DEFAULT_SOURCES})
             return
         if path == "/sources":
-            names = sorted(
+            names = [NETEASE_DIRECT] + sorted(
                 n for n, cls in MusicClientBuilder.REGISTERED_MODULES.items()
             )
             _json_response(self, 200, {"ok": True, "sources": names})
@@ -246,6 +417,20 @@ class Handler(BaseHTTPRequestHandler):
                     _json_response(self, 400, {"ok": False, "error": "track_incomplete"})
                     return
                 quality = str(body.get("quality", "flac"))
+                if source == NETEASE_DIRECT:
+                    direct = _resolve_netease_direct(track, quality)
+                    if direct is None:
+                        _json_response(self, 404, {"ok": False, "error": "not_found"})
+                        return
+                    _json_response(self, 200, {"ok": True, "result": direct})
+                    return
+                # 客户端已从 /search 拿到 downloadUrl 时直接回传，避免重复搜索造成十几秒延迟。
+                direct_url = track.get("downloadUrl") or track.get("download_url")
+                if isinstance(direct_url, str) and direct_url.startswith(("http://", "https://")):
+                    matched = dict(track)
+                    matched["quality"] = matched.get("quality") or quality
+                    _json_response(self, 200, {"ok": True, "result": matched})
+                    return
                 keyword = (title + " " + artist).strip()
                 results = _search(keyword, [source], 10)
                 matched = next((r for r in results if r.get("identifier") == identifier), None)

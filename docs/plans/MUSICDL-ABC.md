@@ -13,10 +13,10 @@
 - `engines/native_dart_engine.dart`：B 路编排
 - `engines/remote_engine.dart`：C 路 HTTP 引擎
 
-业务接入点只有 `xy_playback_bridge.dart` 在落雪全部失败后的 fallback，默认关闭。
+业务接入点只有 `xy_playback_bridge.dart` 在落雪全部失败后的 fallback，默认 `native_dart`（B 路）；传 `MUSICDL_ENGINE=disabled` 可回滚。
 真机验证可用 `--dart-define=MUSICDL_FORCE_FALLBACK=true` 跳过落雪直走补充引擎，该开关默认 false，不改变正式构建。
 
-构建开关：
+构建开关（默认 `native_dart`，传 `disabled` 可回滚）：
 
 ```
 MUSICDL_ENGINE=disabled|native_dart|remote
@@ -48,9 +48,10 @@ MUSICDL_REMOTE_TOKEN=...
 
 - `server/musicdl_engine/server.py`
 - API：`/health`、`/sources`、`/search`、`/resolve`
-- 已部署 `/opt/xy-musicdl`（systemd），经 Caddy 暴露为 `https://chuanyunyunzang.art/xy-musicdl/*`；公网 `/health`、`/search` 通过。
-- `FiveSingMusicClient` 在 VPS 可用；`MiguMusicClient` 在 VPS 返回缺少 `songResultData` 的空结构（尝试参数/请求头变化仍为空），当前不以其作为远程兜底来源。
-- `RemoteMusicDlEngine` 真机已命中线上 `/search`；`/resolve` 已由 host 端到端测试验证，真机队列无 5sing 匹配曲目，未触发 `/resolve`。
+- 已部署 `/opt/xy-musicdl`（systemd），经 Caddy 暴露为 `https://chuanyunyunzang.art/xy-musicdl/*`；线上默认 `MUSICDL_SOURCES=KuwoMusicClient`、`MUSICDL_MAX_CONCURRENCY=4`；公网 `/health`、`/search` 通过。
+- 服务端 `search` 多源轮询合并、带 `downloadUrl` 的 `/resolve` 直接复用；`NeteaseDirect` 可选直连适配已实现（VPS 上仅部分曲目可解析）；`MiguMusicClient` 在 VPS 返回空结构，不作为默认源。
+- `RemoteMusicDlEngine` 真机已命中酷我，日志确认 `musicdl.match ok=true`、`musicdl.resolve.end ok=true`、播放器 `load.end ready` 与 `play.command` 接受；搜索较慢（约 40–60 秒），remote 超时已放宽为 90 秒。
+- 同曲同音质并发解析已 in-flight 去重；多歌手匹配已扩展 `&、,，/` 归一化。
 - 服务端已禁用 musicdl logging，避免搜索词写入 journal。
 
 ## 后续清理清单（仅 B/C）
