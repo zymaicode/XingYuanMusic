@@ -6,9 +6,12 @@ import 'engines/remote_engine.dart';
 import 'musicdl_engine.dart';
 import 'musicdl_models.dart';
 import 'sources/fivesing_source.dart';
+import 'sources/kugou_source.dart';
+import 'sources/kuwo_source.dart';
 import 'sources/migu_source.dart';
 import 'sources/musicdl_source.dart';
 import 'sources/netease_source.dart';
+import 'sources/qq_source.dart';
 
 /// musicdl 引擎选择开关。
 ///
@@ -41,6 +44,9 @@ MusicDlEngine? _buildConfiguredEngine() {
         MiguSource(),
         FiveSingSource(),
         NeteaseSource(),
+        KuwoSource(),
+        KugouSource(),
+        QQSource(),
       ]);
     case 'remote':
       if (MusicDlConfig.remoteUrl.isEmpty) return null;

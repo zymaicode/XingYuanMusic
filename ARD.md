@@ -301,6 +301,7 @@
 | MDL-16 | B 路默认启用与回滚开关 | M81 | ✅ 完成 | `MUSICDL_ENGINE` 默认改为 `native_dart`；仍可用 `disabled` 回滚；B 路咪咕/5sing/网易云已验证 |
 | MDL-17 | C 路 KuwoDirect 直连加速 | M81 | ✅ 完成 | 服务端新增 `KuwoDirect`（直连酷我搜索列表 + mobi 取链），公网搜索约 3.9 秒、解析约 2.1 秒；真机 remote 搜索/匹配/解析约 6–8 秒并正常播放；旧 `KuwoMusicClient` 保留为可选慢路径 |
 | MDL-18 | C 路合并请求与长连接/缓存优化 | M81 | ✅ 完成 | 服务端 keep-alive Session、300 秒/128 条搜索缓存、`/resolve_song` 单请求 search+match+resolve；Dart `MusicDlMetadataResolver` 接入；真机热路径约 2.5–3.5 秒（冷路径 6–10 秒），合并请求成功日志 `musicdl.combined.end` |
+| MDL-20 | Dart B 路剩余国内主流源迁移 | M81 | ✅ 完成 | 新增并注册 `KuwoSource`、`KugouSource`、`QQSource`；酷我加密 mobi 取链、酷狗签名 v5/playInfo、QQ musicu 搜索 + vkeys 解析；真实网络验证：酷我 FLAC、酷狗 128k、QQ FLAC；默认引擎已注册 6 源；单测补充加密向量与六源注册断言 |
 | MDL-19 | 云渡命名、洛林统一入口与短码标签 | M81 | ✅ 完成 | 新音源定名云渡；主页面定名洛林音源（统一总览：音源总数/启用/统一成功率/累计请求）；新增落雪/云渡二级页与各自治理页面；歌曲来源标签改为 lxkg/lxkw/lxwy、ydkg/ydkw/ydwy 等；真机验证统一总览、两个二级页、云渡治理页 |
 | T-190 | `stall.*` 配置项加了没接线 | M77 | ✅ 完成 | `player_provider` 仍读硬编码常量，改 getter 读 RemoteConfig |
 | T-191 | 卡顿换源调试触发开关 | M77 | ✅ 完成 | `stall.debugForceStallAfterMs`，到位置无条件触发一次 `_handleCdnStall` |
@@ -430,6 +431,7 @@
 | 2026-12-11 | **M42 v0.1.3**：更新面板 Markdown 渲染（表格/标题不再裸奔）+ 失败原因四分类 + 灰化标记闭环（`_markLinFailed` 原是死代码，标记只写不清）。真机验证：0.1.2 → 0.1.3 应用内升级成功，下载 7.71 MB/s |
 | 2026-12-10 | **M41 v0.1.2 应用内更新**：不再跳浏览器下载。镜像测速择优（直连 / ghfast.top / gh-proxy.com）+ 2 段并发 + sha256 校验 + 安装前 APK 自检（包名/签名）+ 系统安装器。真机全链路：22:50 测速 → 23:02 校验通过 → 23:03 安装完成，版本 0.1.2、本地数据保留。顺带修掉「检查更新一直都是坏的」（中文 User-Agent 让 dart:io 请求前抛异常） |
 | 2026-12-10 | **M40 v0.1.1**：首个源就绪即放行（原等 helloworld 失效源 8s）；helloworld 默认禁用；直链缓存不再虚报音质；缓存失效自愈；13 处关键静默失败留痕；首页错误态友好化；订正 `XY_RUST_GOV` 虚构开关与 MAP 过时引用。CI 出包 + 覆盖安装真机回归通过 |
+| 2026-12-19 | **Dart B 路补齐国内主流源**：新增酷我、酷狗、QQ 三个 Dart 源并注册，默认云渡 B 路现含 6 个国内源（咪咕/5sing/网易云/酷我/酷狗/QQ）；真实网络验证酷我 FLAC、酷狗 128k、QQ FLAC；千千仍为未注册草稿 |
 | 2026-12-19 | **云渡命名与洛林双音源 UI 落地**：musicdl 对外名云渡；音源首页改名洛林音源并展示统一总览；落雪/云渡二级页和各自治理分开；歌曲标签改为 lx*/yd* 短码；真机 UI 验证通过 |
 | 2026-12-19 | **C 路再提速**：服务端加入 keep-alive/300 秒搜索缓存与 `/resolve_song` 合并端点；Dart remote 通过 `MusicDlMetadataResolver` 单请求完成搜索-匹配-解析，真机热路径降至 2.5–3.5 秒，播放器 ready 与播放命令正常 |
 | 2026-12-19 | **C 路 KuwoDirect 加速**：服务端新增直连酷我搜索/取链适配，公网搜索约 3.9 秒、解析约 2.1 秒；真机 remote 搜索约 6.3 秒、匹配成功、解析约 1.5 秒，播放进度正常推进 |
