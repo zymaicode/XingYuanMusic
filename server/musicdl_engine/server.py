@@ -7,7 +7,7 @@
   POST /search   {"keyword": "...", "sources": [...], "limit": 10}
   POST /resolve  {"track": {...}, "quality": "flac"}
 
-默认源可由 MUSICDL_SOURCES 指定（线上为 KuwoMusicClient，另支持 NeteaseDirect 直连适配）。
+默认源可由 MUSICDL_SOURCES 指定（线上为 KuwoDirect，另支持 NeteaseDirect 直连适配与 musicdl 源）。
 所有响应都必须走 JSON；不在日志里打印搜索词、URL 或 token。
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -39,7 +40,7 @@ TOKEN = os.environ.get("MUSICDL_TOKEN", "").strip()
 DEFAULT_SOURCES = [
     s.strip()
     for s in os.environ.get(
-        "MUSICDL_SOURCES", "KuwoMusicClient"
+        "MUSICDL_SOURCES", "KuwoDirect"
     ).split(",")
     if s.strip()
 ]
@@ -145,6 +146,129 @@ def _platform_from_source(source: str) -> str:
         "BilibiliMusicClient": "bilibili",
     }
     return known.get(source, source.replace("MusicClient", "").lower())
+
+
+KUWO_DIRECT = "KuwoDirect"
+_KUWO_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+}
+_KUWO_SEARCH_PARAMS = {
+    "vipver": "1",
+    "client": "kt",
+    "ft": "music",
+    "cluster": "0",
+    "strategy": "2012",
+    "encoding": "utf8",
+    "rformat": "json",
+    "mobi": "1",
+    "issubtitle": "1",
+    "show_copyright_off": "1",
+    "pn": "0",
+}
+
+
+def _search_kuwo_direct(keyword: str, limit: int) -> List[Dict[str, Any]]:
+    params = dict(_KUWO_SEARCH_PARAMS)
+    params["all"] = keyword
+    params["rn"] = str(max(1, min(limit, 10)))
+    try:
+        resp = requests.get(
+            "http://www.kuwo.cn/search/searchMusicBykeyWord",
+            params=params,
+            headers=_KUWO_HEADERS,
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            return []
+        data = resp.json()
+    except Exception:
+        return []
+    rows = data.get("abslist") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for raw in rows:
+        if not isinstance(raw, dict):
+            continue
+        rid = str(raw.get("MUSICRID") or "").strip().removeprefix("MUSIC_")
+        title = str(raw.get("SONGNAME") or raw.get("FSONGNAME") or "").strip()
+        if not rid or not title:
+            continue
+        try:
+            duration = int(float(raw.get("DURATION") or 0))
+        except Exception:
+            duration = 0
+        cover = _https_url(raw.get("hts_MVPIC") or raw.get("albumpic") or "")
+        out.append(
+            {
+                "source": KUWO_DIRECT,
+                "platform": "kuwo",
+                "identifier": rid,
+                "title": title,
+                "artist": str(raw.get("ARTIST") or raw.get("FARTIST") or "").strip(),
+                "album": str(raw.get("ALBUM") or "").strip() or None,
+                "durationSec": duration,
+                "coverUrl": cover or None,
+                "lyric": None,
+                "quality": None,
+                "ext": None,
+                "protocol": "HTTP",
+                "downloadUrl": None,
+                "headers": {},
+                "cookies": {},
+                "raw": {},
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _resolve_kuwo_direct(track: Dict[str, Any], quality: str) -> Optional[Dict[str, Any]]:
+    rid = str(track.get("identifier") or "").strip().removeprefix("MUSIC_")
+    if not rid:
+        return None
+    q = (quality or "").lower()
+    formats = ["flac", "mp3"] if (q == "" or any(x in q for x in ("auto", "flac", "high", "viper"))) else ["mp3"]
+    try:
+        from musicdl.modules.utils.kuwoutils import KuwoMusicClientUtils  # type: ignore
+    except Exception:
+        return None
+    for fmt in formats:
+        try:
+            query = (
+                "user=0&corp=kuwo&source=kwplayer_ar_5.1.0.0_B_jiakong_vh.apk"
+                "&p2p=1&type=convert_url2&sig=0&format=" + fmt + "&rid=" + rid
+            )
+            enc = KuwoMusicClientUtils.encryptquery(query)
+            resp = requests.get(
+                "http://mobi.kuwo.cn/mobi.s?f=kuwo&q=" + enc,
+                headers={"user-agent": "okhttp/3.10.0"},
+                timeout=8,
+            )
+            if resp.status_code != 200:
+                continue
+            match = re.search(r'http[^\s$"]+', resp.text)
+            url = _https_url(match.group(0)) if match else ""
+            if not url:
+                continue
+            matched = dict(track)
+            matched.update(
+                {
+                    "downloadUrl": url,
+                    "url": url,
+                    "quality": "flac" if fmt == "flac" else "mp3",
+                    "ext": fmt,
+                    "headers": {"user-agent": _KUWO_HEADERS["User-Agent"]},
+                    "cookies": {},
+                    "raw": {},
+                }
+            )
+            return matched
+        except Exception:
+            continue
+    return None
 
 
 NETEASE_DIRECT = "NeteaseDirect"
@@ -299,14 +423,17 @@ def _resolve_netease_direct(track: Dict[str, Any], quality: str) -> Optional[Dic
 
 def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, Any]]:
     requested = [str(s).strip() for s in sources if str(s).strip()]
-    direct_requested = NETEASE_DIRECT in requested
+    direct_requested = [s for s in requested if s in (NETEASE_DIRECT, KUWO_DIRECT)]
     valid = [s for s in requested if s in MusicClientBuilder.REGISTERED_MODULES]
     if not valid and not direct_requested:
         valid = [s for s in DEFAULT_SOURCES if s in MusicClientBuilder.REGISTERED_MODULES]
     limit = max(1, min(limit, 30))
     result_lists: List[List[Dict[str, Any]]] = []
-    if direct_requested:
-        result_lists.append(_search_netease_direct(keyword, limit))
+    for direct_source in direct_requested:
+        if direct_source == NETEASE_DIRECT:
+            result_lists.append(_search_netease_direct(keyword, limit))
+        elif direct_source == KUWO_DIRECT:
+            result_lists.append(_search_kuwo_direct(keyword, limit))
     if valid:
         cfg = {
             s: {
@@ -375,7 +502,7 @@ class Handler(BaseHTTPRequestHandler):
             _json_response(self, 200, {"ok": True, "service": "musicdl", "sources": DEFAULT_SOURCES})
             return
         if path == "/sources":
-            names = [NETEASE_DIRECT] + sorted(
+            names = [NETEASE_DIRECT, KUWO_DIRECT] + sorted(
                 n for n, cls in MusicClientBuilder.REGISTERED_MODULES.items()
             )
             _json_response(self, 200, {"ok": True, "sources": names})
@@ -417,8 +544,12 @@ class Handler(BaseHTTPRequestHandler):
                     _json_response(self, 400, {"ok": False, "error": "track_incomplete"})
                     return
                 quality = str(body.get("quality", "flac"))
-                if source == NETEASE_DIRECT:
-                    direct = _resolve_netease_direct(track, quality)
+                if source in (NETEASE_DIRECT, KUWO_DIRECT):
+                    direct = (
+                        _resolve_netease_direct(track, quality)
+                        if source == NETEASE_DIRECT
+                        else _resolve_kuwo_direct(track, quality)
+                    )
                     if direct is None:
                         _json_response(self, 404, {"ok": False, "error": "not_found"})
                         return

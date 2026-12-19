@@ -177,10 +177,10 @@
 | 音源管理（导入 / 启停 / 更新 / 治理页） | ✅ 6 页面，主导航第 5 位 |
 | 发布工程（签名 / CI / 更新通道） | ✅ tag 触发，约 10 分钟出 Release |
 | 公告 / 应用内更新 / 诊断 | ✅ 公告中心、后台更新自动弹窗、更新检查超时与日志埋点已上线 |
-| musicdl 补充音源（B+C） | ✅ B 路咪咕 + 5sing + 网易云，默认 `native_dart`；C 路服务端已部署，默认 `KuwoMusicClient`，真机 remote 已匹配、取链并进入播放；A 路本地 Python 已按用户决策删除 |
+| musicdl 补充音源（B+C） | ✅ B 路咪咕 + 5sing + 网易云，默认 `native_dart`；C 路服务端默认 `KuwoDirect`，真机 remote 约 6–8 秒完成搜索、匹配与解析并正常播放；A 路本地 Python 已按用户决策删除 |
 | 首页发现页 | ⚠️ 仍走酷狗公开接口（已接受的产品现状，见 PRD §4） |
 | PC 端 / Android TV | ⏸ 未开始 |
-| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C 章节；CLAUDE / AGENT 同步到 v1.8.0 / v1.7.0 |
+| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C 章节；CLAUDE / AGENT 同步到 v1.9.0 / v1.8.0 |
 
 ## 变更记录
 
@@ -188,6 +188,7 @@
 | --- | --- | --- |
 | v1.0.0 | 2026-12-02 | 项目建立；定名 XY Music / 星缘音乐；三层架构定稿 |
 | v1.2.0 | 2026-12-11 | **§5 账号策略重写**：从「登录置空」改为「账号即酷狗账号、歌单/收藏需登录、游客歌单自动并入」。v0.1.16 落地 |
+| v1.9.0 | 2026-12-19 | C 路新增 `KuwoDirect` 服务端直连适配：搜索约 4 秒、解析约 2 秒；真机 remote 完成搜索/匹配/解析约 6–8 秒，较酷我 musicdl 慢路径大幅缩短 |
 | v1.8.0 | 2026-12-19 | B 路默认启用 `native_dart`（可用 disabled 回滚）；新增请求去重；C 路服务端默认酷我，真机 remote 命中并完成取链/播放器 ready；服务端支持直链 resolve 复用与可选 NeteaseDirect |
 | v1.7.0 | 2026-12-19 | B 路多源合并改为轮询，避免首源占满 limit；新增单元测试，真机 native fallback 已命中网易云（128k 实际音质） |
 | v1.6.0 | 2026-12-19 | B 路新增 `NeteaseSource`（公开搜索 + enhance player url），已验证搜索与 320k HTTPS 直链；B+C 继续扩充 |

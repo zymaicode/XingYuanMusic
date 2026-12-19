@@ -646,7 +646,7 @@ void _showLoginRequiredDialog() {
 - **统一协议**：`search(keyword, sources, limit)` / `resolve(track, quality)`；统一字段 `source/platform/identifier/title/artist/durationSec/quality/downloadUrl/headers/cookies`，搜索与解析均有 `musicdl.*` 日志。
 - **A 路（已删除）**：用户决策删除本地 Python；已移除 `local_python_engine.dart`、`android/musicdl_engine/`、embedded_python 配置分支及 Chaquopy PoC 工作树。历史 PoC 证明完整依赖被 `pycryptodomex>=3.23` 阻塞且体积开销大；不再支持该路线。
 - **B 路**：`lib/services/musicdl/sources/`；`MiguSource`、`FiveSingSource`、`NeteaseSource` 均通过真实网络搜索+取链验证（网易云返回 320k HTTPS 直链）；多源结果按源轮询合并，避免首个源占满 limit；同曲同音质并发解析做 in-flight 去重；真机 native fallback 已命中咪咕 FLAC 与网易云 128k（5sing 已通过真实网络取链，真机未单独命中）；`QianqianSource` tracklink 仍返回 sign 错误，暂未注册。默认引擎 `native_dart`，`MUSICDL_ENGINE=disabled` 可回滚。
-- **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`），公网 `/health` `/search` 通过；生产默认 `KuwoMusicClient`，服务端 search 多源按源轮询合并、带 `downloadUrl` 的 `/resolve` 直接复用、Dart 侧同曲并发解析去重；真机 remote 已命中酷我并完成匹配、取链、播放器 ready/播放命令；五线谱/NetEaseDirect 为可选源。VPS 上 `MiguMusicClient` 返回空结构；服务端已禁用 musicdl logging；remote 搜索超时按服务端 Kuwo 耗时放宽为 90 秒。
+- **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`）；生产默认 `KuwoDirect`（服务端直连酷我搜索与 mobi 取链，实测搜索约 4 秒、解析约 2 秒，真机 remote 搜索/匹配/解析约 6–8 秒）。服务端 search 多源按源轮询合并、带 `downloadUrl` 的 `/resolve` 直接复用、Dart 同曲并发解析去重；可选 `KuwoMusicClient`（musicdl 慢路径约 15–60 秒）、`FiveSingMusicClient`、`NeteaseDirect`。真机 remote 已验证匹配、取链、播放器 ready/播放命令与进度推进；`MiguMusicClient` 在 VPS 返回空结构；服务端已禁用 musicdl logging；remote 搜索超时 90 秒。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
 ---
@@ -655,6 +655,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.4.6 | 2026-12-19 | C 路服务端新增 KuwoDirect 直连适配（搜索约 4 秒、解析约 2 秒），真机 remote 搜索/匹配/解析约 6–8 秒 |
 | v0.4.5 | 2026-12-19 | B 路默认启用 native_dart 并加并发去重；C 路默认酷我，真机 remote 完成匹配/取链/播放器 ready |
 | v0.4.4 | 2026-12-19 | B 路多源合并改轮询并补单元测试；真机 native fallback 命中网易云 128k |
 | v0.4.3 | 2026-12-19 | B 路新增网易云 Dart 原生源（公开搜索 + enhance player url），按实际 br 标注音质 |
