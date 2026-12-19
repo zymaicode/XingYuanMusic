@@ -133,6 +133,49 @@ class MusicDlBridge {
       'q': quality,
     });
     try {
+      if (engine is MusicDlMetadataResolver) {
+        final combinedSw = Stopwatch()..start();
+        try {
+          final combined = await (engine as MusicDlMetadataResolver)
+              .resolveByMetadata(
+                name: name,
+                artist: artist,
+                durationSec: durationSec,
+                quality: quality,
+                songId: songId,
+              )
+              .timeout(const Duration(seconds: 30));
+          final ok = combined != null && combined.url.isNotEmpty;
+          XyEvent.log('musicdl.combined.end', {
+            'engine': engine.id,
+            'song': song,
+            'ok': ok,
+            if (combined != null) 'src': combined.source,
+            if (combined != null) 'plat': combined.platform,
+            'ms': combinedSw.elapsedMilliseconds,
+          });
+          if (ok) {
+            XyEvent.log('musicdl.resolve.end', {
+              'engine': engine.id,
+              'song': song,
+              'ok': true,
+              'src': combined.source,
+              'plat': combined.platform,
+              'q': quality,
+              'gotQ': combined.quality,
+              'ms': sw.elapsedMilliseconds,
+            });
+            return combined;
+          }
+        } catch (e) {
+          XyEvent.log('musicdl.combined.error', {
+            'engine': engine.id,
+            'song': song,
+            'err': e.runtimeType.toString(),
+            'ms': combinedSw.elapsedMilliseconds,
+          });
+        }
+      }
       final searchTimeout = engine.id == 'remote'
           ? const Duration(seconds: 90)
           : const Duration(seconds: 16);

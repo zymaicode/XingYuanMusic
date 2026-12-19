@@ -51,7 +51,7 @@ MUSICDL_REMOTE_TOKEN=...
 - 已部署 `/opt/xy-musicdl`（systemd），经 Caddy 暴露为 `https://chuanyunyunzang.art/xy-musicdl/*`；线上默认 `MUSICDL_SOURCES=KuwoDirect`、`MUSICDL_MAX_CONCURRENCY=4`；公网 `/health`、`/search` 通过。
 - 服务端新增 `KuwoDirect`：直连酷我搜索列表 + musicdl 的 mobi 取链工具，公网搜索约 3.9 秒、解析约 2.1 秒；旧 `KuwoMusicClient` 保留为可选慢路径（约 15–60 秒）。
 - 服务端 `search` 多源轮询合并、带 `downloadUrl` 的 `/resolve` 直接复用；`NeteaseDirect` 可选直连适配已实现（VPS 上仅部分曲目可解析）；`MiguMusicClient` 在 VPS 返回空结构，不作为默认源。
-- `RemoteMusicDlEngine` 真机通过 `KuwoDirect` 已完成：搜索约 6.3 秒、`musicdl.match ok=true`、解析约 1.5 秒、`musicdl.resolve.end ok=true`；播放器播放进度持续前进。
+- `RemoteMusicDlEngine` 真机通过 `KuwoDirect` 已完成；新增 `/resolve_song` 服务端单请求 search+match+resolve（Dart `MusicDlMetadataResolver` 接入），服务端长连接 Session 与 300 秒/128 条搜索缓存；真机热路径约 2.5–3.5 秒（冷路径约 6–10 秒），播放器 ready 与播放命令正常。
 - 同曲同音质并发解析已 in-flight 去重；多歌手匹配已扩展 `&、,，/` 归一化。
 - 服务端已禁用 musicdl logging，避免搜索词写入 journal。
 

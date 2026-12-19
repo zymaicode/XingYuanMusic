@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -21,6 +22,7 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Iterable, List, Optional
 
 import requests
@@ -51,6 +53,22 @@ WORK_DIR = os.environ.get(
 
 # musicdl 客户端内部会做多线程搜索；服务端限制每个请求的搜索并发。
 _search_lock = threading.Semaphore(int(os.environ.get("MUSICDL_MAX_CONCURRENCY", "2")))
+_CACHE_TTL = max(0, int(os.environ.get("MUSICDL_CACHE_TTL", "300")))
+_CACHE_MAX = max(1, int(os.environ.get("MUSICDL_CACHE_MAX", "128")))
+_KUWO_PRE_RESOLVE = max(0, int(os.environ.get("MUSICDL_KUWO_PRE_RESOLVE", "0")))
+_search_cache: Dict[Any, Any] = {}
+_cache_lock = threading.Lock()
+
+
+def _make_http_session() -> requests.Session:
+    session = requests.Session()
+    adapter = requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=32)
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    return session
+
+
+_KUWO_SESSION = _make_http_session()
 
 
 def _json_response(handler: BaseHTTPRequestHandler, status: int, payload: Dict[str, Any]) -> None:
@@ -173,7 +191,7 @@ def _search_kuwo_direct(keyword: str, limit: int) -> List[Dict[str, Any]]:
     params["all"] = keyword
     params["rn"] = str(max(1, min(limit, 10)))
     try:
-        resp = requests.get(
+        resp = _KUWO_SESSION.get(
             "http://www.kuwo.cn/search/searchMusicBykeyWord",
             params=params,
             headers=_KUWO_HEADERS,
@@ -222,6 +240,14 @@ def _search_kuwo_direct(keyword: str, limit: int) -> List[Dict[str, Any]]:
         )
         if len(out) >= limit:
             break
+    pre = min(_KUWO_PRE_RESOLVE, len(out))
+    if pre > 0:
+        def _augment(row: Dict[str, Any]) -> Dict[str, Any]:
+            resolved = _resolve_kuwo_direct(row, "auto")
+            return resolved if resolved else row
+
+        with ThreadPoolExecutor(max_workers=min(5, pre)) as pool:
+            out[:pre] = list(pool.map(_augment, out[:pre]))
     return out
 
 
@@ -242,7 +268,7 @@ def _resolve_kuwo_direct(track: Dict[str, Any], quality: str) -> Optional[Dict[s
                 "&p2p=1&type=convert_url2&sig=0&format=" + fmt + "&rid=" + rid
             )
             enc = KuwoMusicClientUtils.encryptquery(query)
-            resp = requests.get(
+            resp = _KUWO_SESSION.get(
                 "http://mobi.kuwo.cn/mobi.s?f=kuwo&q=" + enc,
                 headers={"user-agent": "okhttp/3.10.0"},
                 timeout=8,
@@ -421,6 +447,40 @@ def _resolve_netease_direct(track: Dict[str, Any], quality: str) -> Optional[Dic
     return matched
 
 
+def _norm_match(value: Any) -> str:
+    return re.sub(r"[\s\-_()（）\[\]【】&、,，/+]", "", str(value or "").lower())
+
+
+def _match_direct_track(rows: List[Dict[str, Any]], name: str, artist: str, duration: Any) -> Optional[Dict[str, Any]]:
+    target_name = _norm_match(name)
+    target_artist = _norm_match(artist)
+    try:
+        target_duration = int(duration or 0)
+    except Exception:
+        target_duration = 0
+    scored: List[Any] = []
+    for row in rows:
+        title = _norm_match(row.get("title"))
+        if not title or not (title == target_name or title in target_name or target_name in title):
+            continue
+        row_artist = _norm_match(row.get("artist"))
+        if target_artist and row_artist and not (row_artist in target_artist or target_artist in row_artist):
+            continue
+        score = 0
+        if title == target_name:
+            score += 10
+        if target_artist and row_artist:
+            score += 5
+        row_duration = int(row.get("durationSec") or 0)
+        if target_duration > 0 and row_duration > 0 and abs(row_duration - target_duration) <= 2:
+            score += 3
+        scored.append((score, row))
+    if not scored:
+        return None
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return scored[0][1]
+
+
 def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, Any]]:
     requested = [str(s).strip() for s in sources if str(s).strip()]
     direct_requested = [s for s in requested if s in (NETEASE_DIRECT, KUWO_DIRECT)]
@@ -428,6 +488,13 @@ def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, 
     if not valid and not direct_requested:
         valid = [s for s in DEFAULT_SOURCES if s in MusicClientBuilder.REGISTERED_MODULES]
     limit = max(1, min(limit, 30))
+    cache_key = (keyword, tuple(requested), limit)
+    if _CACHE_TTL > 0:
+        now = time.time()
+        with _cache_lock:
+            hit = _search_cache.get(cache_key)
+            if hit is not None and now - hit[0] <= _CACHE_TTL:
+                return copy.deepcopy(hit[1])
     result_lists: List[List[Dict[str, Any]]] = []
     for direct_source in direct_requested:
         if direct_source == NETEASE_DIRECT:
@@ -483,8 +550,16 @@ def _search(keyword: str, sources: Iterable[str], limit: int) -> List[Dict[str, 
             seen.add(key)
             results.append(item)
             if len(results) >= limit:
-                return results
+                break
+        if len(results) >= limit:
+            break
+    if _CACHE_TTL > 0:
+        with _cache_lock:
+            if len(_search_cache) >= _CACHE_MAX:
+                _search_cache.clear()
+            _search_cache[cache_key] = (time.time(), copy.deepcopy(results))
     return results
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "XYMusicDl/1"
@@ -530,6 +605,34 @@ class Handler(BaseHTTPRequestHandler):
                 limit = int(body.get("limit", DEFAULT_LIMIT) or DEFAULT_LIMIT)
                 results = _search(keyword, [str(s) for s in sources], limit)
                 _json_response(self, 200, {"ok": True, "results": results})
+                return
+            if path == "/resolve_song":
+                name = str(body.get("name", "")).strip()
+                artist = str(body.get("artist", "")).strip()
+                if not name:
+                    _json_response(self, 400, {"ok": False, "error": "name_required"})
+                    return
+                source = str(body.get("source", "")).strip()
+                if not source:
+                    source = DEFAULT_SOURCES[0] if DEFAULT_SOURCES else KUWO_DIRECT
+                if source not in (NETEASE_DIRECT, KUWO_DIRECT):
+                    _json_response(self, 400, {"ok": False, "error": "direct_source_required"})
+                    return
+                quality = str(body.get("quality", "auto"))
+                rows = _search((name + " " + artist).strip(), [source], 5)
+                matched = _match_direct_track(rows, name, artist, body.get("durationSec"))
+                if matched is None:
+                    _json_response(self, 404, {"ok": False, "error": "not_found"})
+                    return
+                direct = (
+                    _resolve_netease_direct(matched, quality)
+                    if source == NETEASE_DIRECT
+                    else _resolve_kuwo_direct(matched, quality)
+                )
+                if direct is None:
+                    _json_response(self, 404, {"ok": False, "error": "not_found"})
+                    return
+                _json_response(self, 200, {"ok": True, "result": direct})
                 return
             if path == "/resolve":
                 track = body.get("track")

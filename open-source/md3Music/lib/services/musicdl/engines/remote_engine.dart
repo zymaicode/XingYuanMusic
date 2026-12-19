@@ -11,7 +11,7 @@ import '../musicdl_models.dart';
 /// 协议：
 ///   POST /search  {"keyword":"...", "sources":[...], "limit":10}
 ///   POST /resolve {"track": {...}, "quality":"flac"}
-class RemoteMusicDlEngine implements MusicDlEngine {
+class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
   RemoteMusicDlEngine({
     required String baseUrl,
     this.token = '',
@@ -172,6 +172,59 @@ class RemoteMusicDlEngine implements MusicDlEngine {
         'ok': false,
         'src': track.source,
         'plat': track.platform,
+        'err': e.runtimeType.toString(),
+        'ms': sw.elapsedMilliseconds,
+      });
+      return null;
+    }
+  }
+
+  /// 一次请求完成服务端搜索、匹配与取链，减少设备到服务端的第二次 RTT。
+  @override
+  Future<MusicDlResolveResult?> resolveByMetadata({
+    required String name,
+    required String artist,
+    int? durationSec,
+    required String quality,
+    String songId = '',
+  }) async {
+    if (!isAvailable) return null;
+    final sw = Stopwatch()..start();
+    try {
+      final resp = await _dio.post<dynamic>(
+        '$_baseUrl/resolve_song',
+        data: <String, dynamic>{
+          'name': name,
+          'artist': artist,
+          'durationSec': durationSec ?? 0,
+          'quality': quality,
+        },
+        options: Options(headers: _headers),
+      );
+      if (resp.statusCode != 200) {
+        XyEvent.log('musicdl.remote.resolve_song', {
+          'ok': false,
+          'ms': sw.elapsedMilliseconds,
+          'stage': 'http_${resp.statusCode}',
+        });
+        return null;
+      }
+      final map = _asMap(resp.data);
+      final resultMap = _asMap(map['result'] ?? map['data']);
+      if (resultMap.isEmpty) {
+        XyEvent.log('musicdl.remote.resolve_song', {
+          'ok': false,
+          'ms': sw.elapsedMilliseconds,
+          'stage': 'empty_result',
+        });
+        return null;
+      }
+      final result = MusicDlResolveResult.fromJson(resultMap);
+      if (result.url.isEmpty) return null;
+      return result;
+    } catch (e) {
+      XyEvent.log('musicdl.remote.resolve_song', {
+        'ok': false,
         'err': e.runtimeType.toString(),
         'ms': sw.elapsedMilliseconds,
       });
