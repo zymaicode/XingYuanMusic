@@ -330,7 +330,7 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
                       bridge.hasEngine
                           ? '当前引擎：' +
                                 _engineLabel(bridge.engineId) +
-                                '。云渡只在落雪取链失败后补位；关闭后不发起云渡请求。'
+                                '。搜索时云渡与落雪并列；播放取链仍落雪优先，落雪失败后由云渡补位；关闭后不发起云渡搜索与补位请求。'
                           : '当前构建未启用云渡音源（MUSICDL_ENGINE=disabled）。',
                     ),
                     value: bridge.hasEngine && bridge.userEnabled,
@@ -395,7 +395,10 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
                       ),
                     ),
                   ),
-                  LinSectionHeader(title: '关于云渡', subtitle: '洛林音源的第二级补位源'),
+                  LinSectionHeader(
+                    title: '关于云渡',
+                    subtitle: '与落雪并列的搜索源 / 取链补位源',
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg,
@@ -404,7 +407,7 @@ class _YunduSourcePageState extends State<YunduSourcePage> {
                       AppSpacing.lg,
                     ),
                     child: SelectableText(
-                      '· 云渡音源只在落雪取链失败后补位，不抢占落雪的首选路径。\n'
+                      '· 云渡与落雪并列展示搜索结果；播放取链时落雪优先，落雪失败后由云渡补位。\n'
                       '· B 路端侧源可在本页启停、排序和一键检测；停用或排序不会删除任何歌单与播放数据。\n'
                       '· C 路远端源由服务端配置管理；本页只读展示服务端返回的可用源与本进程统计。\n'
                       '· 云渡只解析播放地址，不改变歌曲版本；只按实际返回音质展示，试听片段不冒充整曲。\n'

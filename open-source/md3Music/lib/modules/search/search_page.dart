@@ -45,6 +45,8 @@ import '../../services/lin/unplayable_reason.dart'; // [Luolin] T-056 原因标�
 import '../../services/xy_bridge/xy_playback_bridge.dart'; // [XY] v0.1.5 预演前等源就绪
 import '../../services/lin/lin_runtime.dart'; // [Luolin] 搜索结果封面补取
 import '../../services/xy_governance/xy_source_labels.dart';
+import '../../services/musicdl/musicdl_bridge.dart';
+import '../../services/musicdl/musicdl_models.dart';
 import '../../data/repositories/settings_repository.dart'; // [Luolin] F-008 双源开关
 
 /// 搜索页签单一来源:(接口 type, 展示文案)。
@@ -339,6 +341,8 @@ class _SearchPageState extends State<SearchPage>
     unawaited(_searchLuolin(_query));
     // [Luolin] 歌单搜索（与歌曲搜索并发，落雪 songList.search 全平台支持）。
     unawaited(_searchLinPlaylists(_query));
+    // [云渡] 云渡搜索结果与落雪并列，同样并发发起。
+    unawaited(_searchYundu(_query));
 
     final kugouProvider = context.read<KugouProvider>();
     await kugouProvider.search(_query, type: 'song');
@@ -350,6 +354,7 @@ class _SearchPageState extends State<SearchPage>
       'ms': searchSw.elapsedMilliseconds,
       'kg': kugouProvider.searchResults?.songs.length ?? 0,
       'lin': _linResults.length,
+      'yd': _yunduResults.length,
       'pl': _linPlaylists.length,
     });
   }
@@ -373,16 +378,18 @@ class _SearchPageState extends State<SearchPage>
         if (!mounted) return;
         setState(() {
           _kugouAlbums = (briefs ?? const <KugouAlbumBrief>[])
-              .map((b) => Album(
-                    id: b.id,
-                    name: b.name,
-                    artist: b.artistName ?? '',
-                    artworkUri: b.coverUrl,
-                    // 搜索结果不含曲目数，用 0 表示「未知」，UI 不显示
-                    songCount: 0,
-                    year: b.year,
-                    globalCollectionId: b.globalCollectionId,
-                  ))
+              .map(
+                (b) => Album(
+                  id: b.id,
+                  name: b.name,
+                  artist: b.artistName ?? '',
+                  artworkUri: b.coverUrl,
+                  // 搜索结果不含曲目数，用 0 表示「未知」，UI 不显示
+                  songCount: 0,
+                  year: b.year,
+                  globalCollectionId: b.globalCollectionId,
+                ),
+              )
               .toList();
         });
       } else {
@@ -390,14 +397,16 @@ class _SearchPageState extends State<SearchPage>
         if (!mounted) return;
         setState(() {
           _kugouArtists = (briefs ?? const <KugouArtistBrief>[])
-              .map((b) => Artist(
-                    id: b.id,
-                    name: b.name,
-                    artworkUri: b.avatarUrl,
-                    // 搜索接口不返回统计数，用 0 表示未知（UI 不显示）
-                    songCount: 0,
-                    albumCount: 0,
-                  ))
+              .map(
+                (b) => Artist(
+                  id: b.id,
+                  name: b.name,
+                  artworkUri: b.avatarUrl,
+                  // 搜索接口不返回统计数，用 0 表示未知（UI 不显示）
+                  songCount: 0,
+                  albumCount: 0,
+                ),
+              )
               .toList();
         });
       }
@@ -537,8 +546,8 @@ class _SearchPageState extends State<SearchPage>
                     useBackgroundImage: useBackgroundImage,
                   ),
                 ),
-              // [Luolin] 双源分段 pinned：滑动时始终置顶，随时切换酷狗/落雪。
-              if (inResultState)
+              // [云渡] 歌曲页双源分段 pinned：落雪源 / 云渡源同级切换。
+              if (inResultState && _currentSearchType == 'song')
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _SourceSwitcherDelegate(
@@ -767,6 +776,11 @@ class _SearchPageState extends State<SearchPage>
   // [Luolin] T-056 上次搜索失败的平台（决定「重试失败的源」是否可点）
   List<String> _linFailedPlatforms = const <String>[];
 
+  // [云渡] 与落雪并列的云渡搜索结果（musicdl 引擎返回的曲目）。
+  List<Song> _yunduResults = const <Song>[];
+  bool _yunduSearching = false;
+  String? _currentYunduQuery;
+
   /// [Luolin] 发起落雪并列搜索。与酷狗**并发**，晚到就追加，不阻塞首屏。
   Future<void> _searchLuolin(String keywords) async {
     if (!mounted) return;
@@ -805,6 +819,70 @@ class _SearchPageState extends State<SearchPage>
         _linSearching = false;
       });
     }
+  }
+
+  /// [云渡] 与落雪并列的云渡搜索：结果独立保存，不阻塞落雪/酷狗首屏。
+  Future<void> _searchYundu(String keywords) async {
+    if (!mounted) return;
+    _currentYunduQuery = keywords;
+    setState(() {
+      _yunduSearching = true;
+      _yunduResults = const <Song>[];
+    });
+    final sw = Stopwatch()..start();
+    try {
+      final bridge = MusicDlBridge.instance;
+      if (!bridge.isEnabled) {
+        if (!mounted || _currentYunduQuery != keywords) return;
+        setState(() => _yunduSearching = false);
+        return;
+      }
+      final tracks = await bridge
+          .search(keywords, limit: 20)
+          .timeout(const Duration(seconds: 12));
+      if (!mounted || _currentYunduQuery != keywords) return;
+      final seen = <String>{};
+      final out = <Song>[];
+      for (final track in tracks) {
+        final song = _yunduTrackToSong(track);
+        final key = song.id + '|' + (song.sourceTag ?? '');
+        if (seen.add(key)) out.add(song);
+      }
+      setState(() {
+        _yunduResults = out;
+        _yunduSearching = false;
+      });
+      XyEvent.log('search.yundu', {
+        'ok': out.isNotEmpty,
+        'n': out.length,
+        'ms': sw.elapsedMilliseconds,
+      });
+    } catch (e) {
+      if (!mounted || _currentYunduQuery != keywords) return;
+      setState(() {
+        _yunduResults = const <Song>[];
+        _yunduSearching = false;
+      });
+    }
+  }
+
+  Song _yunduTrackToSong(MusicDlTrack track) {
+    final platform = track.platform.isEmpty
+        ? MusicDlTrack.platformFromSource(track.source)
+        : track.platform;
+    return Song(
+      id: track.identifier,
+      title: track.title,
+      artist: track.artist,
+      album: track.album ?? '',
+      duration: track.durationSec > 0
+          ? Duration(seconds: track.durationSec)
+          : Duration.zero,
+      artworkUri: track.coverUrl,
+      isOnline: true,
+      quality: track.quality,
+      sourceTag: 'yd:' + track.source + ':' + platform,
+    );
   }
 
   /// [Luolin] T-056 用户主动「全源搜索」：重试上次失败的平台并与现有结果合并。
@@ -941,31 +1019,33 @@ class _SearchPageState extends State<SearchPage>
         return;
       }
       final data = res['data'];
-      final rawList = (data is Map ? (data['list'] as List?) : null) ?? const [];
+      final rawList =
+          (data is Map ? (data['list'] as List?) : null) ?? const [];
       final songs = <Song>[];
       for (final item in rawList) {
         if (item is! Map) continue;
-        songs.add(Song(
-          id: (item['hash'] ?? item['songmid'] ?? item['id'] ?? '').toString(),
-          title: (item['name'] ?? '').toString(),
-          artist: (item['singer'] ?? '').toString(),
-          album: (item['albumName'] ?? item['album'] ?? '').toString(),
-          duration: _parseInterval(item['_interval'] ?? item['interval']),
-          isOnline: true,
-          artworkUri: item['img']?.toString(),
-          sourceTag: 'lin:$platform:$platform',
-          linMusicInfo: Map<String, dynamic>.from(item),
-        ));
+        songs.add(
+          Song(
+            id: (item['hash'] ?? item['songmid'] ?? item['id'] ?? '')
+                .toString(),
+            title: (item['name'] ?? '').toString(),
+            artist: (item['singer'] ?? '').toString(),
+            album: (item['albumName'] ?? item['album'] ?? '').toString(),
+            duration: _parseInterval(item['_interval'] ?? item['interval']),
+            isOnline: true,
+            artworkUri: item['img']?.toString(),
+            sourceTag: 'lin:$platform:$platform',
+            linMusicInfo: Map<String, dynamic>.from(item),
+          ),
+        );
       }
       if (songs.isEmpty) {
         _showSnack('该歌单没有可播放的曲目');
         return;
       }
       final info = (data is Map ? data['info'] : null);
-      final listName = (info is Map
-              ? (info['name'] ?? info['title'])
-              : null)
-          ?.toString() ??
+      final listName =
+          (info is Map ? (info['name'] ?? info['title']) : null)?.toString() ??
           '歌单';
       final cover = (info is Map ? info['img'] : null)?.toString();
       final author = (info is Map ? info['author'] : null)?.toString();
@@ -1053,11 +1133,15 @@ class _SearchPageState extends State<SearchPage>
   /// [Luolin] 双源分段控件：酷狗源 / 落雪源，放在每个类型子页顶部。
   /// [Luolin] 每类型页的包装：顶部双源分段 + 对应源内容。
   Widget _sourceWrapped(_PageKey key, int typeIndex, Widget kugouChild) {
-    final isLin = _sourceTabIndex == 1;
+    final useYundu = _sourceTabIndex == 2 && typeIndex == 0;
+    final isLin =
+        _sourceTabIndex == 1 || (_sourceTabIndex == 2 && typeIndex != 0);
     return Column(
       children: [
         Expanded(
-          child: isLin
+          child: useYundu
+              ? _buildYunduSourcePanel(typeIndex)
+              : isLin
               ? _buildLinSourcePanel(typeIndex)
               : TvScrollRegion(
                   memoryKey: key.key,
@@ -1067,6 +1151,11 @@ class _SearchPageState extends State<SearchPage>
         ),
       ],
     );
+  }
+
+  Widget _buildYunduSourcePanel(int typeIndex) {
+    if (typeIndex == 0) return _buildYunduSongResults();
+    return _buildLinSourcePanel(typeIndex);
   }
 
   /// [Luolin] 二次加工：从落雪歌曲结果聚合专辑（按 albumId 分组去重）。
@@ -1285,7 +1374,8 @@ class _SearchPageState extends State<SearchPage>
           onTap: () {
             // [XY] v0.1.3：用户点了就清掉这行的旧失败标记（预演失败 ≠ 真的播不了），
             // 真的取链失败会由 PlayerProvider 重新标记。
-            if (_linUnavailable.remove(songs[index].id) != null) setState(() {});
+            if (_linUnavailable.remove(songs[index].id) != null)
+              setState(() {});
             context.read<PlayerProvider>().playOnlinePlaylist(songs, index);
           },
         ),
@@ -1314,12 +1404,100 @@ class _SearchPageState extends State<SearchPage>
     );
   }
 
+  void _setSourceTab(int index) {
+    if (_sourceTabIndex == index) return;
+    setState(() => _sourceTabIndex = index);
+  }
+
+  Widget _sourceSwitchButton(
+    ColorScheme cs,
+    String label,
+    bool selected,
+    VoidCallback onTap,
+  ) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? cs.primaryContainer : cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected
+                ? cs.primary.withValues(alpha: .35)
+                : cs.outlineVariant.withValues(alpha: .45),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSourceSwitcher(ColorScheme cs) {
-    // [XY] 只做落雪源：不再显示「酷狗源 / 落雪源」双源分段。
-    //
-    // ll music 的 R35 是「两源同级并列」；我们的定位是单一去重结果，
-    // 所以这里不渲染任何内容（父级 header 高度同时置 0，不留空隙）。
-    return const SizedBox.shrink();
+    // [云渡] 与落雪并列：歌曲页提供「落雪源 / 云渡源」分段，两个源同级展示。
+    if (_currentSearchType != 'song') return const SizedBox.shrink();
+    final yundu = _sourceTabIndex == 2;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 5, 16, 5),
+      child: Row(
+        children: [
+          Expanded(
+            child: _sourceSwitchButton(
+              cs,
+              '落雪源',
+              !yundu,
+              () => _setSourceTab(1),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _sourceSwitchButton(
+              cs,
+              '云渡源',
+              yundu,
+              () => _setSourceTab(2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildYunduSongResults() {
+    if (_yunduResults.isEmpty) {
+      if (_yunduSearching) return const Center(child: M3ELoadingIndicator());
+      return _buildNoResult();
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      itemCount: _yunduResults.length,
+      itemBuilder: (context, index) {
+        final rowSong = _yunduResults[index];
+        return SongListItem(
+          song: rowSong,
+          showDuration: false,
+          trailingActions: SongTrailingActions.detailAndMv,
+          onTap: () {
+            context.read<PlayerProvider>().playOnlinePlaylist(
+              _yunduResults,
+              index,
+            );
+          },
+        );
+      },
+    );
   }
 
   Widget _buildSongResults() {
@@ -2248,7 +2426,7 @@ class _SearchAlbumCard extends StatelessWidget {
 class _SourceSwitcherDelegate extends SliverPersistentHeaderDelegate {
   _SourceSwitcherDelegate({required this.child});
   final Widget child;
-  static const double kHeight = 0;
+  static const double kHeight = 48;
   @override
   double get minExtent => kHeight;
   @override

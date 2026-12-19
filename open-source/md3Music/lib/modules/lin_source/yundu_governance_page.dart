@@ -245,7 +245,7 @@ class _YunduGovernancePageState extends State<YunduGovernancePage> {
                       AppSpacing.lg,
                     ),
                     child: Text(
-                      '· 云渡只在落雪音源取链失败后补位，不抢占落雪的优先路径。\n'
+                      '· 云渡与落雪并列展示搜索结果；取链时落雪优先，落雪失败后由云渡补位。\n'
                       '· 只解析播放地址，不改变歌曲版本与歌手匹配规则。\n'
                       '· 按实际返回音质展示，不虚标音质。\n'
                       '· 同曲同音质的并发云渡请求会合并，避免重复访问上游。\n'

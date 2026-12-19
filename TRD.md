@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.2 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
+> 版本 v0.5.3 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版按 v0.1.0 的实际实现修订，与 v0.2.0 的差异见 §12。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -650,6 +650,7 @@ void _showLoginRequiredDialog() {
 - **产品命名与页面**：musicdl 对外名 **云渡音源**；主页面 `/lin_sources` 定名 **洛林音源**，展示落雪 + 云渡的合计音源数、已启用数、统一成功率和累计请求，并声明统一调度口径“落雪优先、落雪失败后云渡补位”。二级页 `/luoxue_source`（落雪音源，原池页）与 `/yundu_source`（云渡音源）；治理层分开为 `/lin_governance`（落雪治理）与 `/yundu_governance`（云渡治理，自身成功率/耗时/源统计）。云渡治理指标由 `MusicDlBridge.governanceSnapshot` 维护，独立于落雪健康度。
 - **歌曲标签**：UI 徽章使用洛林短码 `lx`+平台码（落雪：`lxkg/lxkw/lxwy/lxmg/lxtx` 等）与 `yd`+平台码（云渡：`ydkg/ydkw/ydwy/ydmg/yd5s/ydsd` 等），统一映射实现于 `lib/services/xy_governance/xy_source_labels.dart`；内部 `sourceTag` 仍保留 `lin:<platform>:<platform>` 等格式以兼容既有取链与数据。
 - **云渡音源页（2026-12-19）**：`YunduSourcePage` 对齐 `LuoxueSourcePage` 的产品结构，复用 `LinSectionHeader` 并新增云渡健康度环形仪表、源卡片（标签/补位统计/启停/排序/一键检测）与治理入口。`MusicDlBridge` 新增总开关 `userEnabled`（偏好键 `yundu_source_enabled`）、逐源禁用集合（`yundu_source_disabled`）、顺序列表（`yundu_source_order`）、`configRevision` 与 `loadPreferences/setUserEnabled/setSourceEnabled/saveSourceOrder/orderedSources/enabledSources/probeSources`；B 路 `_resolveForSongImpl` 通过 `NativeDartEngine.search(sources: enabledOrdered)` 应用启停与顺序，引擎按传入 sources 顺序执行并轮询合并；`probeSources` 仅做每源一次轻量搜索并记录 `musicdl.probe.source`。C 路源清单由服务端托管，本页只读展示；洛林统一总览监听 `configRevision` 并同步已启用数量。
+- **搜索并列（2026-12-19）**：`SearchPage` 在歌曲搜索提交时并发调用 `LuolinSearchService.searchAll`、歌单搜索与 `MusicDlBridge.search(keyword, limit:20)`；新增 `_yunduResults/_yunduSearching/_currentYunduQuery` 与 `search.yundu` 埋点。歌曲类型页的 pinned 源分段改为「落雪源 / 云渡源」（`_sourceTabIndex` 1/2），云渡结果独立列表、按 `id + sourceTag` 去重，空结果/加载态各自展示；`Song.sourceTag` 使用 `yd:<source>:<platform>`，通过 `XySourceLabels` 继续显示 `yd<平台码>`。非歌曲类型保持落雪/酷狗既有路径。播放器仍走洛林统一取链（落雪优先、云渡补位），云渡全局开关关闭时不发起云渡搜索。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
 ---
@@ -658,6 +659,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.3 | 2026-12-19 | 搜索页歌曲结果新增落雪源/云渡源并列双源分段，云渡结果独立并发加载、来源标签与点播；更新搜索与云渡页面口径 |
 | v0.5.2 | 2026-12-19 | 云渡音源页对齐落雪源页：健康度仪表、源卡片、总开关、逐源启停/排序/一键检测与治理入口；MusicDlBridge 配置持久化并作用于 B 路取链，C 路源清单服务端托管 |
 | v0.5.1 | 2026-12-19 | B 路新增单源 8 秒搜索超时与汽水 H5 详情缓存；C 路新增 SodaDirect、直连源并行搜索、`/resolve_song` 多源顺序回退，线上默认 `KuwoDirect,SodaDirect` |
 | v0.5.0 | 2026-12-19 | B 路新增汽水 `SodaSource` 并注册（匿名联想搜索 + H5 整曲详情/取链）；试听片段过滤不冒充整曲；默认引擎达 7 个国内源 |

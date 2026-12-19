@@ -175,7 +175,7 @@ class _LuolinSourceHubPageState extends State<LuolinSourceHubPage> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '统一调度：落雪音源优先；落雪失败后由云渡音源补位。',
+                              '搜索并列：落雪源 / 云渡源同级展示；取链调度：落雪优先，落雪失败后由云渡补位。',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: cs.onSurfaceVariant,
