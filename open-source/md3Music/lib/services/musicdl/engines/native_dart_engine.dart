@@ -71,13 +71,19 @@ class NativeDartEngine implements MusicDlEngine {
 
     final seen = <String>{};
     final merged = <MusicDlTrack>[];
+    var maxLen = 0;
     for (final list in lists) {
-      for (final track in list) {
+      if (list.length > maxLen) maxLen = list.length;
+    }
+    // 轮询合并，避免第一个源填满 limit 后其他源的结果完全被丢弃。
+    for (var i = 0; i < maxLen && merged.length < limit; i++) {
+      for (final list in lists) {
+        if (i >= list.length) continue;
+        final track = list[i];
         final key = '${track.source}|${track.identifier}';
         if (seen.add(key)) merged.add(track);
         if (merged.length >= limit) break;
       }
-      if (merged.length >= limit) break;
     }
     return merged;
   }

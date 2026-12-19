@@ -38,7 +38,8 @@ MUSICDL_REMOTE_TOKEN=...
 
 ## B 路：逐源 Dart
 
-- 已验证：`MiguSource`（搜索 + listen-url + 响应解密 + flac 取链）、`FiveSingSource`（搜索 + getSongUrl 取链）和 `NeteaseSource`（公开搜索 + enhance player url，实测 320k HTTPS 直链）均在真实网络通过；真机 native_dart 已验证咪咕 FLAC 解析与预取。
+- 已验证：`MiguSource`（搜索 + listen-url + 响应解密 + flac 取链）、`FiveSingSource`（搜索 + getSongUrl 取链）和 `NeteaseSource`（公开搜索 + enhance player url，实测 320k HTTPS 直链）均在真实网络通过；真机 native_dart 已验证咪咕 FLAC 解析与预取，并已命中网易云 128k 实际音质、prefetch applied=true。
+- 多源搜索结果按源轮询合并，避免首个源填满 limit 导致后续源被丢弃；有单元测试覆盖。
 - `MiguSource`/`FiveSingSource` 的 `auto` 档已修正为优先高品质格式。
 - `QianqianSource` 协议已写，但当前 tracklink 返回 `sign无效`，暂不注册。
 - 删除/替换单源不影响业务层。

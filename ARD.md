@@ -295,7 +295,8 @@
 | MDL-10 | 真机启用 native_dart/remote fallback 验证 | M81 | ✅ 完成（remote 部分） | native_dart 真机命中咪咕搜索+FLAC 取链+预取；remote 真机命中线上 `/search`，队列无匹配不触发 `/resolve`；remote `/resolve` 已由 host 端到端测试验证 |
 | MDL-11 | ABC 三路评估与本地 Python 取舍建议 | M81 | ✅ 已完成 | 评估完成：A 路完整依赖受阻、体积大；用户决策删除 A，全力投入 B+C |
 | MDL-12 | 按决策删除 A 路本地 Python | M81 | ✅ 完成 | 已删除 `local_python_engine.dart`、`android/musicdl_engine/`、embedded_python 配置分支、Chaquopy PoC 工作树与临时 Python 3.11；仅保留 B+C |
-| MDL-13 | 网易云 Dart 原生源 | M81 | ✅ 完成 | 新增 `NeteaseSource`（公开搜索 + enhance player url）；真实网络探测 `tracks=3`、`resolve=320k`、HTTPS 直链；已注册到 `NativeDartEngine` |
+| MDL-13 | 网易云 Dart 原生源 | M81 | ✅ 完成 | 新增 `NeteaseSource`（公开搜索 + enhance player url）；真实网络探测 `tracks=3`、`resolve=320k`、HTTPS 直链；已注册到 `NativeDartEngine`；真机 native fallback 命中网易云 128k 实际音质，prefetch applied=true |
+| MDL-14 | B 路多源合并轮询修复 | M81 | ✅ 完成 | 原合并逻辑被首个源占满 limit，后续源结果被丢弃；改按源轮询合并，并新增 `test/services/musicdl_native_engine_test.dart` 单元测试通过 |
 | T-190 | `stall.*` 配置项加了没接线 | M77 | ✅ 完成 | `player_provider` 仍读硬编码常量，改 getter 读 RemoteConfig |
 | T-191 | 卡顿换源调试触发开关 | M77 | ✅ 完成 | `stall.debugForceStallAfterMs`，到位置无条件触发一次 `_handleCdnStall` |
 | T-192 | 专辑/歌手搜索是摆设 | M78 | ✅ 完成 | `_performSearchByType` 整个是空的（v0.1.x 清掉酷狗搜索），专辑/歌手只能聚合。改调 `searchAlbums` / `searchArtists` |
@@ -424,6 +425,7 @@
 | 2026-12-11 | **M42 v0.1.3**：更新面板 Markdown 渲染（表格/标题不再裸奔）+ 失败原因四分类 + 灰化标记闭环（`_markLinFailed` 原是死代码，标记只写不清）。真机验证：0.1.2 → 0.1.3 应用内升级成功，下载 7.71 MB/s |
 | 2026-12-10 | **M41 v0.1.2 应用内更新**：不再跳浏览器下载。镜像测速择优（直连 / ghfast.top / gh-proxy.com）+ 2 段并发 + sha256 校验 + 安装前 APK 自检（包名/签名）+ 系统安装器。真机全链路：22:50 测速 → 23:02 校验通过 → 23:03 安装完成，版本 0.1.2、本地数据保留。顺带修掉「检查更新一直都是坏的」（中文 User-Agent 让 dart:io 请求前抛异常） |
 | 2026-12-10 | **M40 v0.1.1**：首个源就绪即放行（原等 helloworld 失效源 8s）；helloworld 默认禁用；直链缓存不再虚报音质；缓存失效自愈；13 处关键静默失败留痕；首页错误态友好化；订正 `XY_RUST_GOV` 虚构开关与 MAP 过时引用。CI 出包 + 覆盖安装真机回归通过 |
+| 2026-12-19 | **B 路真机验证网易云 + 多源轮询合并**：修复首源占满 limit 丢弃其他源的问题，新增单元测试；真机 native fallback 命中网易云 128k 并进入预取 |
 | 2026-12-19 | **B 路新增网易云 Dart 源**：公开搜索 + enhance player url 实测搜索 3 条、解析 320k HTTPS 直链；B 路现有咪咕、5sing、网易云三源 |
 | 2026-12-19 | **用户决策删除 A 路本地 Python**：移除 Dart 适配、Android 隔离目录、配置分支与 Chaquopy PoC 工作树；musicdl 后续仅保留 B 路 Dart + C 路服务端，全力投入 B+C |
 | 2026-12-19 | **ABC 第二层验证**：C 路服务端上线并验证（5sing 可用，VPS 咪咕空响应）；B 路新增 5sing Dart 源；native_dart 真机 fallback 完成搜索+FLAC 取链+预取；Chaquopy PoC 确认完整依赖受阻（pycryptodomex≥3.23）；A 路是否保留交由用户决策 |

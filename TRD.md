@@ -645,7 +645,7 @@ void _showLoginRequiredDialog() {
 - **业务入口**：`lib/services/musicdl/musicdl_bridge.dart`，仅通过 `MusicDlEngine` 接口调用；`xy_playback_bridge.dart` 只在落雪全部失败后的 fallback 调用，默认 `MUSICDL_ENGINE=disabled`。
 - **统一协议**：`search(keyword, sources, limit)` / `resolve(track, quality)`；统一字段 `source/platform/identifier/title/artist/durationSec/quality/downloadUrl/headers/cookies`，搜索与解析均有 `musicdl.*` 日志。
 - **A 路（已删除）**：用户决策删除本地 Python；已移除 `local_python_engine.dart`、`android/musicdl_engine/`、embedded_python 配置分支及 Chaquopy PoC 工作树。历史 PoC 证明完整依赖被 `pycryptodomex>=3.23` 阻塞且体积开销大；不再支持该路线。
-- **B 路**：`lib/services/musicdl/sources/`；`MiguSource`、`FiveSingSource`、`NeteaseSource` 均通过真实网络搜索+取链验证（网易云返回 320k HTTPS 直链）；`QianqianSource` tracklink 仍返回 sign 错误，暂未注册。
+- **B 路**：`lib/services/musicdl/sources/`；`MiguSource`、`FiveSingSource`、`NeteaseSource` 均通过真实网络搜索+取链验证（网易云返回 320k HTTPS 直链）；多源结果按源轮询合并，避免首个源占满 limit；真机 native fallback 已命中网易云并按实际返回标为 128k；`QianqianSource` tracklink 仍返回 sign 错误，暂未注册。
 - **C 路**：`server/musicdl_engine/server.py` 已部署到 `/opt/xy-musicdl`（systemd + Caddy `/xy-musicdl/*`），`/health` `/search` 公网验证通过，Dart `RemoteMusicDlEngine` 真机已请求线上搜索；VPS 上 `MiguMusicClient` 搜索返回空结构，`FiveSingMusicClient` 可用；musicdl 日志已禁用以避免搜索词外泄。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
@@ -655,6 +655,7 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.4.4 | 2026-12-19 | B 路多源合并改轮询并补单元测试；真机 native fallback 命中网易云 128k |
 | v0.4.3 | 2026-12-19 | B 路新增网易云 Dart 原生源（公开搜索 + enhance player url），按实际 br 标注音质 |
 | v0.4.2 | 2026-12-19 | 按用户决策删除 A 路本地 Python；TRD-09 收敛为 B 路 Dart + C 路服务端双路 |
 | v0.4.1 | 2026-12-19 | 补 TRD-09 实测：Chaquopy PoC 依赖与体积、服务端部署与日志脱敏、5sing Dart 源、真机 native/remote fallback 结果 |
