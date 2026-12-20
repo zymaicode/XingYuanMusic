@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:md3music/services/xy_instruction/xy_instruction_models.dart';
 import 'package:md3music/services/xy_instruction/xy_instruction_engine.dart';
@@ -196,5 +198,277 @@ void main() {
     expect(chain.changes, hasLength(1));
     expect(chain.changes.single.kind, XyDiffKind.create);
     expect(chain.changes.single.after.name, '最终');
+  });
+
+  test('create/append/remove_songs/extract/reverse/shuffle/delete 组合执行', () {
+    final s1 = testSong(
+      '1',
+      title: '晴天',
+      artist: '周杰伦',
+      album: '叶惠美',
+      sourceTag: 'lx:kg:kg',
+      duration: const Duration(seconds: 269),
+    );
+    final s2 = testSong(
+      '2',
+      title: '晴天 (Live)',
+      artist: '周杰伦',
+      album: '演唱会',
+      sourceTag: 'yd:QQMusicClient:qq',
+      duration: const Duration(seconds: 280),
+    );
+    final s3 = testSong(
+      '3',
+      title: '夜曲',
+      artist: '周杰伦',
+      album: '十一月的萧邦',
+      sourceTag: 'lx:kg:kg',
+      duration: const Duration(seconds: 226),
+    );
+    final s4 = testSong(
+      '4',
+      title: '稻香',
+      artist: '周杰伦',
+      album: '魔杰座',
+      sourceTag: 'lx:kg:kg',
+      duration: const Duration(seconds: 223),
+    );
+    final snap = testSnapshot([
+      testPlaylist('local:a', 'A', [s1, s2, s3]),
+      testPlaylist('local:b', 'B', [s3, s4]),
+    ]);
+    var seq = 0;
+    final plan = engine.plan(
+      document: _doc([
+        const XyCreateOp(target: '临时空歌单', description: '说明'),
+        const XyAppendOp(
+          playlist: 'A',
+          sources: ['B'],
+          where: XySongFilter(titleContains: '稻'),
+        ),
+        const XyRemoveSongsOp(
+          playlist: 'A',
+          where: XySongFilter(titleContains: 'live'),
+        ),
+        const XyExtractOp(
+          source: 'A',
+          target: '晴天合集',
+          where: XySongFilter(artistEquals: '周杰伦'),
+        ),
+        const XyReverseOp(playlist: 'A'),
+        const XyShuffleOp(playlist: 'A', seed: 42),
+        const XyDeleteOp(playlist: 'B'),
+      ]),
+      snapshot: snap,
+      idFactory: (_) => 'local:new-${++seq}',
+    );
+    expect(
+      plan.ok,
+      isTrue,
+      reason: plan.errors.map((e) => e.message).join('; '),
+    );
+    final a = plan.changes.firstWhere((c) => c.after.name == 'A');
+    final expected = <dynamic>[s4, s3, s1]..shuffle(Random(42));
+    expect(
+      a.after.songs.map((s) => s.id).toList(),
+      expected.map((s) => s.id).toList(),
+    );
+    final extracted = plan.changes.firstWhere((c) => c.after.name == '晴天合集');
+    expect(extracted.kind, XyDiffKind.create);
+    expect(extracted.after.songs.map((s) => s.id), ['1', '3', '4']);
+    final createdEmpty = plan.changes.firstWhere(
+      (c) => c.after.name == '临时空歌单',
+    );
+    expect(createdEmpty.after.description, '说明');
+    expect(createdEmpty.after.songCount, 0);
+    final deleted = plan.changes.firstWhere((c) => c.kind == XyDiffKind.delete);
+    expect(deleted.before!.name, 'B');
+    expect(deleted.afterCount, 0);
+    expect(plan.upserts.map((p) => p.name), isNot(contains('B')));
+    expect(plan.resultingPlaylists.map((p) => p.name), isNot(contains('B')));
+  });
+
+  test('筛选条件大小写/来源/时长匹配与 no-op 警告', () {
+    final a = testSong(
+      '1',
+      title: 'Hello World',
+      artist: 'Artist A',
+      album: 'Album X',
+      sourceTag: 'yd:QQMusicClient:qq',
+      duration: const Duration(seconds: 240),
+    );
+    final b = testSong(
+      '2',
+      title: 'Other',
+      artist: 'Artist B',
+      album: 'Album Y',
+      sourceTag: 'lx:kg:kg',
+      duration: const Duration(seconds: 90),
+    );
+    final snap = testSnapshot([
+      testPlaylist('local:a', 'A', [a, b]),
+    ]);
+    final match = engine.plan(
+      document: _doc([
+        const XyExtractOp(
+          source: 'A',
+          target: '筛选',
+          where: XySongFilter(
+            titleContains: 'hello',
+            artistContains: 'artist a',
+            albumEquals: 'album x',
+            sourceTag: 'yd:QQMusicClient:qq',
+            minDurationSec: 200,
+            maxDurationSec: 300,
+          ),
+        ),
+      ]),
+      snapshot: snap,
+      idFactory: (_) => 'local:new',
+    );
+    expect(match.ok, isTrue);
+    expect(match.changes.single.after.songs.map((s) => s.id), ['1']);
+    final noMatch = engine.plan(
+      document: _doc([
+        const XyRemoveSongsOp(
+          playlist: 'A',
+          where: XySongFilter(titleContains: '不存在'),
+        ),
+      ]),
+      snapshot: snap,
+    );
+    expect(noMatch.ok, isTrue);
+    expect(noMatch.changes, isEmpty);
+    expect(noMatch.warnings, isNotEmpty);
+  });
+
+  test('source_tag 与摘要一致：空 sourceTag 归一为 kugou', () {
+    final kg = testSong('1', title: '默认来源', sourceTag: null);
+    final snap = testSnapshot([
+      testPlaylist('local:a', 'A', [kg]),
+    ]);
+    final plan = engine.plan(
+      document: _doc([
+        const XyExtractOp(
+          source: 'A',
+          target: '酷狗来源',
+          where: XySongFilter(sourceTag: 'kugou'),
+        ),
+      ]),
+      snapshot: snap,
+      idFactory: (_) => 'local:new',
+    );
+    expect(
+      plan.ok,
+      isTrue,
+      reason: plan.errors.map((e) => e.message).join('; '),
+    );
+    expect(plan.changes.single.after.songs.single.id, '1');
+  });
+
+  test('引擎直接调用边界：空 where、空来源与非法 limit', () {
+    final s = testSong('1');
+    final snap = testSnapshot([
+      testPlaylist('local:a', 'A', [s]),
+    ]);
+    expect(
+      engine
+          .plan(
+            document: _doc([
+              const XyRemoveSongsOp(playlist: 'A', where: XySongFilter()),
+            ]),
+            snapshot: snap,
+          )
+          .ok,
+      isFalse,
+    );
+    expect(
+      engine
+          .plan(
+            document: _doc([const XyMergeOp(sources: [], target: 'T')]),
+            snapshot: snap,
+            idFactory: (_) => 'local:n',
+          )
+          .ok,
+      isFalse,
+    );
+    expect(
+      engine
+          .plan(
+            document: _doc([
+              const XyAppendOp(playlist: 'A', sources: ['A'], limit: 0),
+            ]),
+            snapshot: snap,
+          )
+          .ok,
+      isFalse,
+    );
+  });
+
+  test('引擎健壮性：重复来源、自追加、删除受保护歌单、空提取与超限来源', () {
+    final s = testSong('1');
+    final snap = testSnapshot([
+      testPlaylist('local:a', 'A', [s]),
+      testPlaylist('sys:favorite', '我喜欢', [s]),
+    ]);
+    expect(
+      engine
+          .plan(
+            document: _doc([
+              const XyMergeOp(sources: ['A', 'A'], target: 'T'),
+            ]),
+            snapshot: snap,
+            idFactory: (_) => 'local:n',
+          )
+          .ok,
+      isFalse,
+    );
+    expect(
+      engine
+          .plan(
+            document: _doc([
+              const XyAppendOp(playlist: 'A', sources: ['A']),
+            ]),
+            snapshot: snap,
+          )
+          .ok,
+      isFalse,
+    );
+    expect(
+      engine
+          .plan(
+            document: _doc([const XyDeleteOp(playlist: '我喜欢')]),
+            snapshot: snap,
+          )
+          .ok,
+      isFalse,
+    );
+    expect(
+      engine
+          .plan(
+            document: _doc([
+              const XyExtractOp(
+                source: 'A',
+                target: 'T',
+                where: XySongFilter(titleContains: '无'),
+              ),
+            ]),
+            snapshot: snap,
+            idFactory: (_) => 'local:n',
+          )
+          .ok,
+      isFalse,
+    );
+    final tooMany = List.generate(21, (i) => 'P$i');
+    expect(
+      engine
+          .plan(
+            document: _doc([XyMergeOp(sources: tooMany, target: 'T')]),
+            snapshot: snap,
+            idFactory: (_) => 'local:n',
+          )
+          .ok,
+      isFalse,
+    );
   });
 }

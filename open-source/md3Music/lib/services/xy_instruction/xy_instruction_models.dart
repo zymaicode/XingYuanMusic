@@ -3,6 +3,13 @@ import '../../data/models/song.dart';
 
 const int kXyInstructionVersion = 1;
 const int kXyInstructionMaxOps = 20;
+const int kXyInstructionMaxRawLength = 256 * 1024;
+const int kXyInstructionMaxJsonDepth = 32;
+const int kXyInstructionMaxSources = 20;
+const int kXyInstructionMaxSongsPerPlaylist = 50000;
+const int kXyInstructionMaxSelect = 50000;
+const int kXyInstructionMaxIntentLength = 500;
+const int kXyInstructionMaxDescriptionLength = 500;
 
 class XyInstructionIssue {
   final int? opIndex;
@@ -76,6 +83,159 @@ final class XySortOp extends XyInstructionOp {
   String get opName => 'sort';
 }
 
+/// 歌曲筛选条件（所有已填条件按 AND 匹配；空条件由各 op 自行决定是否允许）。
+class XySongFilter {
+  final String? titleContains;
+  final String? artistContains;
+  final String? albumContains;
+  final String? titleEquals;
+  final String? artistEquals;
+  final String? albumEquals;
+  final String? sourceTag;
+  final String? sourceTagPrefix;
+  final int? minDurationSec;
+  final int? maxDurationSec;
+
+  const XySongFilter({
+    this.titleContains,
+    this.artistContains,
+    this.albumContains,
+    this.titleEquals,
+    this.artistEquals,
+    this.albumEquals,
+    this.sourceTag,
+    this.sourceTagPrefix,
+    this.minDurationSec,
+    this.maxDurationSec,
+  });
+
+  bool get isEmpty =>
+      titleContains == null &&
+      artistContains == null &&
+      albumContains == null &&
+      titleEquals == null &&
+      artistEquals == null &&
+      albumEquals == null &&
+      sourceTag == null &&
+      sourceTagPrefix == null &&
+      minDurationSec == null &&
+      maxDurationSec == null;
+
+  bool matches(Song song) {
+    final title = song.title.toLowerCase();
+    final artist = song.artist.toLowerCase();
+    final album = song.album.toLowerCase();
+    if (titleContains != null &&
+        !title.contains(titleContains!.toLowerCase())) {
+      return false;
+    }
+    if (artistContains != null &&
+        !artist.contains(artistContains!.toLowerCase())) {
+      return false;
+    }
+    if (albumContains != null &&
+        !album.contains(albumContains!.toLowerCase())) {
+      return false;
+    }
+    if (titleEquals != null && title != titleEquals!.toLowerCase()) {
+      return false;
+    }
+    if (artistEquals != null && artist != artistEquals!.toLowerCase()) {
+      return false;
+    }
+    if (albumEquals != null && album != albumEquals!.toLowerCase()) {
+      return false;
+    }
+    // [XY] 与提示词摘要保持一致：sourceTag 为空表示酷狗来源，标签为 kugou。
+    final tag = song.sourceTag ?? 'kugou';
+    if (sourceTag != null && tag != sourceTag) return false;
+    if (sourceTagPrefix != null && !tag.startsWith(sourceTagPrefix!)) {
+      return false;
+    }
+    final seconds = song.duration.inSeconds;
+    if (minDurationSec != null && seconds < minDurationSec!) return false;
+    if (maxDurationSec != null && seconds > maxDurationSec!) return false;
+    return true;
+  }
+}
+
+final class XyCreateOp extends XyInstructionOp {
+  final String target;
+  final String? description;
+  const XyCreateOp({required this.target, this.description});
+  @override
+  String get opName => 'create';
+}
+
+final class XyDeleteOp extends XyInstructionOp {
+  final String playlist;
+  const XyDeleteOp({required this.playlist});
+  @override
+  String get opName => 'delete';
+}
+
+final class XyAppendOp extends XyInstructionOp {
+  final String playlist;
+  final List<String> sources;
+  final XySongFilter? where;
+  final bool dedupe;
+  final int? limit;
+  const XyAppendOp({
+    required this.playlist,
+    required this.sources,
+    this.where,
+    this.dedupe = true,
+    this.limit,
+  });
+  @override
+  String get opName => 'append';
+}
+
+final class XyRemoveSongsOp extends XyInstructionOp {
+  final String playlist;
+  final XySongFilter where;
+  final int? limit;
+  const XyRemoveSongsOp({
+    required this.playlist,
+    required this.where,
+    this.limit,
+  });
+  @override
+  String get opName => 'remove_songs';
+}
+
+final class XyExtractOp extends XyInstructionOp {
+  final String source;
+  final String target;
+  final XySongFilter? where;
+  final bool dedupe;
+  final int? limit;
+  const XyExtractOp({
+    required this.source,
+    required this.target,
+    this.where,
+    this.dedupe = true,
+    this.limit,
+  });
+  @override
+  String get opName => 'extract';
+}
+
+final class XyReverseOp extends XyInstructionOp {
+  final String playlist;
+  const XyReverseOp({required this.playlist});
+  @override
+  String get opName => 'reverse';
+}
+
+final class XyShuffleOp extends XyInstructionOp {
+  final String playlist;
+  final int? seed;
+  const XyShuffleOp({required this.playlist, this.seed});
+  @override
+  String get opName => 'shuffle';
+}
+
 class XyInstructionDocument {
   final int version;
   final String intent;
@@ -133,7 +293,7 @@ class XyPlaylistSnapshot {
   });
 }
 
-enum XyDiffKind { create, update, rename, unchanged }
+enum XyDiffKind { create, update, rename, delete, unchanged }
 
 class XyPlaylistDiff {
   final XyDiffKind kind;
@@ -154,7 +314,7 @@ class XyPlaylistDiff {
 
   String get playlistName => after.name;
   int get beforeCount => before?.songCount ?? 0;
-  int get afterCount => after.songCount;
+  int get afterCount => kind == XyDiffKind.delete ? 0 : after.songCount;
 }
 
 class XyInstructionUndo {

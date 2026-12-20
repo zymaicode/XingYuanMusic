@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:md3music/data/models/playlist.dart';
 import 'package:md3music/data/models/playlist_edit_snapshot.dart';
 import 'package:md3music/data/repositories/local_playlist_repository.dart';
+import 'package:md3music/services/xy_instruction/xy_instruction_models.dart';
 import 'package:md3music/services/xy_instruction/xy_instruction_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -142,5 +143,46 @@ void main() {
       '{"version":1,"intent":"x","ops":[{"op":"rename","playlist":"我喜欢","newName":"X"}]}',
     );
     expect(bad.plan!.ok, isFalse);
+  });
+
+  test('删除歌单预览、执行与撤销恢复', () async {
+    await seedPlaylists();
+    final preview = await service.preview('''
+{"version":1,"intent":"delete_playlist","ops":[{"op":"delete","playlist":"歌单B"}]}
+''');
+    expect(preview.plan!.canApply, isTrue);
+    expect(preview.plan!.changes.single.kind, XyDiffKind.delete);
+    final result = await service.apply(preview.plan!);
+    expect((await repo.loadAll()).map((p) => p.name), isNot(contains('歌单B')));
+    await service.undo(result);
+    final restored = (await repo.loadAll()).firstWhere((p) => p.name == '歌单B');
+    expect(restored.songs.map((s) => s.title), ['晴天', '稻香']);
+  });
+
+  test('append/remove_songs/extract 链路执行与撤销', () async {
+    await seedPlaylists();
+    final preview = await service.preview('''
+{"version":1,"intent":"clean","ops":[
+  {"op":"append","playlist":"歌单A","sources":["歌单B"],"where":{"title_contains":"稻香"}},
+  {"op":"remove_songs","playlist":"歌单A","where":{"title_contains":"夜曲"}},
+  {"op":"extract","source":"歌单A","target":"晴天合集","where":{"title_contains":"晴天"}}
+]}
+''');
+    expect(
+      preview.plan!.ok,
+      isTrue,
+      reason: preview.plan!.errors.map((e) => e.message).join('; '),
+    );
+    final result = await service.apply(preview.plan!);
+    final all = await repo.loadAll();
+    final a = all.firstWhere((p) => p.name == '歌单A');
+    expect(a.songs.map((s) => s.title), ['晴天', '稻香']);
+    final extracted = all.firstWhere((p) => p.name == '晴天合集');
+    expect(extracted.songs.map((s) => s.title), ['晴天']);
+    await service.undo(result);
+    final undone = await repo.loadAll();
+    expect(undone.map((p) => p.name), isNot(contains('晴天合集')));
+    final aUndo = undone.firstWhere((p) => p.name == '歌单A');
+    expect(aUndo.songs.map((s) => s.title), ['晴天', '夜曲']);
   });
 }

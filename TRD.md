@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.11 ｜ 更新 2026-12-20 ｜ 对应已发布产品 **v0.5.1**
+> 版本 v0.5.16 ｜ 更新 2026-12-20 ｜ 对应已发布产品 **v0.5.2**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版新增 §14 曲目归一与指纹验证（已实现、后置接入）；其余按 v0.1.0 之后实际实现持续修订。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -718,6 +718,35 @@ void _showLoginRequiredDialog() {
 - 静态分析相关文件无 error/warning。
 - 首版范围不含跨源同曲去重、split/filter/remove_tracks、删除整单、LLM API 调用与 MCP 共用执行层。
 
+### 15.5 可用性修复（2026-12-20，已随 v0.5.2 发布）
+
+- **解析器兼容**：未知字段忽略；兼容字符串形式 version / 布尔值、顶层 target 回退、单个 sources 字符串、大小写 order；未知 op 与缺失/非法必填字段仍严格报错。
+- **网页 AI 规则**：明确只输出 JSON、需在同一条消息补充整理需求，避免 AI 直接输出示例；歌单摘要样本从 20 首降到 5 首，控制提示词长度。
+- **页面引导**：顶部 3 步操作说明 + 「使用说明」弹窗（支持操作、限制、常见错误、隐私）；展示可操作歌单名与数量、支持查看全部/刷新；无普通本地歌单时明确提示。
+- **操作反馈**：新增「填入示例」「清空」；生成预览后自动滚动到结果并提示；解析/校验失败展示原因、修复建议和重新复制规则按钮。
+- **测试**：解析器兼容测试 + 空歌单/使用说明组件测试；DSL 相关测试共 18 项通过；已随 v0.5.2 发布。
+
+### 15.6 功能扩展与健壮性（2026-12-20，已随 v0.5.2 发布）
+
+- **新操作**：create / delete / append / remove_songs / extract / reverse / shuffle；支持按顺序组合，delete 与 remove_songs 可在预览中查看并在执行后撤销；extract 无匹配歌曲时报错而非创建空歌单。
+- **筛选器 where**：title_contains / artist_contains / album_contains、title_equals / artist_equals / album_equals、source_tag、source_tag_prefix、min_duration / max_duration（AND 语义，remove_songs 必填，其他可选）。
+- **输入与结构限制**：原始输入 ≤ 256 KB；JSON 嵌套 ≤ 32 层；单次 ops ≤ 20；merge/append 来源 ≤ 20 且不可重复；limit 1..50000；新歌单/追加后歌单 ≤ 50000 首；歌单名 1..200 字符且拒绝控制字符；intent ≤ 500 字符；description ≤ 500 字符。
+- **解析健壮性**：JSON 提取最多尝试 64 个对象起点；平衡扫描在超深嵌套时提前停止；版本支持 1.0；未知字段忽略但未知 op、缺失/非法必填字段仍报错；append/extract 的 where 至少一个条件，min_duration 不得大于 max_duration。
+- **引擎/服务**：重复来源、自追加、删除受保护歌单、空提取、目标重名、超限来源/歌曲数量均返回明确错误；删除歌单写入 deletes 并通过 applyEditBatch 原子提交，撤销恢复被删除歌单。
+- **提示词/界面**：网页 AI 规则与使用说明同步 11 种 op、筛选字段和限制；歌单摘要新增 sourceTags 供来源筛选；页面预览卡支持删除歌单展示。
+- **复查修复**：`sourceTag` 为空按 `kugou` 归一，与摘要 `sourceTags` 及筛选器一致；op 名称兼容大小写/首尾空格；引擎直接调用时拒绝空 `where`、空来源和非法 `limit`；畸形输入只返回错误、不抛异常；删除撤销恢复原歌单与曲目。
+- **验证**：29 项 DSL 相关测试通过；静态分析无问题；已随 v0.5.2 发布。
+
+### 15.7 全链路日志埋点（2026-12-20，已随 v0.5.2 发布）
+
+- **统一入口**：新增 `xy_instruction_telemetry.dart`，事件前缀 `playlist.instruction.*`，默认写入 `XyEvent`（进入现有诊断上报队列），测试可注入内存 sink；埋点异常全部静默。
+- **解析器**：parse.begin / parse.end（ok、ms、len、ops、errs、错误 paths）。
+- **引擎**：plan.begin / op（idx、op、ok、ms、错误 path/err 类型）/ plan.end（changes、creates、updates、renames、deletes、added、removed、reorders、warnings、errs、paths）。
+- **服务层**：preview.begin/end/fail、snapshot、prompt.build、context.build、playlists.load、apply.begin/end/fail（stage=validate/repo/post_snapshot）、undo.begin/end/fail；保留并增强原有 `playlist.instruction.apply` / `.undo` 成功事件（ms、ok、updated/deleted 计数）。
+- **页面动作**：page_open / page_close（停留 ms）、copy_prompt、paste、preview、apply、undo、fill_example、open_guide、open_playlists、refresh_playlists、clear_input；覆盖成功、空输入、无歌单、冲突、异常与加载失败分支。
+- **隐私边界（R-5）**：只记录计数、耗时、长度、op 名称、错误路径、错误类型、ok/reason；不记录原始 JSON、剪贴板文本、歌单名、歌曲/歌手/专辑、账号或提示词全文；错误消息不进入日志。
+- **验证**：新增解析器/服务全链路埋点与隐私脱敏测试、页面动作断言；DSL 相关 32 项测试通过，静态分析无问题，debug APK 构建成功。
+
 ## 16. 线上日志审计修复（2026-12-20，服务端已生效，客户端已随 v0.5.1 发布）
 
 - **诊断上报隐私**：客户端账号头只发送类别 `guest`/`member`/`unknown`；服务端 `xy-logs` 写入 meta 前再次归一化，历史 729 份 meta 已清理，剩余原始 `kg:<uid>` 为 0（R-5）。
@@ -734,6 +763,11 @@ void _showLoginRequiredDialog() {
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.16 | 2026-12-20 | v0.5.2 发布同步：产品版本对齐 v0.5.2；§15.5-15.7 DSL 可用性/功能扩展/全链路埋点随版本发布 |
+| v0.5.15 | 2026-12-20 | 新增 §15.7 DSL 全链路日志埋点：解析/计划/逐操作/预览/执行/撤销/提示词/页面动作，隐私脱敏与 32 项测试 |
+| v0.5.14 | 2026-12-20 | DSL 复查修复：sourceTag 归一、op 大小写、引擎直接调用边界、畸形输入不抛异常；测试 29 项 |
+| v0.5.13 | 2026-12-20 | 新增 §15.6 DSL 功能扩展与健壮性：11 种操作、where 筛选器、输入/深度/数量上限与删除撤销 |
+| v0.5.12 | 2026-12-20 | 新增 §15.5 AI 指令 DSL 可用性修复：解析兼容、页面引导、自动滚动与示例/错误提示 |
 | v0.5.11 | 2026-12-20 | v0.5.1 发布同步：产品版本对齐 v0.5.1；§16 日志审计/隐私/QQ 源修复随版本发布 |
 | v0.5.10 | 2026-12-20 | QQ 原生源增加智能框搜索回退（musicu 2001 时）并补 3 项单测 |
 | v0.5.9 | 2026-12-20 | 新增 §16 线上日志审计修复：账号脱敏、保留/容量策略、鉴权与 SSH 加固、客户端超时/退避/预热默认源 |
