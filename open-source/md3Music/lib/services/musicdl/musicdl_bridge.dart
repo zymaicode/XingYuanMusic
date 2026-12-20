@@ -528,8 +528,9 @@ class MusicDlBridge {
           });
         }
       }
+      // [XY] v0.5.1：远程搜索 90s 过长；当前服务实测约 1s，压到 20s 让回退更快。
       final searchTimeout = engine.id == 'remote'
-          ? const Duration(seconds: 90)
+          ? const Duration(seconds: 20)
           : const Duration(seconds: 16);
       List<String>? nativeSources;
       if (engine.id == 'native_dart') {

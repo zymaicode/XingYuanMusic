@@ -2555,6 +2555,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       XyEvent.log('startup.restore', {
         'ms': restoreSw.elapsedMilliseconds,
         'ok': result.succeeded,
+        'reason': result.succeeded ? 'restored' : 'resolve_failed',
         'queue': _playlist.length,
         'index': _currentIndex,
         'prefetch': prefetchCount,
@@ -2572,6 +2573,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       XyEvent.log('startup.restore', {
         'ms': restoreSw.elapsedMilliseconds,
         'ok': false,
+        'reason': 'exception',
         'err': e.runtimeType.toString(),
       });
     }

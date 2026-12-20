@@ -2391,6 +2391,11 @@ class KugouProvider extends ChangeNotifier {
     if (!autoReceive) {
       return;
     }
+    final backoffUntil =
+        await settingsRepo.getAutoReceiveVipBackoffUntil();
+    if (backoffUntil != null && DateTime.now().isBefore(backoffUntil)) {
+      return;
+    }
 
     try {
       int timestamp;
@@ -2415,11 +2420,18 @@ class KugouProvider extends ChangeNotifier {
       // 1. 领取畅听VIP
       try {
         final autoClaim = await _apiClient.claimDayVip(receiveDay);
+        if (autoClaim == null) {
+          // [XY] v0.5.1：领取接口持续 502 时退避 24 小时，避免每次登录刷失败日志。
+          await settingsRepo.setAutoReceiveVipBackoffUntil(
+            DateTime.now().add(const Duration(hours: 24)),
+          );
+          return;
+        }
+        await settingsRepo.setAutoReceiveVipBackoffUntil(null);
         final claimOk =
-            autoClaim != null &&
-            (autoClaim['status'] == 1 || autoClaim['error_code'] == 0);
+            autoClaim['status'] == 1 || autoClaim['error_code'] == 0;
         // 131001 = 今日已领取，也视为成功
-        final alreadyClaimed = autoClaim?['error_code'] == 131001;
+        final alreadyClaimed = autoClaim['error_code'] == 131001;
         // 自动签到是**静默**链路，必须留痕：此前这条链路完全无日志，用户报
         // 「没有自动签到」时只能靠猜（本次 issue 就是靠裸 502 反推出来的）。
         debugPrint('[SIGN_IN][auto] claim: $autoClaim');
@@ -2428,6 +2440,9 @@ class KugouProvider extends ChangeNotifier {
           return;
         }
       } catch (_) {
+        await settingsRepo.setAutoReceiveVipBackoffUntil(
+          DateTime.now().add(const Duration(hours: 24)),
+        );
         return;
       }
 

@@ -63,6 +63,10 @@ class LuolinSourceBootstrap {
     // `helloworld` 是上游已废弃的脚本，冷启动探活必然 8s 超时（实测
     // `TimeoutException after 0:00:07.997`）—— 它是**死**的，不是**差**的。
     'builtin:helloworld',
+    // [XY] v0.5.1：诊断日志实证 sixyin 预热 StateError、flower 预热超时；
+    // 默认禁用减少冷启动等待，用户仍可在音源管理页手动开启。
+    'builtin:sixyin',
+    'builtin:flower',
   ];
 
   /// [XY] v0.1.1：统一的「禁用源」解析入口。

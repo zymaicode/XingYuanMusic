@@ -112,6 +112,8 @@ class SettingsRepository {
   static const String _keyAutoPlay = 'settings_auto_play';
   static const String _keyShowLyrics = 'settings_show_lyrics';
   static const String _keyAutoReceiveVip = 'settings_auto_receive_vip';
+  static const String _keyAutoReceiveVipBackoffUntil =
+      'settings_auto_receive_vip_backoff_until';
   static const String _keyUiScale = 'settings_ui_scale';
   // Pad 端网格页面列数偏好
   static const String _keyGridColumns = 'grid_columns';
@@ -700,6 +702,26 @@ class SettingsRepository {
   Future<void> setAutoReceiveVip(bool autoReceive) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyAutoReceiveVip, autoReceive);
+  }
+
+  /// 自动领取 VIP 失败后的临时退避截止时间，避免每次启动/登录都请求 502 接口。
+  Future<DateTime?> getAutoReceiveVipBackoffUntil() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyAutoReceiveVipBackoffUntil);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toLocal();
+  }
+
+  Future<void> setAutoReceiveVipBackoffUntil(DateTime? until) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (until == null) {
+      await prefs.remove(_keyAutoReceiveVipBackoffUntil);
+    } else {
+      await prefs.setString(
+        _keyAutoReceiveVipBackoffUntil,
+        until.toUtc().toIso8601String(),
+      );
+    }
   }
 
   /// MV 画中画：按 Home 自动进入画中画是否开启（默认关闭）。

@@ -13,15 +13,16 @@ import 'musicdl_source.dart';
 /// 并按返回 kbps / 文件后缀标注真实音质。
 class QQSource implements MusicDlSource {
   QQSource({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 8),
-                sendTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 12),
-                validateStatus: (_) => true,
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 8),
+              sendTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 12),
+              validateStatus: (_) => true,
+            ),
+          );
 
   static const String _ua =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -40,10 +41,10 @@ class QQSource implements MusicDlSource {
   String get platform => 'qq';
 
   Map<String, String> get _headers => const <String, String>{
-        'User-Agent': _ua,
-        'Referer': 'https://y.qq.com/',
-        'Origin': 'https://y.qq.com/',
-      };
+    'User-Agent': _ua,
+    'Referer': 'https://y.qq.com/',
+    'Origin': 'https://y.qq.com/',
+  };
 
   String _randomSearchId() {
     final a = (_random.nextInt(20) + 1) * 18014398509481984;
@@ -55,14 +56,86 @@ class QQSource implements MusicDlSource {
 
   @override
   Future<List<MusicDlTrack>> search(String keyword, {int limit = 10}) async {
-    for (var attempt = 0; attempt < 2; attempt++) {
+    try {
       final out = await _searchOnce(keyword, limit: limit);
       if (out.isNotEmpty) return out;
+    } catch (_) {}
+    // [XY] v0.5.1：QQ musicu 搜索常返回 module code 2001（空结果）。
+    // 回退到 QQ 智能框公开搜索接口，至少返回带 songmid 的候选供取链。
+    final fallback = await _searchSmartbox(keyword, limit: limit);
+    if (fallback.isNotEmpty) return fallback;
+    try {
+      return await _searchOnce(keyword, limit: limit);
+    } catch (_) {
+      return <MusicDlTrack>[];
     }
-    return <MusicDlTrack>[];
   }
 
-  Future<List<MusicDlTrack>> _searchOnce(String keyword, {required int limit}) async {
+  Future<List<MusicDlTrack>> _searchSmartbox(
+    String keyword, {
+    required int limit,
+  }) async {
+    final sw = Stopwatch()..start();
+    try {
+      final resp = await _dio.get<dynamic>(
+        'https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg',
+        queryParameters: <String, dynamic>{'key': keyword, 'format': 'json'},
+        options: Options(headers: _headers),
+      );
+      if (resp.statusCode != 200) {
+        XyEvent.log('musicdl.qq.fallback', <String, dynamic>{
+          'ok': false,
+          'stage': 'http_${resp.statusCode}',
+          'ms': sw.elapsedMilliseconds,
+        });
+        return <MusicDlTrack>[];
+      }
+      final root = _asMap(_decode(resp.data));
+      final data = _asMap(root['data']);
+      final song = _asMap(data['song']);
+      final items = _asList(song['itemlist']);
+      final out = <MusicDlTrack>[];
+      final seen = <String>{};
+      for (final raw in items) {
+        final item = _asMap(raw);
+        final mid = _asString(item['mid'] ?? item['id']);
+        final title = _asString(item['name'] ?? item['title']);
+        if (mid.isEmpty || title.isEmpty || !seen.add(mid)) continue;
+        out.add(
+          MusicDlTrack(
+            source: sourceId,
+            platform: platform,
+            identifier: mid,
+            title: title,
+            artist: _artists(item['singer'] ?? item['singerName']),
+            album: null,
+            durationSec: 0,
+            coverUrl: null,
+            raw: const <String, dynamic>{'provider': 'qq_smartbox'},
+          ),
+        );
+        if (out.length >= limit) break;
+      }
+      XyEvent.log('musicdl.qq.fallback', <String, dynamic>{
+        'ok': out.isNotEmpty,
+        'n': out.length,
+        'ms': sw.elapsedMilliseconds,
+      });
+      return out;
+    } catch (e) {
+      XyEvent.log('musicdl.qq.fallback', <String, dynamic>{
+        'ok': false,
+        'err': e.runtimeType.toString(),
+        'ms': sw.elapsedMilliseconds,
+      });
+      return <MusicDlTrack>[];
+    }
+  }
+
+  Future<List<MusicDlTrack>> _searchOnce(
+    String keyword, {
+    required int limit,
+  }) async {
     final payload = <String, dynamic>{
       'comm': <String, dynamic>{
         'cv': 13020508,
@@ -107,7 +180,9 @@ class QQSource implements MusicDlSource {
     for (final raw in items) {
       final item = _asMap(raw);
       final mid = _asString(item['mid'] ?? item['songmid']);
-      final title = _asString(item['name'] ?? item['title'] ?? item['songname']);
+      final title = _asString(
+        item['name'] ?? item['title'] ?? item['songname'],
+      );
       if (mid.isEmpty || title.isEmpty) continue;
       final album = _asMap(item['album']);
       final coverMid = _asString(album['mid'] ?? item['albummid']);
@@ -118,7 +193,9 @@ class QQSource implements MusicDlSource {
           identifier: mid,
           title: title,
           artist: _artists(item['singer'] ?? item['singerlist']),
-          album: _asString(album['name'] ?? album['title'] ?? item['albumname']),
+          album: _asString(
+            album['name'] ?? album['title'] ?? item['albumname'],
+          ),
           durationSec: _intValue(item['interval'] ?? item['duration']),
           coverUrl: coverMid.isEmpty
               ? null
@@ -147,7 +224,12 @@ class QQSource implements MusicDlSource {
           options: Options(headers: <String, dynamic>{'User-Agent': _ua}),
         );
         if (resp.statusCode != 200) {
-          _logFail(quality, q, 'http_${resp.statusCode}', sw.elapsedMilliseconds);
+          _logFail(
+            quality,
+            q,
+            'http_${resp.statusCode}',
+            sw.elapsedMilliseconds,
+          );
           continue;
         }
         final root = _asMap(_decode(resp.data));
@@ -201,7 +283,11 @@ class QQSource implements MusicDlSource {
 
   List<int> _qualityOrder(String quality) {
     final q = quality.toLowerCase();
-    if (q.isEmpty || q.contains('auto') || q.contains('flac') || q.contains('high') || q.contains('viper')) {
+    if (q.isEmpty ||
+        q.contains('auto') ||
+        q.contains('flac') ||
+        q.contains('high') ||
+        q.contains('viper')) {
       return const <int>[10, 8, 4];
     }
     if (q.contains('320')) return const <int>[8, 4];
@@ -281,7 +367,9 @@ class QQSource implements MusicDlSource {
     return <String, dynamic>{};
   }
 
-  List<dynamic> _asList(dynamic value) => value is List ? value : const <dynamic>[];
+  List<dynamic> _asList(dynamic value) =>
+      value is List ? value : const <dynamic>[];
 
-  String _asString(dynamic value) => value == null ? '' : value.toString().trim();
+  String _asString(dynamic value) =>
+      value == null ? '' : value.toString().trim();
 }

@@ -22,7 +22,7 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
               BaseOptions(
                 connectTimeout: const Duration(seconds: 8),
                 sendTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 95),
+                receiveTimeout: const Duration(seconds: 35),
                 validateStatus: (_) => true,
               ),
             );
@@ -58,6 +58,7 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
     } catch (e) {
       XyEvent.log('musicdl.remote.sources', {
         'ok': false,
+        'stage': _errorStage(e),
         'err': e.runtimeType.toString(),
       });
     }
@@ -87,6 +88,7 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
           'ok': false,
           'ms': sw.elapsedMilliseconds,
           'stage': 'http_${resp.statusCode}',
+          'status': resp.statusCode,
         });
         return <MusicDlTrack>[];
       }
@@ -111,6 +113,7 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
     } catch (e) {
       XyEvent.log('musicdl.remote.search', {
         'ok': false,
+        'stage': _errorStage(e),
         'err': e.runtimeType.toString(),
         'ms': sw.elapsedMilliseconds,
       });
@@ -141,6 +144,7 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
           'plat': track.platform,
           'ms': sw.elapsedMilliseconds,
           'stage': 'http_${resp.statusCode}',
+          'status': resp.statusCode,
         });
         return null;
       }
@@ -172,6 +176,7 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
         'ok': false,
         'src': track.source,
         'plat': track.platform,
+        'stage': _errorStage(e),
         'err': e.runtimeType.toString(),
         'ms': sw.elapsedMilliseconds,
       });
@@ -225,6 +230,7 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
     } catch (e) {
       XyEvent.log('musicdl.remote.resolve_song', {
         'ok': false,
+        'stage': _errorStage(e),
         'err': e.runtimeType.toString(),
         'ms': sw.elapsedMilliseconds,
       });
@@ -234,6 +240,15 @@ class RemoteMusicDlEngine implements MusicDlEngine, MusicDlMetadataResolver {
 
   @override
   Future<void> dispose() async {}
+
+  static String _errorStage(Object error) {
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      if (status != null) return 'http_$status';
+      return error.type.name;
+    }
+    return 'exception';
+  }
 
   Map<String, dynamic> _asMap(dynamic value) {
     if (value is Map) {

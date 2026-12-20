@@ -42,14 +42,25 @@ class DiagnosticReporter {
   static const String _token = 'lIUanggJetfrdgh7T9MGrIvkpJ9poa3';
 
   /// 攒够这么多字节就上报。
-  /// [XY] v0.3.0：64KB → 3KB，问题反馈后更快上传日志。
-  static const int flushThresholdBytes = 3 * 1024;
+  /// [XY] v0.5.1：3KB → 16KB，减少服务端小文件数量；
+  /// 周期性兜底改为 15 分钟一次，避免低活跃会话产生大量碎片文件。
+  static const int flushThresholdBytes = 16 * 1024;
+  static const int periodicFlushMinutes = 15;
 
   /// 单次上报最多带这么多字节（服务器上限 2MB，留余量）。
   static const int maxChunkBytes = 512 * 1024;
 
   /// 本地文件保留天数（超过且已发完则删）。
   static const int keepDays = 7;
+
+  /// [XY] v0.5.1：账号只上报类别，不上报原始 `kg:<userid>`。
+  /// 服务端仍会对旧版本上报做二次脱敏。
+  static String diagnosticAccountLabel(String? rawAccount) {
+    final value = (rawAccount ?? '').trim();
+    if (value == 'local:guest' || value == 'guest') return 'guest';
+    if (value.startsWith('kg:') || value == 'member') return 'member';
+    return 'unknown';
+  }
 
   static const String _enabledKey = 'xy_diag_upload_enabled';
   static const String _offsetPrefix = 'xy_diag_offset_';
@@ -104,7 +115,7 @@ class DiagnosticReporter {
   /// 启动周期检查：每 5 分钟看一次有没有攒够的数据。
   void startPeriodic() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(minutes: 5), (_) {
+    _timer = Timer.periodic(const Duration(minutes: periodicFlushMinutes), (_) {
       // ignore: discarded_futures
       maybeUpload();
     });
@@ -189,10 +200,10 @@ class DiagnosticReporter {
     final prefs = await SharedPreferences.getInstance();
     final device = await deviceId();
     // [XY] v0.1.57：补全上传身份标识。
-    // · 账号：kg:<userid> / local:guest（由 main 装配，与本地数据隔离同源）
+    // · 账号类别：guest / member（不再上传原始 kg:<userid>，遵循 R-5）
     // · 设备稳定标识：Android ID（同签名/同用户下跨重装稳定）；取不到回退安装 ID
     // · 机型/系统：用于识别具体手机
-    final account = accountIdResolver?.call() ?? 'local:guest';
+    final accountLabel = diagnosticAccountLabel(accountIdResolver?.call());
     String deviceStable = device;
     String deviceModel = Platform.operatingSystem;
     String osVersion = Platform.operatingSystemVersion;
@@ -246,10 +257,10 @@ class DiagnosticReporter {
             headers: <String, Object?>{
               'X-Xy-Token': _token,
               // [XY] v0.1.57：完整上传标识。
-              // 安装 ID（稳定但随清数据变化）+ Android ID（跨重装稳定）+ 账号。
+              // 安装 ID（稳定但随清数据变化）+ Android ID（跨重装稳定）+ 账号类别。
               'X-Xy-Device': device,
               'X-Xy-Device-Stable': deviceStable,
-              'X-Xy-Account': account,
+              'X-Xy-Account': accountLabel,
               'X-Xy-Version': _appVersion,
               'X-Xy-Build': _appBuild,
               'X-Xy-Platform': Platform.operatingSystem,
