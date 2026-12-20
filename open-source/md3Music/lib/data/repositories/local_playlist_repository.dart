@@ -10,11 +10,13 @@
 
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/services/xy_event.dart';
 import '../models/playlist.dart';
+import '../models/playlist_edit_snapshot.dart';
 import 'favorites_repository.dart';
 import '../models/song.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
@@ -141,8 +143,16 @@ class LocalPlaylistRepository {
 
   Future<Playlist> _create(String name, {String? description}) async {
     final list = await _fullList();
+    // [XY] 同一毫秒内批量/脚本连续创建时保证 id 唯一，避免后建歌单覆盖前一张。
+    final baseId = 'local:${DateTime.now().microsecondsSinceEpoch}';
+    var id = baseId;
+    var suffix = 1;
+    while (list.any((p) => p.id == id)) {
+      id = '$baseId:$suffix';
+      suffix++;
+    }
     final p = Playlist(
-      id: 'local:${DateTime.now().microsecondsSinceEpoch}',
+      id: id,
       name: name, description: description, songCount: 0,
       songs: const <Song>[], isLocal: true,
       sort: list.length,
@@ -471,5 +481,105 @@ class LocalPlaylistRepository {
       if (r.songs.length < pageSize) break;
     }
     return out;
+  }
+
+  // ===== [XY] AI 指令编辑：快照与原子批量提交 =====
+
+  static bool _editableForInstruction(Playlist p) =>
+      p.id != sysFavoriteId &&
+      (p.ownerAccount == Playlist.guestAccount ||
+          p.ownerAccount == currentAccount);
+
+  static String _instructionFingerprint(List<Playlist> visible) {
+    final sorted = List<Playlist>.from(visible)
+      ..sort((a, b) => a.id.compareTo(b.id));
+    final canonical = sorted.map((p) => p.toJson()).toList(growable: false);
+    return sha256.convert(utf8.encode(jsonEncode(canonical))).toString();
+  }
+
+  /// 捕获当前账号可编辑的歌单快照；虚拟「我喜欢」不暴露给指令引擎。
+  Future<PlaylistEditSnapshot> captureEditSnapshot() async {
+    final all = await _fullList();
+    final visible = all.where(_editableForInstruction).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    return PlaylistEditSnapshot(
+      fingerprint: _instructionFingerprint(visible),
+      playlists: List<Playlist>.unmodifiable(visible),
+      currentAccount: currentAccount,
+      protectedIds: const <String>{sysFavoriteId},
+    );
+  }
+
+  /// 一次性提交指令产生的歌单新增/更新/删除。
+  ///
+  /// - 写前重新校验可见歌单 fingerprint，冲突则拒绝；
+  /// - 保护其他账号、虚拟歌单，避免指令越权修改；
+  /// - 单次更新 _cache 与持久化，落盘失败恢复原缓存。
+  Future<void> applyEditBatch({
+    required String expectedFingerprint,
+    required List<Playlist> upserts,
+    List<String> deletes = const <String>[],
+  }) async {
+    final all = await _fullList();
+    final visibleBefore = all.where(_editableForInstruction).toList();
+    if (_instructionFingerprint(visibleBefore) != expectedFingerprint) {
+      throw const PlaylistEditConflictException();
+    }
+    final seenUpsertIds = <String>{};
+    for (final p in upserts) {
+      if (p.id.isEmpty) {
+        throw const PlaylistEditValidationException('歌单缺少 id');
+      }
+      if (p.id == sysFavoriteId) {
+        throw const PlaylistEditValidationException('不能修改「我喜欢」虚拟歌单');
+      }
+      if (!seenUpsertIds.add(p.id)) {
+        throw const PlaylistEditValidationException('批量提交包含重复歌单 id');
+      }
+    }
+    final deleteSet = deletes.toSet();
+    if (deleteSet.contains(sysFavoriteId)) {
+      throw const PlaylistEditValidationException('不能删除「我喜欢」虚拟歌单');
+    }
+
+    final allById = <String, Playlist>{for (final p in all) p.id: p};
+    for (final p in upserts) {
+      final old = allById[p.id];
+      if (old != null && !_editableForInstruction(old)) {
+        throw const PlaylistEditValidationException('不能修改其他账号或受保护歌单');
+      }
+      if (old == null &&
+          !(p.id.startsWith('local:') &&
+              (p.ownerAccount == currentAccount ||
+                  p.ownerAccount == Playlist.guestAccount))) {
+        throw const PlaylistEditValidationException('新歌单必须是当前账号的本地歌单');
+      }
+    }
+    for (final id in deleteSet) {
+      final old = allById[id];
+      if (old == null) continue;
+      if (!_editableForInstruction(old)) {
+        throw const PlaylistEditValidationException('不能删除其他账号或受保护歌单');
+      }
+    }
+
+    final pending = <String, Playlist>{for (final p in upserts) p.id: p};
+    final next = <Playlist>[];
+    for (final p in all) {
+      if (deleteSet.contains(p.id)) continue;
+      next.add(pending.remove(p.id) ?? p);
+    }
+    final appended = pending.values.toList()
+      ..sort((a, b) => a.sort.compareTo(b.sort));
+    next.addAll(appended);
+
+    final previousCache = _cache;
+    _cache = next;
+    try {
+      await _persist();
+    } catch (_) {
+      _cache = previousCache;
+      rethrow;
+    }
   }
 }

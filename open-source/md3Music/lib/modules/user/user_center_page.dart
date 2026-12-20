@@ -36,7 +36,7 @@ import 'music_preference_page.dart';
 import 'play_history_page.dart';
 import 'profile_edit_page.dart';
 import 'purchased_page.dart';
-import 'sign_in_calendar_page.dart';
+import 'playlist_instruction_page.dart';
 import 'vip_status.dart';
 
 class UserCenterPage extends StatefulWidget {
@@ -1152,9 +1152,9 @@ class _UserCenterPageState extends State<UserCenterPage> {
     }
   }
 
-  /// 会员卡片：左侧签到日历入口 + 右侧两种会员紧凑排布。
+  /// 会员卡片：左侧 AI 指令入口 + 右侧两种会员紧凑排布。
   ///
-  /// 日历本体已移到 [SignInCalendarPage]（原来直接挂在本页底部）。
+  /// [PlaylistInstructionPage] 是独立本地指令页，不依赖 MCP 服务。
   Widget _buildVipCard(ColorScheme cs, TextTheme tt, KugouProvider kugou) {
     final vip = kugou.vipInfo;
     final busiList = vip?.busiVipList;
@@ -1169,9 +1169,8 @@ class _UserCenterPageState extends State<UserCenterPage> {
           color: cs.surfaceContainer,
         ),
         clipBehavior: Clip.antiAlias,
-        // 不再用整卡一层 InkWell：原来点「畅听会员 / 概念会员」两行也会
-        // 打开签到日历页——两行长得像独立入口却没有各自的点击目标。
-        // 现在三行各自可点（签到→日历、畅听/概念→会员详情），卡片只做容器。
+        // 三行各有独立点击目标：AI 指令 → 本地指令页；畅听/概念会员 → 会员详情。
+        // 卡片只做容器，不再用整卡一层 InkWell。
         child: Material(
           color: Colors.transparent,
           child: Padding(
@@ -1181,7 +1180,7 @@ class _UserCenterPageState extends State<UserCenterPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildCalendarEntry(cs, tt),
+                  _buildInstructionEntry(cs, tt),
                   const Gap(AppSpacing.md),
                   Expanded(
                     child: Column(
@@ -1218,9 +1217,8 @@ class _UserCenterPageState extends State<UserCenterPage> {
     );
   }
 
-  /// 签到日历入口：自己接管点击（此前靠整张会员卡的 InkWell 兜底，
-  /// 导致会员两行也被一起带进签到页）。现在它是独立可点目标。
-  Widget _buildCalendarEntry(ColorScheme cs, TextTheme tt) {
+  /// AI 指令入口：替换上游无用的签到日历入口，打开独立本地 DSL 页面。
+  Widget _buildInstructionEntry(ColorScheme cs, TextTheme tt) {
     return Container(
       width: 76,
       decoration: BoxDecoration(
@@ -1234,14 +1232,18 @@ class _UserCenterPageState extends State<UserCenterPage> {
           onTap: () => Navigator.of(
             context,
             rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const SignInCalendarPage())),
+          ).push(
+            MaterialPageRoute(
+              builder: (_) => const PlaylistInstructionPage(),
+            ),
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.event_available, color: cs.primary),
+              Icon(Icons.auto_awesome, color: cs.primary),
               const Gap(AppSpacing.xs),
               Text(
-                '签到日历',
+                'AI 指令',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: tt.labelMedium?.copyWith(

@@ -1,10 +1,10 @@
 # CLAUDE.md — XY Music（星缘音乐）项目总纲
 
-> 文档版本 v1.18.0 ｜ 更新 2026-12-19
+> 文档版本 v1.21.0 ｜ 更新 2026-12-20
 >
 > 本文件是项目最高指示。任何 AI / Agent / 开发者进入项目前先读本文件，再按需读其余四项文档（AGENT / PRD / TRD / ARD）。
 >
-> **当前版本 v0.1.0 已于 2026-12-10 公开发布**（GitHub Release，正式签名）。
+> **当前版本 v0.5.0 已于 2026-12-20 公开发布**（GitHub Release，正式签名）。
 
 ## 1. 项目名与定位
 
@@ -14,7 +14,7 @@
 | 英文名 | **XY Music** |
 | 仓库 | `zymaicode/XingYuanMusic`（**PUBLIC**） |
 | 版本起点 | v0.0.1 |
-| 当前版本 | **v0.1.0**（2026-12-10 发布） |
+| 当前版本 | **v0.5.0**（2026-12-20 发布） |
 | 分发 | GitHub Release + 应用内更新检查（无自建后端） |
 
 **一句话定位**：以**落雪音源为内核**、**酷狗概念版为外壳**的双端音乐平台，自研**音源治理层**保证播放成功率。
@@ -168,7 +168,7 @@
 
 ## 12. 当前状态
 
-详见 [ARD.md](ARD.md)。当前阶段：**v0.3.5 已公开发布（2026-12-18）**；musicdl 补充音源按 B+C 双路在 `feature/musicdl-abc` 实验分支推进，默认 `native_dart`（B 路），可用 `MUSICDL_ENGINE=disabled` 回滚；A 本地 Python 已删除。
+详见 [ARD.md](ARD.md)。当前阶段：**v0.5.0 已公开发布（2026-12-20）**；musicdl 补充音源（云渡）B+C 双路已合入主线并发布（默认 `native_dart`，`MUSICDL_ENGINE=disabled` 可回滚；A 本地 Python 已删除）。曲目归一与指纹验证模块已实现但**按决策后置**，暂不接入搜索、播放与候选池；分布式指纹采集计划同步后置。
 
 | 项 | 状态 |
 | --- | --- |
@@ -180,7 +180,9 @@
 | musicdl 补充音源（B+C） | ✅ 对外名 **云渡音源**；主页面 **洛林音源** 统一展示落雪 + 云渡的合计与统一口径，二级页落雪/云渡及各自治理分离；歌曲标签 `lxkg/lxkw/lxwy`、`ydkg/ydkw/ydwy` 等；B 路默认 `native_dart` 已注册 7 个国内源（咪咕/5sing/网易云/酷我/酷狗/QQ/汽水；千千为未注册草稿，汽水仅返回整曲），单源搜索超时 8 秒、汽水 H5 详情缓存 8 分钟；C 路默认 `KuwoDirect,SodaDirect`，直连源搜索并行、`/resolve_song` 按源顺序回退，KuwoDirect 热路径约 2.5–3.5 秒；云渡音源页已按落雪源页结构重做（健康度仪表、总开关、逐源启停/排序/一键检测、治理入口）；搜索页歌曲结果新增落雪源/云渡源并列分段，云渡搜索并发返回并独立展示；云渡搜索结果按标题/歌手/版本/时长全局排序去重，点播直连原曲目；歌词按原平台/酷狗候选版本时长匹配，评论按原平台映射并支持汽水/5sing 酷狗同曲回退；咪咕/5sing 歌词按原 musicdl 协议直取源歌词（lyricUrl / newget dynamicWords），咪咕真实时长从 listen-url 响应回填，修复歌词时间轴漂移 |
 | 首页发现页 | ⚠️ 仍走酷狗公开接口（已接受的产品现状，见 PRD §4） |
 | PC 端 / Android TV | ⏸ 未开始 |
-| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C 章节；CLAUDE / AGENT 同步到 v1.18.0 / v1.17.0 |
+| 曲目归一与指纹验证（方案 B） | ⏸ **已实现、后置接入**：独立模块 `lib/services/xy_identity/`（元数据归一 + 声学指纹验证），52 项单测通过、行覆盖率 98.1%、Android 真机 WAV 解码冒烟通过；按决策**暂不接入搜索/播放/候选池**。分布式曲库指纹采集计划同步后置；需要 opt-in、去标识、异步批量上报与服务端校验聚类，详见 [docs/plans/SONG-IDENTITY.md](docs/plans/SONG-IDENTITY.md) |
+| AI 指令 DSL（独立于 MCP） | ✅ **已发布（v0.5.0，2026-12-20）**：`lib/services/xy_instruction/` 独立本地 DSL；「我的」页原「签到日历」入口替换为「AI 指令」。流程：复制规则 + 歌单摘要 → 网页 AI 生成 JSON → 粘贴 → 严格校验 → dry-run diff → 确认后单次批量写本地 → 可撤销本次变更；支持 `merge` / `dedupe` / `rename` / `sort`；精确 `id + sourceTag` 去重，不依赖后置曲目归一与 MCP；15 项单测 + 1 项组件测试通过 |
+| 文档一致性 | PRD / TRD / ARD 已补 musicdl B+C、曲目归一后置方案与 AI 指令 DSL（FR-11 / TRD §15 / T-197）；CLAUDE / AGENT 同步到 v1.21.0 / v1.20.0 |
 
 ## 变更记录
 
@@ -188,6 +190,9 @@
 | --- | --- | --- |
 | v1.0.0 | 2026-12-02 | 项目建立；定名 XY Music / 星缘音乐；三层架构定稿 |
 | v1.2.0 | 2026-12-11 | **§5 账号策略重写**：从「登录置空」改为「账号即酷狗账号、歌单/收藏需登录、游客歌单自动并入」。v0.1.16 落地 |
+| v1.21.0 | 2026-12-20 | **v0.5.0 发版同步**：文档对齐当前已发布 v0.5.0；AI 指令 DSL 状态由「已实现未发布」更新为「已发布」 |
+| v1.20.0 | 2026-12-20 | 落地独立本地「AI 指令」DSL（F-024）：我的页替换签到日历入口；merge/dedupe/rename/sort + dry-run/确认/撤销；不依赖 MCP、不调用 LLM API；15 项单测 + 1 项组件测试通过（未发布） |
+| v1.19.0 | 2026-12-20 | 补记曲目归一与曲库指纹验证后置决策：方案 B 独立模块已实现并验证（52 单测 / 98.1% 覆盖率 / 真机 WAV 冒烟），暂不接入搜索、播放和候选池；分布式采集与指纹库建设后置 |
 | v1.18.0 | 2026-12-19 | 对照原 musicdl 修复云渡歌词漂移根因：咪咕搜索 duration 为空导致 Kugou 候选时长未知、选到短版本歌词；`MiguSource.raw` 保留 `lyricUrl`，`YunduLyricService` 按原项目协议直取咪咕/5sing 源歌词；`MusicDlResolveResult/XyResolveResult` 新增 `durationSec`，咪咕从 listen-url `data.song.duration` 回填真实时长到播放器 Song |
 | v1.17.0 | 2026-12-19 | 修复云渡实际播放四项问题：新增 `MusicDlRanker` 相关度排序与去重；`Song.yunduTrack` 直连点播；`YunduLyricService` + `LyricCandidateRanker` 按版本/时长匹配歌词；云渡评论按原始平台映射并补齐评论面板 song 上下文与汽水/5sing 回退 |
 | v1.16.0 | 2026-12-19 | 搜索页歌曲结果新增落雪源/云渡源并列分段：`SearchPage` 并发调用 `MusicDlBridge.search`，云渡结果独立存储、以 `yd:<source>:<platform>` 来源标签展示并可直接点播；落雪/云渡同级切换，覆盖加载、空结果与查询词切换防串词 |

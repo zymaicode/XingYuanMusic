@@ -36,12 +36,18 @@ class AutomixAnalysisPlugin : MethodChannel.MethodCallHandler {
         }
         val uri = call.argument<String>("uri")
         val windowMs = call.argument<Int>("windowMs") ?: DEFAULT_WINDOW_MS
+        // [XY] 曲目指纹验证需要携带 Referer/User-Agent 等请求头；旧调用不传则保持空表。
+        val headersArg = call.argument<Map<*, *>>("headers")
+        val headers = HashMap<String, String>()
+        headersArg?.forEach { (key, value) ->
+            if (key != null && value != null) headers[key.toString()] = value.toString()
+        }
         if (uri.isNullOrEmpty()) {
             result.error("BAD_ARGS", "uri is required", null)
             return
         }
         executor.execute {
-            val out = runCatching { decodeHead(uri, windowMs) }.getOrNull()
+            val out = runCatching { decodeHead(uri, windowMs, headers) }.getOrNull()
             mainHandler.post {
                 if (out == null) result.error("DECODE_FAILED", "decode failed: $uri", null)
                 else result.success(out)
@@ -49,10 +55,15 @@ class AutomixAnalysisPlugin : MethodChannel.MethodCallHandler {
         }
     }
 
-    private fun decodeHead(uri: String, windowMs: Int): Map<String, Any?>? {
+    private fun decodeHead(
+        uri: String,
+        windowMs: Int,
+        headers: Map<String, String>,
+    ): Map<String, Any?>? {
         val extractor = MediaExtractor()
         try {
-            extractor.setDataSource(uri, HashMap<String, String>())
+            // [XY] headers 为空时与原行为完全一致；非空时可解码带防盗链头的音源 URL。
+            extractor.setDataSource(uri, HashMap(headers))
         } catch (t: Throwable) {
             extractor.release()
             return null

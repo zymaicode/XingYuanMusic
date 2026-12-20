@@ -1,8 +1,8 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.5 ｜ 更新 2026-12-19 ｜ 对应已发布产品 **v0.1.0**
+> 版本 v0.5.8 ｜ 更新 2026-12-20 ｜ 对应已发布产品 **v0.5.0**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
-> 本版按 v0.1.0 的实际实现修订，与 v0.2.0 的差异见 §12。
+> 本版新增 §14 曲目归一与指纹验证（已实现、后置接入）；其余按 v0.1.0 之后实际实现持续修订。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
 
 ---
@@ -659,12 +659,72 @@ void _showLoginRequiredDialog() {
 - **云渡歌词/时长与原 musicdl 对齐（2026-12-19）**：对照参考 `musicdl/modules/sources/migu.py`、`fivesing.py`，原项目在播放解析阶段取源歌词（咪咕 `search.lyricUrl` 或 `listen/v1.0.data.lrcUrl` 下载 LRC；5sing `song/newget.data.dynamicWords`）并用 `listen-url.data.song.duration` 回填真实时长；本移植搜索阶段未保留咪咕 `lyricUrl`、咪咕搜索 `duration` 为空导致 `Song.duration=0`，酷狗候选匹配无法用时长筛选从而选中短版本歌词。修复：`MiguSource.raw` 保留 `lyricUrl`；`YunduLyricService.fetch` 按内联歌词 → 咪咕直取 → 5sing 直取 → 原平台 musicSdk → 酷狗候选顺序，并新增 `musicdl.lyric src=migu_direct/fivesing_direct` 埋点；`MusicDlResolveResult.durationSec` 与 `XyResolveResult.durationSec` 透传，`MiguSource.resolve` 从 listen 响应解析实际时长，`PlayerProvider` 两处播放成功分支回填 `Song.duration`。
 - **可逆性**：B/C 任一路均可独立删除；接入前快照为 `snapshot/pre-musicdl-20261218` / tag `pre-musicdl-20261218`。构建开关仅剩 `disabled|native_dart|remote`。
 
+## 14. 曲目归一与指纹验证（TRD-10，方案 B；已实现、后置接入）
+
+- **状态**：独立模块已实现并通过测试，**按用户决策暂不接入搜索、播放、歌词、评论或候选池**；正常使用链路不调用本模块，分布式曲库指纹采集计划同步后置。详细设计/阈值见 [docs/plans/SONG-IDENTITY.md](docs/plans/SONG-IDENTITY.md)。
+- **模块落点**：`open-source/md3Music/lib/services/xy_identity/`
+  - `xy_identity_models.dart`：`IdentityVerdict`（confirmedSameRecording / probableSameRecording / sameWorkDifferentVariant / sameWorkDifferentRecording / differentWork / insufficientEvidence）、证据、`SongIdentityInput`、`AudioFingerprint`、`PcmAudio`、`IdentityDecision`。
+  - `xy_song_normalizer.dart`：全角/大小写/标点归一；括号与尾部版本词解析；版本词表（Live/伴奏/Cover/DJ/Remix/加速/慢放/降调/Nightcore/钢琴/ acoustic/吉他/八音盒/Demo/Radio Edit/Extended/Remaster/女声/男声等）；歌手拆分与 feat 区分；ISRC 12 位与 MusicBrainz Recording UUID 校验。
+  - `xy_metadata_identity_engine.dart`：纯元数据判定，策略 `xy-id-meta-v1`；时长一致阈值 `Δ≤2000ms 且 Δ/max≤2%`、边缘阈值 `Δ≤4000ms 且 Δ/max≤4%`；2:04 vs 2:05 只到 `probableSameRecording`；版本冲突为不同版本；同 ISRC/MBID 为确认；时长/歌手/未知版本缺失进入 `insufficientEvidence`。
+  - `xy_audio_fingerprint.dart`：`xy-fp-v1`；PCM 重采样至 11025Hz，FFT 1024 / hop 512，32 个对数频带（80–3800Hz），帧内去均值+时间平滑，3×3 局部峰值，相邻峰对哈希；比对用时间差投票，初始阈值 minMatchedHashes=18 / minAlignedRatio=8% / maxOffset=±64 帧 / minOverlap=80 帧；阈值待真实曲库校准。
+  - `xy_recording_identity_verifier.dart` / `xy_fingerprint_provider.dart`：元数据 + 指纹总入口；`verifyWithAudio` 只在元数据为 probable/insufficient/sameWorkDifferentRecording 且两侧 URL 齐全时按需解码；版本冲突、权威 ID 已确认或作品不同不触发解码。
+  - `xy_pcm_head_decoder.dart`：复用 Android `automix_analysis` 通道的 `decodeHead`，新增可选 `headers`（Referer/User-Agent）；非 Android 或解码失败返回 null 并回退元数据结论；未新增 APK 依赖。
+  - `xy_song_identity_adapter.dart`：`Song` / `MusicDlTrack` → `SongIdentityInput` 字段搬运。
+- **测试证据（2026-12-20）**：`test/services/xy_identity/` 52 项单测全部通过，模块行覆盖率 98.1%（561/572）；`flutter analyze` No issues found；Android 真机 `integration_test/xy_identity_smoke_test.dart` 通过（MediaExtractor/MediaCodec 解码本地 WAV → 指纹匹配同录音变体成功、不同旋律失败、provider 端到端通过）。
+- **性能实测（Redmi M2104K10AC / 天玑 1200，debug 构建，40 秒 44.1kHz PCM）**：首次指纹提取 99ms、重复 68ms（1,754 哈希）、自匹配 15ms；本地 WAV 原生解码 501ms、RSS 增量约 7.7MiB；1,000 对元数据比较 198ms。接入前必须补指纹缓存、后台 isolate 与并发限制。
+- **后置的曲库指纹计划**：未来只能以 opt-in、去标识、本地去重、异步批量上报方式收集归一化元数据+紧凑指纹，服务端保存观测并做版本化校验/聚类/抽样复核；默认不采集，不关联账号/搜索词/URL/Token；数据量、阈值与误合并率达标且用户明确批准后才讨论候选池接入。
+- **可逆性**：模块均为新增文件，Android 原生改动仅新增可选 `headers` 参数并带 `[XY]` 标记；删除模块目录并还原该参数即回到原状。
+
 ---
+
+## 15. 网页 AI 指令 DSL（F-024，独立于 MCP）
+
+### 15.1 模块与文件
+
+| 文件 | 职责 |
+| --- | --- |
+| `lib/services/xy_instruction/xy_instruction_models.dart` | 指令、操作、解析结果、快照、计划、diff、撤销模型 |
+| `lib/services/xy_instruction/xy_instruction_parser.dart` | 从代码块/说明文字提取 JSON；严格 Schema 校验；未知字段/op 拒绝 |
+| `lib/services/xy_instruction/xy_instruction_engine.dart` | 纯函数操作引擎；当前支持 `merge`/`dedupe`/`rename`/`sort`；生成 dry-run diff |
+| `lib/services/xy_instruction/xy_instruction_prompt.dart` | 生成给网页 AI 的固定规则文档与只读歌单摘要（歌曲样本上限 20） |
+| `lib/services/xy_instruction/xy_instruction_service.dart` | 连接 parser/engine 与本地仓储：preview/apply/undo/prompt/context |
+| `lib/modules/user/playlist_instruction_page.dart` | 「我的」页独立入口页；复制、粘贴、预览、确认、撤销 |
+| `lib/data/models/playlist_edit_snapshot.dart` | 编辑快照、冲突异常、校验异常 |
+
+不依赖 `lib/modules/mcp/` 与任何网络/LLM API；后续 MCP 下批次接入时保持独立演进。
+
+### 15.2 指令协议 v1
+
+- 顶层固定字段：`version: 1`、`intent`（非空描述）、`ops`（非空，最多 20 条）；未知字段拒绝。
+- 歌单以名称引用；不存在或重名均整批报错，不猜测。
+- `merge`：`sources[]`、`target`（必须不存在）、`dedupe`（默认 true）；按来源顺序合并并保留完整 `Song` 对象；去重键为 `Song.id + sourceTag`。
+- `dedupe`：对已有歌单原地精确去重，保留首次出现顺序。
+- `rename`：重命名普通本地歌单；与其他歌单重名报错。
+- `sort`：按 `title/artist/album/duration` 与 `asc/desc` 稳定排序。
+- 虚拟「我喜欢」受保护；当前账号操作范围仅包含设备资产与当前账号本地歌单。
+
+### 15.3 执行与一致性
+
+- `LocalPlaylistRepository.captureEditSnapshot()`：捕获当前账号可编辑歌单，基于完整歌单 JSON 的 SHA-256 生成 fingerprint。
+- `XyInstructionEngine.plan()`：仅操作内存快照，生成 `XyInstructionPlan`（errors/warnings/changes/upserts）。
+- `LocalPlaylistRepository.applyEditBatch()`：写前对比 fingerprint；拒绝修改其他账号/虚拟歌单；upsert/delete 一次性替换缓存并单次持久化；持久化失败恢复原缓存。
+- `XyPlaylistInstructionService.apply()`：成功后记录本地埋点 `playlist.instruction.apply`（仅数量/批次），返回撤销信息；`undo()` 以 post-apply fingerprint 校验后删除新建歌单并恢复更新前歌单。
+- UI 在输入变更时清空旧预览；确认前重新校验快照；冲突时要求重新生成预览。
+
+### 15.4 验证
+
+- 单元/服务测试：`test/services/xy_instruction/`，15 项通过（解析、Schema、merge 去重、dedupe、rename、sort、目标冲突、重名、受保护歌单、快照冲突、撤销、其他账号保留、规则文档脱敏）。
+- 组件测试：`test/widgets/playlist_instruction_page_test.dart`，1 项通过（预览不写库 → 确认执行 → 撤销）。
+- 静态分析相关文件无 error/warning。
+- 首版范围不含跨源同曲去重、split/filter/remove_tracks、删除整单、LLM API 调用与 MCP 共用执行层。
 
 ## 变更记录
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.8 | 2026-12-20 | v0.5.0 发布同步：产品版本对齐 v0.5.0；§15 AI 指令 DSL 随版本发布 |
+| v0.5.7 | 2026-12-20 | 新增 §15 网页 AI 指令 DSL（F-024）：独立模块、协议 v1、快照 fingerprint、原子批量提交、撤销与测试证据 |
+| v0.5.6 | 2026-12-20 | 新增 §14 曲目归一与指纹验证（方案 B）：模块/阈值/解码适配/测试/性能与后置接入约束 |
 | v0.5.5 | 2026-12-19 | 对齐原 musicdl 咪咕/5sing 歌词直取与咪咕真实时长回填，修复歌词进度漂移 |
 | v0.5.4 | 2026-12-19 | 云渡播放四项修复：相关度排序去重、yunduTrack 直连取链、歌词版本时长匹配、评论原平台映射与酷狗回退 |
 | v0.5.3 | 2026-12-19 | 搜索页歌曲结果新增落雪源/云渡源并列双源分段，云渡结果独立并发加载、来源标签与点播；更新搜索与云渡页面口径 |
