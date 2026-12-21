@@ -10,6 +10,8 @@ const int kXyInstructionMaxSongsPerPlaylist = 50000;
 const int kXyInstructionMaxSelect = 50000;
 const int kXyInstructionMaxIntentLength = 500;
 const int kXyInstructionMaxDescriptionLength = 500;
+const int kXyInstructionMaxFilterOr = 10;
+const int kXyInstructionMaxSplitGroups = 30;
 
 class XyInstructionIssue {
   final int? opIndex;
@@ -41,10 +43,14 @@ final class XyMergeOp extends XyInstructionOp {
   final String target;
   final bool dedupe;
 
+  /// exact = id+sourceTag；identity = 归一化歌名/歌手/版本标签后跨来源去重。
+  final String match;
+
   const XyMergeOp({
     required this.sources,
     required this.target,
     this.dedupe = true,
+    this.match = 'exact',
   });
 
   @override
@@ -53,7 +59,8 @@ final class XyMergeOp extends XyInstructionOp {
 
 final class XyDedupeOp extends XyInstructionOp {
   final String playlist;
-  const XyDedupeOp({required this.playlist});
+  final String match;
+  const XyDedupeOp({required this.playlist, this.match = 'exact'});
   @override
   String get opName => 'dedupe';
 }
@@ -68,15 +75,25 @@ final class XyRenameOp extends XyInstructionOp {
 
 enum XySortField { title, artist, album, duration }
 
+class XySortKey {
+  final XySortField field;
+  final bool descending;
+  const XySortKey({required this.field, this.descending = false});
+}
+
 final class XySortOp extends XyInstructionOp {
   final String playlist;
   final XySortField field;
   final bool descending;
 
+  /// 非空时按多字段排序；为空时沿用 field/descending 单字段排序。
+  final List<XySortKey> keys;
+
   const XySortOp({
     required this.playlist,
     required this.field,
     this.descending = false,
+    this.keys = const <XySortKey>[],
   });
 
   @override
@@ -91,10 +108,17 @@ class XySongFilter {
   final String? titleEquals;
   final String? artistEquals;
   final String? albumEquals;
+  final String? titleNotContains;
+  final String? artistNotContains;
+  final String? albumNotContains;
   final String? sourceTag;
   final String? sourceTagPrefix;
+  final List<String>? sourceTagIn;
   final int? minDurationSec;
   final int? maxDurationSec;
+
+  /// OR 子条件组：非空时至少一个子条件匹配；与顶层其他条件仍为 AND。
+  final List<XySongFilter> any;
 
   const XySongFilter({
     this.titleContains,
@@ -103,10 +127,15 @@ class XySongFilter {
     this.titleEquals,
     this.artistEquals,
     this.albumEquals,
+    this.titleNotContains,
+    this.artistNotContains,
+    this.albumNotContains,
     this.sourceTag,
     this.sourceTagPrefix,
+    this.sourceTagIn,
     this.minDurationSec,
     this.maxDurationSec,
+    this.any = const <XySongFilter>[],
   });
 
   bool get isEmpty =>
@@ -116,10 +145,15 @@ class XySongFilter {
       titleEquals == null &&
       artistEquals == null &&
       albumEquals == null &&
+      titleNotContains == null &&
+      artistNotContains == null &&
+      albumNotContains == null &&
       sourceTag == null &&
       sourceTagPrefix == null &&
+      sourceTagIn == null &&
       minDurationSec == null &&
-      maxDurationSec == null;
+      maxDurationSec == null &&
+      any.isEmpty;
 
   bool matches(Song song) {
     final title = song.title.toLowerCase();
@@ -146,15 +180,29 @@ class XySongFilter {
     if (albumEquals != null && album != albumEquals!.toLowerCase()) {
       return false;
     }
+    if (titleNotContains != null &&
+        title.contains(titleNotContains!.toLowerCase())) {
+      return false;
+    }
+    if (artistNotContains != null &&
+        artist.contains(artistNotContains!.toLowerCase())) {
+      return false;
+    }
+    if (albumNotContains != null &&
+        album.contains(albumNotContains!.toLowerCase())) {
+      return false;
+    }
     // [XY] 与提示词摘要保持一致：sourceTag 为空表示酷狗来源，标签为 kugou。
     final tag = song.sourceTag ?? 'kugou';
     if (sourceTag != null && tag != sourceTag) return false;
     if (sourceTagPrefix != null && !tag.startsWith(sourceTagPrefix!)) {
       return false;
     }
+    if (sourceTagIn != null && !sourceTagIn!.contains(tag)) return false;
     final seconds = song.duration.inSeconds;
     if (minDurationSec != null && seconds < minDurationSec!) return false;
     if (maxDurationSec != null && seconds > maxDurationSec!) return false;
+    if (any.isNotEmpty && !any.any((f) => f.matches(song))) return false;
     return true;
   }
 }
@@ -236,6 +284,156 @@ final class XyShuffleOp extends XyInstructionOp {
   String get opName => 'shuffle';
 }
 
+final class XyInspectOp extends XyInstructionOp {
+  final String scope; // playlists | playlist
+  final String? playlist;
+  final XySongFilter? where;
+  final int? limit;
+  const XyInspectOp({
+    this.scope = 'playlists',
+    this.playlist,
+    this.where,
+    this.limit,
+  });
+  @override
+  String get opName => 'inspect';
+}
+
+final class XyKeepSongsOp extends XyInstructionOp {
+  final String playlist;
+  final XySongFilter where;
+  final int? limit;
+  const XyKeepSongsOp({
+    required this.playlist,
+    required this.where,
+    this.limit,
+  });
+  @override
+  String get opName => 'keep_songs';
+}
+
+final class XyClearOp extends XyInstructionOp {
+  final String playlist;
+  const XyClearOp({required this.playlist});
+  @override
+  String get opName => 'clear';
+}
+
+final class XyMoveOp extends XyInstructionOp {
+  final String playlist;
+  final XySongFilter where;
+  final int position; // 1-based
+  const XyMoveOp({
+    required this.playlist,
+    required this.where,
+    required this.position,
+  });
+  @override
+  String get opName => 'move';
+}
+
+final class XyRestoreOrderOp extends XyInstructionOp {
+  final String playlist;
+  const XyRestoreOrderOp({required this.playlist});
+  @override
+  String get opName => 'restore_order';
+}
+
+final class XyTrimOp extends XyInstructionOp {
+  final String playlist;
+  final int keep;
+  final String from; // start | end
+  const XyTrimOp({
+    required this.playlist,
+    required this.keep,
+    this.from = 'start',
+  });
+  @override
+  String get opName => 'trim';
+}
+
+final class XySplitOp extends XyInstructionOp {
+  final String playlist;
+  final String by; // artist | album | source_tag
+  final String? targetPrefix;
+  const XySplitOp({
+    required this.playlist,
+    required this.by,
+    this.targetPrefix,
+  });
+  @override
+  String get opName => 'split';
+}
+
+final class XyExportOp extends XyInstructionOp {
+  final String playlist;
+  final String format; // m3u | json
+  const XyExportOp({required this.playlist, this.format = 'm3u'});
+  @override
+  String get opName => 'export';
+}
+
+final class XyFavoriteAddOp extends XyInstructionOp {
+  final List<String> sources;
+  final XySongFilter? where;
+  final int? limit;
+  const XyFavoriteAddOp({required this.sources, this.where, this.limit});
+  @override
+  String get opName => 'favorite_add';
+}
+
+final class XyFavoriteRemoveOp extends XyInstructionOp {
+  final XySongFilter where;
+  final int? limit;
+  const XyFavoriteRemoveOp({required this.where, this.limit});
+  @override
+  String get opName => 'favorite_remove';
+}
+
+class XyInspectPlaylist {
+  final String name;
+  final int songCount;
+  final int totalDurationSec;
+  final int duplicateCount;
+  final Map<String, int> sourceTags;
+  const XyInspectPlaylist({
+    required this.name,
+    required this.songCount,
+    required this.totalDurationSec,
+    required this.duplicateCount,
+    required this.sourceTags,
+  });
+}
+
+class XyInspectResult {
+  final int opIndex;
+  final String scope; // playlists | playlist | export
+  final String? playlistName;
+  final List<XyInspectPlaylist> playlists;
+  final List<Song> songs;
+  final int matchedCount;
+  final bool truncated;
+  final int totalDurationSec;
+  final int duplicateCount;
+  final Map<String, int> sourceTags;
+  final String? exportText;
+  final String? exportFormat;
+  const XyInspectResult({
+    required this.opIndex,
+    required this.scope,
+    this.playlistName,
+    this.playlists = const <XyInspectPlaylist>[],
+    this.songs = const <Song>[],
+    this.matchedCount = 0,
+    this.truncated = false,
+    this.totalDurationSec = 0,
+    this.duplicateCount = 0,
+    this.sourceTags = const <String, int>{},
+    this.exportText,
+    this.exportFormat,
+  });
+}
+
 class XyInstructionDocument {
   final int version;
   final String intent;
@@ -264,6 +462,9 @@ class XyInstructionPlan {
   final List<XyPlaylistDiff> changes;
   final List<Playlist> upserts;
   final List<Playlist> resultingPlaylists;
+  final List<XyInspectResult> inspections;
+  final List<Song> favoriteSongsBefore;
+  final List<Song> favoriteSongsAfter;
 
   const XyInstructionPlan({
     required this.baseFingerprint,
@@ -272,10 +473,23 @@ class XyInstructionPlan {
     required this.changes,
     required this.upserts,
     required this.resultingPlaylists,
+    this.inspections = const <XyInspectResult>[],
+    this.favoriteSongsBefore = const <Song>[],
+    this.favoriteSongsAfter = const <Song>[],
   });
 
   bool get ok => errors.isEmpty;
-  bool get hasChanges => changes.isNotEmpty;
+  bool get favoritesChanged {
+    if (favoriteSongsBefore.length != favoriteSongsAfter.length) return true;
+    for (var i = 0; i < favoriteSongsBefore.length; i++) {
+      if (!favoriteSongsBefore[i].isSameIdentity(favoriteSongsAfter[i])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool get hasChanges => changes.isNotEmpty || favoritesChanged;
   bool get canApply => ok && hasChanges;
 }
 
@@ -284,12 +498,14 @@ class XyPlaylistSnapshot {
   final List<Playlist> playlists;
   final String currentAccount;
   final Set<String> protectedIds;
+  final List<Song> favoriteSongs;
 
   const XyPlaylistSnapshot({
     required this.fingerprint,
     required this.playlists,
     required this.currentAccount,
     this.protectedIds = const <String>{'sys:favorite'},
+    this.favoriteSongs = const <Song>[],
   });
 }
 
@@ -320,10 +536,12 @@ class XyPlaylistDiff {
 class XyInstructionUndo {
   final List<String> createdIds;
   final List<Playlist> previousPlaylists;
+  final List<Song>? previousFavorites;
 
   const XyInstructionUndo({
     required this.createdIds,
     required this.previousPlaylists,
+    this.previousFavorites,
   });
 }
 

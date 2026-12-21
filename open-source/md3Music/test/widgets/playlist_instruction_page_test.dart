@@ -102,4 +102,43 @@ void main() {
     expect(find.textContaining('支持的指令'), findsOneWidget);
     expect(find.textContaining('在网页 AI 里补充你的需求'), findsOneWidget);
   });
+
+  testWidgets('AI 指令页：只读查询显示结果卡，不出现执行按钮', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repo = LocalPlaylistRepository.instance;
+    repo.invalidateCache();
+    LocalPlaylistRepository.accountResolver = () => Playlist.guestAccount;
+    await repo.clear();
+    repo.invalidateCache();
+    final a = await repo.create('歌单A');
+    await repo.addSong(a.id, testSong('1', title: '晴天', artist: '周杰伦'));
+    final b = await repo.create('歌单B');
+    await repo.addSong(b.id, testSong('2', title: '夜曲', artist: '周杰伦'));
+    await repo.addSong(b.id, testSong('3', title: '稻香', artist: '周杰伦'));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlaylistInstructionPage(service: XyPlaylistInstructionService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('复制完整歌单'), findsOneWidget);
+    expect(find.text('导入清单'), findsOneWidget);
+    expect(find.text('导出歌单'), findsOneWidget);
+
+    const input =
+        '{"version":1,"intent":"check","ops":[{"op":"inspect","scope":"playlist","playlist":"歌单B"}]}';
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), input);
+    final generate = find.text('生成预览');
+    await tester.ensureVisible(generate);
+    await tester.tap(generate);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('歌单「歌单B」'), findsOneWidget);
+    expect(find.textContaining('2 首匹配'), findsOneWidget);
+    expect(find.textContaining('夜曲 - 周杰伦'), findsOneWidget);
+    expect(find.textContaining('没有需要执行的变更'), findsOneWidget);
+    expect(find.textContaining('确认执行'), findsNothing);
+  });
 }

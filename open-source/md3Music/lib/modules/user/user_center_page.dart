@@ -25,6 +25,7 @@ import '../../widgets/scroll_aware_app_bar.dart';
 import '../login/login_page.dart';
 import 'kugou_account_expired_dialog.dart';
 import '../settings/settings_page.dart';
+import '../settings/feature_feedback_page.dart';
 import '../xy_announcement/xy_announcement_pages.dart';
 import '../../services/xy_announcement/xy_announcement_service.dart';
 import 'cloud_music_page.dart';
@@ -189,14 +190,12 @@ class _UserCenterPageState extends State<UserCenterPage> {
                       ),
                   ],
                 ),
-                onPressed: () => Navigator.of(
-                  context,
-                  rootNavigator: true,
-                ).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const XyAnnouncementCenterPage(),
-                  ),
-                ),
+                onPressed: () =>
+                    Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const XyAnnouncementCenterPage(),
+                      ),
+                    ),
               );
             },
           ),
@@ -248,6 +247,8 @@ class _UserCenterPageState extends State<UserCenterPage> {
                   _buildActionGrid(cs),
                   const SliverToBoxAdapter(child: Gap(AppSpacing.lg)),
                   _buildVipCard(cs, tt, kugou),
+                  const SliverToBoxAdapter(child: Gap(AppSpacing.md)),
+                  _buildFeedbackEntry(cs, tt),
 
                   // 登录设备管理 / 黑名单管理 / 听歌偏好只保留在「账号管理」
                   // 底部面板内（点用户卡片其余区域打开），主页不再重复展示。
@@ -302,6 +303,14 @@ class _UserCenterPageState extends State<UserCenterPage> {
                 context,
                 rootNavigator: true,
               ).push(MaterialPageRoute(builder: (_) => const LoginPage())),
+            ),
+            const Gap(AppSpacing.lg),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.feedback_outlined),
+              label: const Text('功能反馈与改进建议'),
+              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute(builder: (_) => const FeatureFeedbackPage()),
+              ),
             ),
           ],
         ),
@@ -1152,6 +1161,37 @@ class _UserCenterPageState extends State<UserCenterPage> {
     }
   }
 
+  /// 功能反馈入口：放在「AI 指令」所在的会员卡片下方。
+  Widget _buildFeedbackEntry(ColorScheme cs, TextTheme tt) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        child: Container(
+          decoration: BoxDecoration(
+            color: cs.surfaceContainer,
+            borderRadius: AppRadius.lgAll,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            color: Colors.transparent,
+            child: ListTile(
+              leading: Icon(Icons.feedback_outlined, color: cs.primary),
+              title: Text(
+                '功能反馈与改进建议',
+                style: tt.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text('提交功能问题或改进建议，生成反馈编号'),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute(builder: (_) => const FeatureFeedbackPage()),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 会员卡片：左侧 AI 指令入口 + 右侧两种会员紧凑排布。
   ///
   /// [PlaylistInstructionPage] 是独立本地指令页，不依赖 MCP 服务。
@@ -1229,13 +1269,8 @@ class _UserCenterPageState extends State<UserCenterPage> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => Navigator.of(
-            context,
-            rootNavigator: true,
-          ).push(
-            MaterialPageRoute(
-              builder: (_) => const PlaylistInstructionPage(),
-            ),
+          onTap: () => Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute(builder: (_) => const PlaylistInstructionPage()),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

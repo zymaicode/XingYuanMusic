@@ -68,12 +68,14 @@ class ApkDownloadService {
   // 弱网参数：移动网络握手经常 20s+，低速流中间会有长时间无数据。
   // 真机实测（4G，直连 67 KB/s）：15s connect / 60s receive 会反复把「慢但能下」
   // 的连接判死，下载永远推不完。
-  Dio _dio() => Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 150),
-        sendTimeout: const Duration(seconds: 30),
-        headers: <String, Object?>{'User-Agent': 'XingYuanMusic-Update'},
-      ));
+  Dio _dio() => Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 150),
+      sendTimeout: const Duration(seconds: 30),
+      headers: <String, Object?>{'User-Agent': 'XingYuanMusic-Update'},
+    ),
+  );
 
   /// 下载 APK 到 `<cache>/xy_updates/`，返回文件。
   ///
@@ -116,14 +118,22 @@ class ApkDownloadService {
     }
     final scoreboard = RouteScoreboard();
     if (kSmartRouteSelection) {
-      final probed =
-          await ApkMirrorSelector.probeRoutes(githubUrl, routes, onLog: onLog);
+      final probed = await ApkMirrorSelector.probeRoutes(
+        githubUrl,
+        routes,
+        onLog: onLog,
+      );
       scoreboard.seed(probed);
     }
 
-    onLog?.call('[XyUpdate] 开始下载 ' + totalBytes.toString() + 'B，模式=' +
-        modeLabel(mode) +
-        '，候选线路=' + routes.map((r) => r.label).join('/'));
+    onLog?.call(
+      '[XyUpdate] 开始下载 ' +
+          totalBytes.toString() +
+          'B，模式=' +
+          modeLabel(mode) +
+          '，候选线路=' +
+          routes.map((r) => r.label).join('/'),
+    );
     // [XY] v0.1.27：下载全链路埋点（用户点名要的）
     XyEvent.log('update.start', {
       'mode': mode.name,
@@ -145,15 +155,19 @@ class ApkDownloadService {
     //
     // 现在：所有候选线路都不支持 Range 时，**一开始就走单流**。
     // 混合模式（mirror）里 Gitee 已被排除，所以这里只会命中 Gitee 模式。
-    final canSegment = routes.any((r) => r.supportsRange);
+    final canSegment = totalBytes > 0 && routes.any((r) => r.supportsRange);
+    final unknownLength = totalBytes <= 0;
     final segments = canSegment
         ? _planSegments(totalBytes)
         : <(int, int)>[(0, totalBytes > 0 ? totalBytes - 1 : 0)];
     final parts = <File>[];
     var received = 0;
     if (!canSegment) {
-      onLog?.call('[XyUpdate] 候选线路不支持分段（' +
-          routes.map((r) => r.label).join('/') + '），直接单流下载');
+      onLog?.call(
+        '[XyUpdate] 候选线路不支持分段（' +
+            routes.map((r) => r.label).join('/') +
+            '），直接单流下载',
+      );
       XyEvent.log('update.single', {
         'reason': 'no-range-support',
         'routes': routes.map((r) => r.id).join(','),
@@ -176,11 +190,13 @@ class ApkDownloadService {
       }
     }
     if (received > 0) {
-      onLog?.call('[XyUpdate] 断点续传：已有 ' +
-          received.toString() +
-          'B / ' +
-          totalBytes.toString() +
-          'B');
+      onLog?.call(
+        '[XyUpdate] 断点续传：已有 ' +
+            received.toString() +
+            'B / ' +
+            totalBytes.toString() +
+            'B',
+      );
       onProgress(received, totalBytes);
     }
 
@@ -191,22 +207,25 @@ class ApkDownloadService {
         final seg = segments[i];
         final file = File(destPath + '.part' + i.toString());
         parts.add(file);
-        tasks.add(() => _fetchSegment(
-              githubUrl: githubUrl,
-              routes: routes,
-              scoreboard: scoreboard,
-              start: seg.$1,
-              end: seg.$2,
-              target: file,
-              startIndex: i,
-              // 不支持分段时已经只规划了 1 段，这里同样放行 200 响应。
-              allowSingleStream: !canSegment,
-              onChunk: (int bytes) {
-                received += bytes;
-                onProgress(received, totalBytes);
-              },
-              onLog: onLog,
-            ));
+        tasks.add(
+          () => _fetchSegment(
+            githubUrl: githubUrl,
+            routes: routes,
+            scoreboard: scoreboard,
+            start: seg.$1,
+            end: seg.$2,
+            target: file,
+            startIndex: i,
+            // 不支持分段时已经只规划了 1 段，这里同样放行 200 响应。
+            allowSingleStream: !canSegment,
+            unknownLength: unknownLength,
+            onChunk: (int bytes) {
+              received += bytes;
+              onProgress(received, totalBytes);
+            },
+            onLog: onLog,
+          ),
+        );
       }
       try {
         await _runWithConcurrency(tasks, maxConcurrentSegments);
@@ -240,6 +259,7 @@ class ApkDownloadService {
           target: parts.first,
           startIndex: 0,
           allowSingleStream: true,
+          unknownLength: unknownLength,
           onChunk: (int bytes) {
             received += bytes;
             onProgress(received, totalBytes);
@@ -252,7 +272,8 @@ class ApkDownloadService {
         'bytes': totalBytes,
         'ms': totalSw.elapsedMilliseconds,
         'kbps': totalSw.elapsedMilliseconds > 0
-            ? ((totalBytes / 1024) / (totalSw.elapsedMilliseconds / 1000)).round()
+            ? ((totalBytes / 1024) / (totalSw.elapsedMilliseconds / 1000))
+                  .round()
             : 0,
       });
       await _concat(parts, destPath);
@@ -274,11 +295,9 @@ class ApkDownloadService {
     final len = await file.length();
     if (len <= 0) throw StateError('下载得到的文件为空');
     if (totalBytes > 0 && len != totalBytes) {
-      throw StateError('下载大小不符：期望 ' +
-          totalBytes.toString() +
-          'B，实际 ' +
-          len.toString() +
-          'B');
+      throw StateError(
+        '下载大小不符：期望 ' + totalBytes.toString() + 'B，实际 ' + len.toString() + 'B',
+      );
     }
 
     if (sha256Hex != null && sha256Hex.isNotEmpty) {
@@ -301,7 +320,10 @@ class ApkDownloadService {
   /// 断点续传要求分段文件稳定保留，所以清理必须**按版本隔离**：
   /// 只删前缀不匹配的文件，当前版本的分段一个都不动。
   Future<void> _evictOtherVersions(
-      Directory dir, String keepKey, void Function(String)? onLog) async {
+    Directory dir,
+    String keepKey,
+    void Function(String)? onLog,
+  ) async {
     try {
       final keepPrefix = 'xingyuan-update-' + keepKey;
       await for (final e in dir.list()) {
@@ -424,11 +446,15 @@ class ApkDownloadService {
     required int startIndex,
     required void Function(int bytes) onChunk,
     void Function(String)? onLog,
+
     /// true 表示本次是**整包单流**（不分段）：此时允许服务器返回 200。
     bool allowSingleStream = false,
+
+    /// true 表示总大小未知（例如 Gitee 资产没有 size）：跳过长度校验，读到 EOF 为止。
+    bool unknownLength = false,
   }) async {
-    final length = end - start + 1;
-    if (length <= 0) {
+    final length = unknownLength ? -1 : end - start + 1;
+    if (!unknownLength && length <= 0) {
       await target.writeAsBytes(const <int>[]);
       return;
     }
@@ -438,11 +464,11 @@ class ApkDownloadService {
     // 判定「完整」用 size >= length：拼接前每段文件大小应恰好等于段长，
     // 大于只可能是上次写到一半被打断留下的脏数据，直接删掉重下。
     var existing = await target.exists() ? await target.length() : 0;
-    if (existing == length) {
+    if (!unknownLength && existing == length) {
       onLog?.call('[XyUpdate] 段 ' + startIndex.toString() + ' 已完整，跳过');
       return;
     }
-    if (existing > length) {
+    if (!unknownLength && existing > length) {
       await target.delete();
       existing = 0;
     }
@@ -483,9 +509,7 @@ class ApkDownloadService {
           url,
           options: Options(
             responseType: ResponseType.stream,
-            headers: <String, Object?>{
-              'Range': rangeHeader,
-            },
+            headers: <String, Object?>{'Range': rangeHeader},
             // 只接受 206（Partial Content）。
             //
             // ## 为什么必须严格（v0.1.25 修）
@@ -502,9 +526,16 @@ class ApkDownloadService {
         if (response.statusCode != 206 && !allowSingleStream) {
           throw _RangeUnsupported(source.label);
         }
+        // 总大小未知且服务器返回 200（忽略 Range）时，从头写，避免把整包追加到半成品后面。
+        if (unknownLength && response.statusCode == 200 && existing > 0) {
+          onChunk(-existing);
+          await target.writeAsBytes(const <int>[]);
+          existing = 0;
+        }
         // 续传时用 append，不能覆盖已有字节
         final sink = target.openWrite(
-            mode: existing > 0 ? FileMode.append : FileMode.write);
+          mode: existing > 0 ? FileMode.append : FileMode.write,
+        );
         var written = 0;
         await for (final chunk in response.data!.stream) {
           sink.add(chunk);
@@ -514,11 +545,10 @@ class ApkDownloadService {
         await sink.close();
         sw.stop();
         final totalWritten = existing + written;
-        if (totalWritten != length) {
-          throw StateError('分段长度不符: ' +
-              totalWritten.toString() +
-              ' != ' +
-              length.toString());
+        if (!unknownLength && totalWritten != length) {
+          throw StateError(
+            '分段长度不符: ' + totalWritten.toString() + ' != ' + length.toString(),
+          );
         }
         // [XY] v0.1.13：把本次实测吞吐反馈给评分板 —— 这是「后半截网络变好」
         // 能被下一段立刻利用的关键。用**网络字节数**（written）而不是总写入量，
@@ -537,15 +567,17 @@ class ApkDownloadService {
           'single': allowSingleStream,
           'attempt': attempt + 1,
         });
-        onLog?.call('[XyUpdate] 段 ' +
-            startIndex.toString() +
-            ' 完成，线路=' +
-            source.label +
-            '，' +
-            sw.elapsedMilliseconds.toString() +
-            'ms/' +
-            (written / 1024).toStringAsFixed(0) +
-            'KB');
+        onLog?.call(
+          '[XyUpdate] 段 ' +
+              startIndex.toString() +
+              ' 完成，线路=' +
+              source.label +
+              '，' +
+              sw.elapsedMilliseconds.toString() +
+              'ms/' +
+              (written / 1024).toStringAsFixed(0) +
+              'KB',
+        );
         return;
       } catch (e) {
         sw.stop();
@@ -561,14 +593,16 @@ class ApkDownloadService {
               ? '${e.toString().substring(0, 160)}…'
               : e.toString(),
         });
-        onLog?.call('[XyUpdate] 段 ' +
-            startIndex.toString() +
-            ' 第 ' +
-            (attempt + 1).toString() +
-            ' 次失败（线路=' +
-            source.label +
-            '）：' +
-            e.toString());
+        onLog?.call(
+          '[XyUpdate] 段 ' +
+              startIndex.toString() +
+              ' 第 ' +
+              (attempt + 1).toString() +
+              ' 次失败（线路=' +
+              source.label +
+              '）：' +
+              e.toString(),
+        );
         // [XY] v0.1.5：失败重试要接着写，不能重头来。
         //
         // 旧实现只是把进度回退，但 `existing` 没更新 —— 下次重试仍从老位置
@@ -579,7 +613,7 @@ class ApkDownloadService {
             final newly = already - existing;
             if (newly > 0) onChunk(-newly);
             existing = already;
-            if (existing >= length) {
+            if (!unknownLength && existing >= length) {
               onLog?.call('[XyUpdate] 段 ' + startIndex.toString() + ' 补齐，跳过重试');
               return;
             }

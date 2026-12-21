@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.16 ｜ 更新 2026-12-20 ｜ 对应已发布产品 **v0.5.2**
+> 版本 v0.5.20 ｜ 更新 2026-12-21 ｜ 对应已发布产品 **v0.5.3**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版新增 §14 曲目归一与指纹验证（已实现、后置接入）；其余按 v0.1.0 之后实际实现持续修订。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -759,10 +759,38 @@ void _showLoginRequiredDialog() {
 - **QQ 原生源**：`musicu` 搜索常返回 module code 2001 且结果为空；`QQSource.search()` 已增加 QQ 智能框公开搜索回退（返回带 songmid 的候选，沿用 vkeys 取链），3 项单测通过；已随 v0.5.1 发布，真实设备成功率观察中。
 - **遗留**：8787/8099 公网暴露面需通过云防火墙或维护窗口收紧。
 
+## 17. 更新面板进度显示修复（2026-12-20，已随 v0.5.3 发布）
+
+- **根因**：Gitee Release API 的资产列表没有 `size` 字段；Gitee 兜底返回的 `ReleaseInfo.androidApkSize` 为 null，`UpdateDownloadController.total` 变为 0，面板 `_progressText` 因此一直显示“准备中…”。实际下载走未知总长单流，完成后仍可安装。
+- **Gitee 兜底**：资产缺少 size 时用 HEAD 探测 Content-Length（支持 `content-range` 兜底，失败返回 null 不阻断更新检查）；实测 v0.5.2 Gitee 资产 HEAD 返回 `Content-Length: 59734102`。
+- **控制器/面板**：新增共享 `formatUpdateProgress`；总大小未知且收到字节后显示“已下载 X MB · 速度”，未收到字节显示“正在连接下载线路…”，不再停留在“准备中”；通知栏未知总大小以 0 表示不确定进度。
+- **下载器**：总大小未知时强制单流并跳过段长度校验；服务器返回 200 且已有部分文件时从头重写，避免追加脏数据；已知大小路径保持分片/断点续传逻辑。
+- **验证**：新增 `update_progress_text_test` 2 项、`github_release_client_gitee_test` 2 项，连同更新检查测试共 12 项通过；待发版。
+
+## 18. AI 指令 DSL 下一阶段扩展（2026-12-20，已随 v0.5.3 发布）
+
+- **P0 对话死循环修复**：规则区分查询类与整理类；查看/检查/统计/列表类直接中文回答，不输出 JSON；摘要只有前 5 首时提示复制“完整歌单内容”；增加禁止重复同一句 fallback 的规则；页面新增“复制完整歌单”（全量歌曲）与执行后“复制最新歌单摘要”。
+- **P1 只读与歌曲级操作**：新增 `inspect`（别名 `list`，范围 playlists / playlist / favorites，输出歌单统计、来源分布、重复数、筛选歌曲，不产生可执行计划）；新增 `keep_songs`、`clear`、`move`、`restore_order`、`trim`、`split`；`sort` 支持 `fields` 多字段排序；筛选器新增 not_contains、`source_tag_in` 与 `any` OR 子条件组（不支持嵌套）。
+- **P2 收藏与清单**：新增 `favorite_add` / `favorite_remove` 与 `inspect` favorites 范围；服务层将收藏纳入快照、冲突校验、应用与撤销（仅本地「我喜欢」，不触发酷狗云端同步）；`merge`/`dedupe` 支持显式 `match=identity`（复用 `xy_identity` 元数据归一，非声学指纹）；新增 `export`（M3U/JSON）与页面导入 M3U/JSON 清单（导入可撤销）；撤销历史持久化最近 5 批（SharedPreferences），跨重启可撤销上一批。
+- **边界**：favorite 操作只改本地 `FavoritesRepository`，页面执行/撤销后尝试刷新 `FavoritesProvider`；identity 去重仅在显式指定时启用，默认仍为 `id + sourceTag`；导入 M3U 的 URL/本地路径按原样保存，可播性取决于原资源；完整歌单上下文可能较大，由用户主动复制。
+- **验证**：DSL 解析/引擎/服务/埋点/页面测试共 49 项通过，`flutter analyze` 相关文件无问题；待发版。
+
+## 19. 功能反馈与改进建议渠道（2026-12-21，已随 v0.5.3 发布 / 服务端已部署）
+
+- **客户端**：新增 `lib/services/xy_feedback/xy_feedback_service.dart` 与 `lib/modules/settings/feature_feedback_page.dart`；我的页 AI 指令入口下方新增“功能反馈与改进建议”入口；支持功能反馈/改进建议两种类型、可选标题与联系方式、5~2000 字正文。
+- **账户识别**：默认附带账户尾号（`CloudOutboxRunner.currentAccountId()` 末 4 位，游客为 guest）、Android 标识（`MediaStoreService.getDiagnosticIdentity()['androidId']`，取不到回退 `DiagnosticReporter.deviceId()` 安装标识）、客户端生成的反馈编号 `FB<yyyyMMdd>-<6位hex>`；识别码由 `A<尾号>-<Android/安装标识前8位>-<反馈编号>` 组成；可关闭识别信息，改发 `ANON-<反馈编号>`。应用版本、机型、系统、平台随反馈附带。
+- **接口**：`POST /xy-logs/feedback`（复用 X-Xy-Token，JSON 上限 32KB，类型/正文/长度校验，按 Android/安装标识限流 10 次/10 分钟，同反馈编号幂等返回，落盘 `data/feedback/<日期>/<编号>.json`，文件权限 600）；`GET /xy-logs/feedback/list` 与 `GET /xy-logs/feedback/get` 提供 Token 鉴权的查询。Caddy 现有 `/xy-logs/*` 路由直接生效。
+- **隐私**：反馈正文、联系方式由用户主动填写并明确告知；不自动附带登录凭据、歌单、搜索词、播放历史；服务端不保存 IP，反馈按 `XY_FEEDBACK_KEEP_DAYS`（默认 180 天）清理。
+- **验证**：服务层 4 项、页面组件 2 项测试通过；线上 `POST /feedback`、`GET /feedback/get`、`GET /feedback/list` 自测通过并清理测试记录；公网端点无 Token 返回 401。
+
 ## 变更记录
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v0.5.20 | 2026-12-21 | v0.5.3 发布同步：更新面板进度修复、DSL 下一阶段扩展、功能反馈与改进建议渠道随版本发布 |
+| v0.5.19 | 2026-12-21 | 新增 §19 功能反馈与改进建议：客户端表单与识别码（账户尾号+Android标识+反馈编号）、匿名选项、服务端 /xy-logs/feedback 及查询接口 |
+| v0.5.18 | 2026-12-20 | 新增 §18 DSL 下一阶段扩展：查询分流/防循环、inspect/list、keep_songs/clear/move/restore_order/trim/split、多字段排序、筛选 OR 组、收藏本地增删、identity 去重、M3U/JSON 导入导出、持久化撤销历史 |
+| v0.5.17 | 2026-12-20 | 新增 §17 更新面板进度修复：Gitee HEAD 补 APK 大小、未知总大小进度文案、下载器未知长度单流与通知栏不确定进度 |
 | v0.5.16 | 2026-12-20 | v0.5.2 发布同步：产品版本对齐 v0.5.2；§15.5-15.7 DSL 可用性/功能扩展/全链路埋点随版本发布 |
 | v0.5.15 | 2026-12-20 | 新增 §15.7 DSL 全链路日志埋点：解析/计划/逐操作/预览/执行/撤销/提示词/页面动作，隐私脱敏与 32 项测试 |
 | v0.5.14 | 2026-12-20 | DSL 复查修复：sourceTag 归一、op 大小写、引擎直接调用边界、畸形输入不抛异常；测试 29 项 |

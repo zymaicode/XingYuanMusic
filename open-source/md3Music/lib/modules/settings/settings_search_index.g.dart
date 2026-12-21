@@ -1030,7 +1030,12 @@ kSettingsSearchIndex = [
     aliases: '日志 诊断 导出 反馈 bug log',
   ),
   (label: '清空诊断日志', category: '关于', subpage: '', aliases: '清空日志 删除日志'),
-  (label: '还原所有设置', category: '缓存与数据', subpage: '', aliases: '重置设置 恢复默认 默认值 保留登录'),
+  (
+    label: '还原所有设置',
+    category: '缓存与数据',
+    subpage: '',
+    aliases: '重置设置 恢复默认 默认值 保留登录',
+  ),
   (label: '用户协议', category: '关于', subpage: '', aliases: '协议 条款'),
   (label: '免责声明', category: '关于', subpage: '', aliases: '免责'),
   (label: '开源许可', category: '关于', subpage: '', aliases: '开源 license 许可'),

@@ -107,11 +107,15 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
             ),
             if (notesBody.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text('更新内容', style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+              Text(
+                '更新内容',
+                style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 6),
               UpdateNotesView(markdown: notesBody, maxHeight: 260),
             ],
-            if (phase == UpdatePhase.downloading || phase == UpdatePhase.verifying)
+            if (phase == UpdatePhase.downloading ||
+                phase == UpdatePhase.verifying)
               _progressBlock(cs, tt),
             if (phase == UpdatePhase.failed) ...[
               const SizedBox(height: 12),
@@ -165,15 +169,12 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
   }
 
   String _progressText() {
-    final total = _ctl.total;
-    if (total <= 0) return '准备中…';
-    final got = (_ctl.received / 1024 / 1024).toStringAsFixed(1);
-    final all = (total / 1024 / 1024).toStringAsFixed(1);
-    final speed = _ctl.speedBytesPerSec > 0
-        ? ' · ${(_ctl.speedBytesPerSec / 1024 / 1024).toStringAsFixed(2)} MB/s'
-        : '';
-    final remain = _etaText(total);
-    return '$got / $all MB$speed$remain';
+    return formatUpdateProgress(
+      received: _ctl.received,
+      total: _ctl.total,
+      speedBytesPerSec: _ctl.speedBytesPerSec,
+      eta: _etaText(_ctl.total),
+    );
   }
 
   String _etaText(int total) {
@@ -200,8 +201,12 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
     void close() => dismiss('later');
     final size = const Size.fromHeight(44);
 
-    Widget pair(String secondary, VoidCallback? onSecondary, String primary,
-        VoidCallback? onPrimary) {
+    Widget pair(
+      String secondary,
+      VoidCallback? onSecondary,
+      String primary,
+      VoidCallback? onPrimary,
+    ) {
       return Row(
         children: [
           Expanded(
@@ -230,8 +235,12 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            pair('稍后', close, phase == UpdatePhase.failed ? '重试' : '立即更新',
-                () => _ctl.start(widget.release)),
+            pair(
+              '稍后',
+              close,
+              phase == UpdatePhase.failed ? '重试' : '立即更新',
+              () => _ctl.start(widget.release),
+            ),
             if (phase == UpdatePhase.failed)
               TextButton(
                 onPressed: () => _openFallback(context),
@@ -255,10 +264,9 @@ class _AndroidUpdateDialogState extends State<AndroidUpdateDialog> {
             Text(
               '切到后台或锁屏都不会中断下载，通知栏可看进度。',
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelSmall
-                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         );

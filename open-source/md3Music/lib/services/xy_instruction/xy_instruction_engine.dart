@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:math';
 
 import '../../data/models/playlist.dart';
 import '../../data/models/song.dart';
+import '../xy_identity/xy_song_identity_adapter.dart';
+import '../xy_identity/xy_song_normalizer.dart';
 import 'xy_instruction_models.dart';
 import 'xy_instruction_telemetry.dart';
 
@@ -40,6 +43,8 @@ class XyInstructionEngine {
         changes: const <XyPlaylistDiff>[],
         upserts: const <Playlist>[],
         resultingPlaylists: List<Playlist>.unmodifiable(snapshot.playlists),
+        favoriteSongsBefore: snapshot.favoriteSongs,
+        favoriteSongsAfter: snapshot.favoriteSongs,
       );
       XyInstructionTelemetry.planEnd(
         sw: planSw,
@@ -61,6 +66,8 @@ class XyInstructionEngine {
 
     final errors = <XyInstructionIssue>[];
     final warnings = <String>[];
+    final inspections = <XyInspectResult>[];
+    final favorites = List<Song>.from(snapshot.favoriteSongs);
     for (var i = 0; i < document.ops.length; i++) {
       final opSw = Stopwatch()..start();
       try {
@@ -69,8 +76,11 @@ class XyInstructionEngine {
           i,
           snapshot: snapshot,
           workspace: workspace,
+          originalById: originalById,
+          favorites: favorites,
           generateId: generateId,
           warnings: warnings,
+          inspections: inspections,
         );
         XyInstructionTelemetry.opDone(
           index: i,
@@ -115,6 +125,8 @@ class XyInstructionEngine {
         changes: const <XyPlaylistDiff>[],
         upserts: const <Playlist>[],
         resultingPlaylists: List<Playlist>.unmodifiable(workspace.values),
+        favoriteSongsBefore: snapshot.favoriteSongs,
+        favoriteSongsAfter: snapshot.favoriteSongs,
       );
       XyInstructionTelemetry.planEnd(
         sw: planSw,
@@ -193,6 +205,9 @@ class XyInstructionEngine {
             .map((change) => change.after),
       ),
       resultingPlaylists: List<Playlist>.unmodifiable(workspace.values),
+      inspections: List<XyInspectResult>.unmodifiable(inspections),
+      favoriteSongsBefore: snapshot.favoriteSongs,
+      favoriteSongsAfter: List<Song>.unmodifiable(favorites),
     );
     XyInstructionTelemetry.planEnd(
       sw: planSw,
@@ -207,8 +222,11 @@ class XyInstructionEngine {
     int index, {
     required XyPlaylistSnapshot snapshot,
     required Map<String, Playlist> workspace,
+    required Map<String, Playlist> originalById,
+    required List<Song> favorites,
     required String Function(String targetName) generateId,
     required List<String> warnings,
+    required List<XyInspectResult> inspections,
   }) {
     switch (op) {
       case XyMergeOp():
@@ -246,13 +264,40 @@ class XyInstructionEngine {
             songCount: songs.length,
           );
         }
+      case XyInspectOp():
+        inspections.add(_inspect(op, index, workspace, favorites, snapshot));
+      case XyKeepSongsOp():
+        _applyKeepSongs(op, index, snapshot, workspace, warnings);
+      case XyClearOp():
+        _applyClear(op, index, snapshot, workspace, warnings);
+      case XyMoveOp():
+        _applyMove(op, index, snapshot, workspace, warnings);
+      case XyRestoreOrderOp():
+        _applyRestoreOrder(
+          op,
+          index,
+          snapshot,
+          workspace,
+          originalById,
+          warnings,
+        );
+      case XyTrimOp():
+        _applyTrim(op, index, snapshot, workspace, warnings);
+      case XySplitOp():
+        _applySplit(op, index, snapshot, workspace, generateId);
+      case XyExportOp():
+        inspections.add(_export(op, index, workspace));
+      case XyFavoriteAddOp():
+        _applyFavoriteAdd(op, index, workspace, favorites, warnings);
+      case XyFavoriteRemoveOp():
+        _applyFavoriteRemove(op, index, favorites, warnings);
       case XyDedupeOp():
         final playlist = _resolve(workspace.values, op.playlist, index);
         _ensureWritable(playlist, snapshot, index);
         final seen = <String>{};
         final songs = <Song>[];
         for (final song in playlist.songs) {
-          if (seen.add(memberKey(song))) songs.add(song);
+          if (seen.add(_dedupeKey(song, op.match))) songs.add(song);
         }
         if (songs.length != playlist.songs.length) {
           workspace[playlist.id] = playlist.copyWith(
@@ -281,9 +326,14 @@ class XyInstructionEngine {
         final playlist = _resolve(workspace.values, op.playlist, index);
         _ensureWritable(playlist, snapshot, index);
         final indexed = playlist.songs.asMap().entries.toList();
+        final keys = op.keys.isEmpty
+            ? <XySortKey>[XySortKey(field: op.field, descending: op.descending)]
+            : op.keys;
         indexed.sort((a, b) {
-          final c = _compareSong(a.value, b.value, op.field);
-          if (c != 0) return op.descending ? -c : c;
+          for (final k in keys) {
+            final c = _compareSong(a.value, b.value, k.field);
+            if (c != 0) return k.descending ? -c : c;
+          }
           return a.key.compareTo(b.key);
         });
         final sorted = indexed.map((e) => e.value).toList(growable: false);
@@ -294,6 +344,481 @@ class XyInstructionEngine {
           );
         }
     }
+  }
+
+  static String _dedupeKey(Song song, String match) {
+    if (match != 'identity') return memberKey(song);
+    final id = XySongNormalizer.normalize(XySongIdentityAdapter.fromSong(song));
+    if (id.baseTitle.isEmpty || id.artistsUnknown) return memberKey(song);
+    final qualifiers =
+        id.unknownVersionQualifiers.map((e) => e.toLowerCase()).toList()
+          ..sort();
+    final seconds = song.duration.inSeconds;
+    final bucket = seconds > 0 ? (seconds / 2).round() : 0;
+    return [
+      id.baseTitle,
+      id.artists.join(','),
+      id.versionSignature,
+      qualifiers.join(','),
+      bucket,
+    ].join('|');
+  }
+
+  Map<String, Object?> _stats(List<Song> songs) {
+    var duration = 0;
+    final tags = <String, int>{};
+    final seen = <String>{};
+    var duplicates = 0;
+    for (final song in songs) {
+      duration += song.duration.inSeconds;
+      final tag = song.sourceTag ?? 'kugou';
+      tags[tag] = (tags[tag] ?? 0) + 1;
+      if (!seen.add(memberKey(song))) duplicates++;
+    }
+    return <String, Object?>{
+      'duration': duration,
+      'tags': tags,
+      'duplicates': duplicates,
+    };
+  }
+
+  XyInspectResult _inspect(
+    XyInspectOp op,
+    int index,
+    Map<String, Playlist> workspace,
+    List<Song> favorites,
+    XyPlaylistSnapshot snapshot,
+  ) {
+    if (op.scope == 'favorites') {
+      final matched = op.where == null
+          ? favorites
+          : favorites.where(op.where!.matches).toList();
+      final limited = op.limit != null && matched.length > op.limit!
+          ? matched.take(op.limit!).toList()
+          : matched;
+      final stats = _stats(matched);
+      return XyInspectResult(
+        opIndex: index,
+        scope: 'favorites',
+        playlistName: '我喜欢',
+        songs: List<Song>.unmodifiable(limited),
+        matchedCount: matched.length,
+        truncated: limited.length != matched.length,
+        totalDurationSec: stats['duration']! as int,
+        duplicateCount: stats['duplicates']! as int,
+        sourceTags: Map<String, int>.unmodifiable(
+          stats['tags']! as Map<String, int>,
+        ),
+      );
+    }
+    if (op.scope == 'playlist') {
+      final playlist = _resolve(workspace.values, op.playlist ?? '', index);
+      final matched = op.where == null
+          ? playlist.songs
+          : playlist.songs.where(op.where!.matches).toList();
+      final limited = op.limit != null && matched.length > op.limit!
+          ? matched.take(op.limit!).toList()
+          : matched;
+      final stats = _stats(matched);
+      return XyInspectResult(
+        opIndex: index,
+        scope: 'playlist',
+        playlistName: playlist.name,
+        songs: List<Song>.unmodifiable(limited),
+        matchedCount: matched.length,
+        truncated: limited.length != matched.length,
+        totalDurationSec: stats['duration']! as int,
+        duplicateCount: stats['duplicates']! as int,
+        sourceTags: Map<String, int>.unmodifiable(
+          stats['tags']! as Map<String, int>,
+        ),
+      );
+    }
+    final all = workspace.values
+        .where((p) => !snapshot.protectedIds.contains(p.id))
+        .toList(growable: false);
+    final limited = op.limit != null && all.length > op.limit!
+        ? all.take(op.limit!).toList()
+        : all;
+    final summaries = <XyInspectPlaylist>[];
+    for (final playlist in limited) {
+      final stats = _stats(playlist.songs);
+      summaries.add(
+        XyInspectPlaylist(
+          name: playlist.name,
+          songCount: playlist.songCount,
+          totalDurationSec: stats['duration']! as int,
+          duplicateCount: stats['duplicates']! as int,
+          sourceTags: Map<String, int>.unmodifiable(
+            stats['tags']! as Map<String, int>,
+          ),
+        ),
+      );
+    }
+    return XyInspectResult(
+      opIndex: index,
+      scope: 'playlists',
+      playlists: List<XyInspectPlaylist>.unmodifiable(summaries),
+      matchedCount: all.length,
+      truncated: limited.length != all.length,
+    );
+  }
+
+  void _applyKeepSongs(
+    XyKeepSongsOp op,
+    int index,
+    XyPlaylistSnapshot snapshot,
+    Map<String, Playlist> workspace,
+    List<String> warnings,
+  ) {
+    final target = _resolve(workspace.values, op.playlist, index);
+    _ensureWritable(target, snapshot, index);
+    _ensureLimit(op.limit, index);
+    final kept = <Song>[];
+    for (final song in target.songs) {
+      if (op.limit != null && kept.length >= op.limit!) break;
+      if (op.where.matches(song)) kept.add(song);
+    }
+    if (kept.isEmpty) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].where',
+          message: '没有匹配的歌曲，未修改歌单「${target.name}」',
+        ),
+      );
+    }
+    if (kept.length == target.songs.length &&
+        _sameSongSequence(kept, target.songs)) {
+      warnings.add('歌单「${target.name}」没有需要移除的歌曲');
+      return;
+    }
+    workspace[target.id] = target.copyWith(
+      songs: List<Song>.unmodifiable(kept),
+      songCount: kept.length,
+    );
+  }
+
+  void _applyClear(
+    XyClearOp op,
+    int index,
+    XyPlaylistSnapshot snapshot,
+    Map<String, Playlist> workspace,
+    List<String> warnings,
+  ) {
+    final target = _resolve(workspace.values, op.playlist, index);
+    _ensureWritable(target, snapshot, index);
+    if (target.songs.isEmpty) {
+      warnings.add('歌单「${target.name}」已经是空的');
+      return;
+    }
+    workspace[target.id] = target.copyWith(songs: const <Song>[], songCount: 0);
+  }
+
+  void _applyMove(
+    XyMoveOp op,
+    int index,
+    XyPlaylistSnapshot snapshot,
+    Map<String, Playlist> workspace,
+    List<String> warnings,
+  ) {
+    final target = _resolve(workspace.values, op.playlist, index);
+    _ensureWritable(target, snapshot, index);
+    final matches = <int>[];
+    for (var i = 0; i < target.songs.length; i++) {
+      if (op.where.matches(target.songs[i])) matches.add(i);
+    }
+    if (matches.isEmpty) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].where',
+          message: '没有匹配的歌曲',
+        ),
+      );
+    }
+    if (matches.length > 1) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].where',
+          message: 'move.where 必须只匹配一首歌曲，实际匹配 ${matches.length} 首',
+        ),
+      );
+    }
+    if (op.position < 1 || op.position > target.songs.length) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].position',
+          message: 'position 超出歌单范围（1-${target.songs.length}）',
+        ),
+      );
+    }
+    final from = matches.single;
+    final to = op.position - 1;
+    if (from == to) {
+      warnings.add('歌曲位置未变化');
+      return;
+    }
+    final songs = List<Song>.from(target.songs);
+    final song = songs.removeAt(from);
+    songs.insert(to, song);
+    workspace[target.id] = target.copyWith(
+      songs: List<Song>.unmodifiable(songs),
+      songCount: songs.length,
+    );
+  }
+
+  void _applyRestoreOrder(
+    XyRestoreOrderOp op,
+    int index,
+    XyPlaylistSnapshot snapshot,
+    Map<String, Playlist> workspace,
+    Map<String, Playlist> originalById,
+    List<String> warnings,
+  ) {
+    final target = _resolve(workspace.values, op.playlist, index);
+    _ensureWritable(target, snapshot, index);
+    final original = originalById[target.id];
+    if (original == null) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].playlist',
+          message: '新建歌单没有可恢复的原始顺序',
+        ),
+      );
+    }
+    final order = <String, int>{};
+    for (var i = 0; i < original.songs.length; i++) {
+      order.putIfAbsent(memberKey(original.songs[i]), () => i);
+    }
+    final indexed = target.songs.asMap().entries.toList();
+    indexed.sort((a, b) {
+      final ai = order[memberKey(a.value)];
+      final bi = order[memberKey(b.value)];
+      if (ai != null && bi != null) return ai.compareTo(bi);
+      if (ai != null) return -1;
+      if (bi != null) return 1;
+      return a.key.compareTo(b.key);
+    });
+    final restored = indexed.map((e) => e.value).toList(growable: false);
+    if (_sameSongSequence(target.songs, restored)) {
+      warnings.add('歌单「${target.name}」已经是原始顺序');
+      return;
+    }
+    workspace[target.id] = target.copyWith(
+      songs: List<Song>.unmodifiable(restored),
+      songCount: restored.length,
+    );
+  }
+
+  void _applyTrim(
+    XyTrimOp op,
+    int index,
+    XyPlaylistSnapshot snapshot,
+    Map<String, Playlist> workspace,
+    List<String> warnings,
+  ) {
+    final target = _resolve(workspace.values, op.playlist, index);
+    _ensureWritable(target, snapshot, index);
+    if (op.keep >= target.songs.length) {
+      warnings.add('歌单「${target.name}」无需裁剪');
+      return;
+    }
+    final songs = op.from == 'end'
+        ? target.songs.sublist(target.songs.length - op.keep)
+        : target.songs.sublist(0, op.keep);
+    workspace[target.id] = target.copyWith(
+      songs: List<Song>.unmodifiable(songs),
+      songCount: songs.length,
+    );
+  }
+
+  void _applySplit(
+    XySplitOp op,
+    int index,
+    XyPlaylistSnapshot snapshot,
+    Map<String, Playlist> workspace,
+    String Function(String targetName) generateId,
+  ) {
+    final source = _resolve(workspace.values, op.playlist, index);
+    if (source.songs.isEmpty) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].playlist',
+          message: '歌单「${source.name}」为空，无法拆分',
+        ),
+      );
+    }
+    final groups = <String, List<Song>>{};
+    for (final song in source.songs) {
+      final group = switch (op.by) {
+        'album' => song.album.trim().isEmpty ? '未知专辑' : song.album.trim(),
+        'source_tag' => song.sourceTag ?? 'kugou',
+        _ => song.artist.trim().isEmpty ? '未知歌手' : song.artist.trim(),
+      };
+      groups.putIfAbsent(group, () => <Song>[]).add(song);
+    }
+    if (groups.length > kXyInstructionMaxSplitGroups) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].by',
+          message: '拆分结果超过上限 $kXyInstructionMaxSplitGroups 个歌单',
+        ),
+      );
+    }
+    final prefix = op.targetPrefix ?? '${source.name} · ';
+    for (final entry in groups.entries) {
+      final base = '$prefix${entry.key}';
+      final name = _uniqueTargetName(workspace, base);
+      final id = generateId(name);
+      _ensureGeneratedId(id, workspace, index);
+      workspace[id] = Playlist(
+        id: id,
+        name: name,
+        songCount: entry.value.length,
+        songs: List<Song>.unmodifiable(entry.value),
+        isLocal: true,
+        sort: _nextSort(workspace),
+        ownerAccount: snapshot.currentAccount,
+      );
+    }
+  }
+
+  static String _uniqueTargetName(
+    Map<String, Playlist> workspace,
+    String base,
+  ) {
+    final existing = workspace.values.map((p) => p.name).toSet();
+    var candidate = base.length > 200 ? base.substring(0, 200) : base;
+    if (!existing.contains(candidate)) return candidate;
+    var i = 2;
+    while (true) {
+      final suffix = ' ($i)';
+      final head = candidate.length + suffix.length > 200
+          ? candidate.substring(0, 200 - suffix.length)
+          : candidate;
+      final next = '$head$suffix';
+      if (!existing.contains(next)) return next;
+      i++;
+    }
+  }
+
+  XyInspectResult _export(
+    XyExportOp op,
+    int index,
+    Map<String, Playlist> workspace,
+  ) {
+    final playlist = _resolve(workspace.values, op.playlist, index);
+    String text;
+    if (op.format == 'json') {
+      text = const JsonEncoder.withIndent('  ').convert(<String, Object?>{
+        'name': playlist.name,
+        'songCount': playlist.songs.length,
+        'songs': [for (final s in playlist.songs) s.toJson()],
+      });
+    } else {
+      final buffer = StringBuffer('#EXTM3U\n');
+      for (final song in playlist.songs) {
+        final artist = song.artist.replaceAll(RegExp(r'[\r\n]'), ' ').trim();
+        final title = song.title.replaceAll(RegExp(r'[\r\n]'), ' ').trim();
+        final path =
+            song.url ??
+            song.localPath ??
+            'xy://${song.sourceTag ?? 'local'}/${song.id}';
+        buffer.write(
+          '#EXTINF:${song.duration.inSeconds},${artist.isEmpty ? '未知歌手' : artist} - $title\n$path\n',
+        );
+      }
+      text = buffer.toString();
+    }
+    final stats = _stats(playlist.songs);
+    return XyInspectResult(
+      opIndex: index,
+      scope: 'export',
+      playlistName: playlist.name,
+      exportFormat: op.format,
+      exportText: text,
+      matchedCount: playlist.songs.length,
+      totalDurationSec: stats['duration']! as int,
+      duplicateCount: stats['duplicates']! as int,
+      sourceTags: Map<String, int>.unmodifiable(
+        stats['tags']! as Map<String, int>,
+      ),
+    );
+  }
+
+  void _applyFavoriteAdd(
+    XyFavoriteAddOp op,
+    int index,
+    Map<String, Playlist> workspace,
+    List<Song> favorites,
+    List<String> warnings,
+  ) {
+    _ensureLimit(op.limit, index);
+    _ensureSourceList(op.sources, index);
+    final sources = <Playlist>[
+      for (final name in op.sources) _resolve(workspace.values, name, index),
+    ];
+    final existing = favorites.map((s) => s.id).toSet();
+    final added = <Song>[];
+    for (final source in sources) {
+      for (final song in source.songs) {
+        if (op.limit != null && added.length >= op.limit!) break;
+        if (op.where != null && !op.where!.matches(song)) continue;
+        if (!existing.add(song.id)) continue;
+        added.add(song);
+      }
+      if (op.limit != null && added.length >= op.limit!) break;
+    }
+    if (added.isEmpty) {
+      warnings.add('没有可加入「我喜欢」的新歌曲');
+      return;
+    }
+    for (final song in added) {
+      favorites.insert(0, song);
+    }
+    while (favorites.length > 500) {
+      favorites.removeLast();
+    }
+  }
+
+  void _applyFavoriteRemove(
+    XyFavoriteRemoveOp op,
+    int index,
+    List<Song> favorites,
+    List<String> warnings,
+  ) {
+    _ensureLimit(op.limit, index);
+    if (op.where.isEmpty) {
+      throw _OpError(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].where',
+          message: 'favorite_remove.where 至少需要一个筛选条件',
+        ),
+      );
+    }
+    var removed = 0;
+    final kept = <Song>[];
+    for (final song in favorites) {
+      if ((op.limit == null || removed < op.limit!) && op.where.matches(song)) {
+        removed++;
+      } else {
+        kept.add(song);
+      }
+    }
+    if (removed == 0) {
+      warnings.add('「我喜欢」没有匹配的歌曲');
+      return;
+    }
+    favorites
+      ..clear()
+      ..addAll(kept);
   }
 
   void _applyCreate(
@@ -558,7 +1083,7 @@ class XyInstructionEngine {
     final seen = <String>{};
     for (final playlist in sourcePlaylists) {
       for (final song in playlist.songs) {
-        if (op.dedupe && !seen.add(memberKey(song))) continue;
+        if (op.dedupe && !seen.add(_dedupeKey(song, op.match))) continue;
         songs.add(song);
       }
     }

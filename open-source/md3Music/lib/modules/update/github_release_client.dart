@@ -46,11 +46,12 @@ class GithubReleaseClient implements ReleaseSource {
 
   /// 检测目标（唯一来源；换仓库只改这两行）
   /// 分发仓库 owner。
-///
-/// 更新检查与下载页都从这里拼 URL，**改仓库只需改这一处**。
-static const String owner = 'zymaicode';
+  ///
+  /// 更新检查与下载页都从这里拼 URL，**改仓库只需改这一处**。
+  static const String owner = 'zymaicode';
+
   /// 分发仓库名。
-static const String repo = 'XingYuanMusic';
+  static const String repo = 'XingYuanMusic';
 
   /// [XY] v0.1.37：Gitee 侧的仓库归属。
   ///
@@ -67,13 +68,13 @@ static const String repo = 'XingYuanMusic';
   /// 真机日志：两个 API 入口都在 1.6 秒内失败 —— 那是本地抛错，不是网络超时。
   static const String userAgent = 'XingYuanMusic-Update';
 
-/// 全部发布页（用户手动找历史版本用）。
-static const String releasesPageUrl =
-    'https://github.com/$owner/$repo/releases';
+  /// 全部发布页（用户手动找历史版本用）。
+  static const String releasesPageUrl =
+      'https://github.com/$owner/$repo/releases';
 
-/// 最新发布页（GitHub 会自动 302 到最新 tag）。
-static const String latestReleasePageUrl =
-    'https://github.com/$owner/$repo/releases/latest';
+  /// 最新发布页（GitHub 会自动 302 到最新 tag）。
+  static const String latestReleasePageUrl =
+      'https://github.com/$owner/$repo/releases/latest';
 
   static final Uri apiLatestUri = Uri.parse(
     'https://api.github.com/repos/$owner/$repo/releases/latest',
@@ -123,24 +124,23 @@ static const String latestReleasePageUrl =
     final completer = Completer<T?>();
     var pending = futures.length;
     for (final future in futures) {
-      future.then((value) {
-        if (value != null && !completer.isCompleted) {
-          completer.complete(value);
-        }
-      }, onError: (Object _) {}).whenComplete(() {
-        pending--;
-        if (pending == 0 && !completer.isCompleted) {
-          completer.complete(null);
-        }
-      });
+      future
+          .then((value) {
+            if (value != null && !completer.isCompleted) {
+              completer.complete(value);
+            }
+          }, onError: (Object _) {})
+          .whenComplete(() {
+            pending--;
+            if (pending == 0 && !completer.isCompleted) {
+              completer.complete(null);
+            }
+          });
     }
     return completer.future;
   }
 
-  void _logFetch(String route, Stopwatch sw, {
-    bool ok = true,
-    String? stage,
-  }) {
+  void _logFetch(String route, Stopwatch sw, {bool ok = true, String? stage}) {
     XyEvent.log('update.fetch', {
       'route': route,
       'ok': ok,
@@ -191,6 +191,7 @@ static const String latestReleasePageUrl =
       // 找 .apk 资产
       String? apkName;
       int? apkSize;
+      String? assetUrl;
       final assets = resp.data!['assets'];
       if (assets is List) {
         for (final v in assets) {
@@ -198,7 +199,9 @@ static const String latestReleasePageUrl =
           final n = (v['name'] as String?) ?? '';
           if (n.toLowerCase().endsWith('.apk')) {
             apkName = n;
-            apkSize = v['size'] as int?;
+            final rawSize = v['size'];
+            apkSize = rawSize is num ? rawSize.toInt() : null;
+            assetUrl = (v['browser_download_url'] as String?)?.trim();
             break;
           }
         }
@@ -211,11 +214,17 @@ static const String latestReleasePageUrl =
 
       final syntheticUrl =
           'https://github.com/$owner/$repo/releases/download/$tagName/$apkName';
+      // Gitee Release API 的 assets 往往没有 size 字段；用 HEAD 补一次 Content-Length，
+      // 否则更新面板拿不到总大小，会一直显示“准备中”。
+      if (apkSize == null || apkSize <= 0) {
+        apkSize = await _probeContentLength(assetUrl);
+      }
       debugPrint('[UpdateCheck] 经 Gitee 兜底命中 $tagName / $apkName');
       _logFetch('gitee', sw);
       return ReleaseInfo.fromTag(
         tagName: tagName,
-        htmlUrl: 'https://gitee.com/$giteeOwner/$giteeRepo/releases/tag/$tagName',
+        htmlUrl:
+            'https://gitee.com/$giteeOwner/$giteeRepo/releases/tag/$tagName',
         body: (resp.data!['body'] as String?) ?? '',
         androidApkUrl: syntheticUrl,
         androidApkSize: apkSize,
@@ -225,6 +234,34 @@ static const String latestReleasePageUrl =
       _logFetch('gitee', sw, ok: false, stage: 'exception');
       return null;
     }
+  }
+
+  /// 轻量探测 Gitee 资产的 Content-Length；失败返回 null，不阻断更新检查。
+  Future<int?> _probeContentLength(String? url) async {
+    if (url == null || url.isEmpty) return null;
+    try {
+      final resp = await _dio.headUri<dynamic>(
+        Uri.parse(url),
+        options: Options(
+          headers: {'User-Agent': userAgent},
+          followRedirects: true,
+          validateStatus: (s) => s == 200,
+        ),
+      );
+      final len = int.tryParse(
+        resp.headers.value(Headers.contentLengthHeader) ?? '',
+      );
+      if (len != null && len > 0) return len;
+      final contentRange = resp.headers.value('content-range');
+      if (contentRange != null) {
+        final slash = contentRange.lastIndexOf('/');
+        if (slash >= 0) {
+          final total = int.tryParse(contentRange.substring(slash + 1));
+          if (total != null && total > 0) return total;
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// 读取完整 Release 元数据。Windows 自动更新需要更新日志与 ZIP 资产，
@@ -237,9 +274,13 @@ static const String latestReleasePageUrl =
   );
 
   Future<ReleaseInfo?> _fetchViaApiBase(String apiBase) async {
-    final uri = Uri.parse(apiBase + '/repos/' + owner + '/' + repo + '/releases/latest');
+    final uri = Uri.parse(
+      apiBase + '/repos/' + owner + '/' + repo + '/releases/latest',
+    );
     final sw = Stopwatch()..start();
-    final route = apiBase == apiBaseCandidates.first ? 'api_direct' : 'api_mirror';
+    final route = apiBase == apiBaseCandidates.first
+        ? 'api_direct'
+        : 'api_mirror';
     try {
       final response = await _dio.getUri<Map<String, dynamic>>(
         uri,
@@ -252,7 +293,9 @@ static const String latestReleasePageUrl =
         ),
       );
       if (response.statusCode != 200 || response.data == null) {
-        debugPrint('[UpdateCheck] API 返回 ${response.statusCode}（$apiBase），试下一个入口');
+        debugPrint(
+          '[UpdateCheck] API 返回 ${response.statusCode}（$apiBase），试下一个入口',
+        );
         _logFetch(route, sw, ok: false, stage: 'http_${response.statusCode}');
         return null;
       }
@@ -274,7 +317,8 @@ static const String latestReleasePageUrl =
           if (value is! Map<String, dynamic>) continue;
           final assetFullName = (value['name'] as String?) ?? '';
           if (assetFullName == assetName) windowsAsset = value;
-          if (apkAsset == null && assetFullName.toLowerCase().endsWith('.apk')) {
+          if (apkAsset == null &&
+              assetFullName.toLowerCase().endsWith('.apk')) {
             apkAsset = value;
           }
         }

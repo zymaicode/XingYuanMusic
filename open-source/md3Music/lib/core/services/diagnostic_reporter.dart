@@ -34,12 +34,14 @@ class DiagnosticReporter {
   DiagnosticReporter._();
   static final DiagnosticReporter instance = DiagnosticReporter._();
 
-  static const String endpoint =
-      'https://chuanyunyunzang.art/xy-logs/ingest';
+  static const String endpoint = 'https://chuanyunyunzang.art/xy-logs/ingest';
 
   /// 与服务器 `/opt/xy-logs/env` 里的 XY_LOGS_TOKEN 一致。
   /// 这不是高价值凭据（只能写日志，读不到任何东西），写在客户端可接受。
   static const String _token = 'lIUanggJetfrdgh7T9MGrIvkpJ9poa3';
+
+  /// 客户端写入接口令牌（诊断日志 / 反馈共用，只具备写入能力）。
+  static String get apiToken => _token;
 
   /// 攒够这么多字节就上报。
   /// [XY] v0.5.1：3KB → 16KB，减少服务端小文件数量；
@@ -73,7 +75,7 @@ class DiagnosticReporter {
   /// 上一次上报结果，供设置页展示。
   String lastResult = '尚未上报';
 
-  /// [XY] v0.1.57：当前账号解析器（kg:<userid> / local:guest）。
+  /// [XY] v0.1.57：当前账号解析器（`kg:<userid>` / `local:guest`）。
   /// 由 main 装配（与本地歌单/收藏的账号隔离同源）。
   String Function()? accountIdResolver;
 
@@ -103,7 +105,8 @@ class DiagnosticReporter {
     final prefs = await SharedPreferences.getInstance();
     var id = prefs.getString(_deviceKey);
     if (id == null || id.isEmpty) {
-      final raw = DateTime.now().microsecondsSinceEpoch.toString() +
+      final raw =
+          DateTime.now().microsecondsSinceEpoch.toString() +
           Platform.operatingSystem +
           (Platform.localHostname);
       id = sha256.convert(utf8.encode(raw)).toString().substring(0, 12);
@@ -165,8 +168,7 @@ class DiagnosticReporter {
     }
     if (!force && _failCount > 0) {
       // 退避：1m / 5m / 30m / 2h
-      final wait = const [60, 300, 1800, 7200][
-          _failCount.clamp(1, 4) - 1];
+      final wait = const [60, 300, 1800, 7200][_failCount.clamp(1, 4) - 1];
       if (_lastFailAt != null &&
           DateTime.now().difference(_lastFailAt!).inSeconds < wait) {
         return false;
@@ -214,7 +216,8 @@ class DiagnosticReporter {
           final androidId = (identity['androidId'] ?? '').toString();
           if (androidId.isNotEmpty) deviceStable = androidId;
           deviceModel =
-              '${identity['manufacturer'] ?? ''} ${identity['model'] ?? ''}'.trim();
+              '${identity['manufacturer'] ?? ''} ${identity['model'] ?? ''}'
+                  .trim();
           osVersion =
               'Android ${identity['release'] ?? ''} (API ${identity['sdkInt'] ?? ''})';
         }
@@ -242,42 +245,48 @@ class DiagnosticReporter {
           .toString()
           .substring(0, 24);
       try {
-        final resp = await Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 15),
-          receiveTimeout: const Duration(seconds: 20),
-          sendTimeout: const Duration(seconds: 20),
-        )).post<List<int>>(
-          endpoint,
-          data: gz,
-          options: Options(
-            contentType: 'application/octet-stream',
-            // 必须显式声明 bytes：泛型写成 List<int> 但 responseType 默认是 json，
-            // Dio 会把响应当 Map 解析再强转 → `_Map is not a subtype of List<int>?`。
-            responseType: ResponseType.bytes,
-            headers: <String, Object?>{
-              'X-Xy-Token': _token,
-              // [XY] v0.1.57：完整上传标识。
-              // 安装 ID（稳定但随清数据变化）+ Android ID（跨重装稳定）+ 账号类别。
-              'X-Xy-Device': device,
-              'X-Xy-Device-Stable': deviceStable,
-              'X-Xy-Account': accountLabel,
-              'X-Xy-Version': _appVersion,
-              'X-Xy-Build': _appBuild,
-              'X-Xy-Platform': Platform.operatingSystem,
-              'X-Xy-Model': Uri.encodeComponent(deviceModel),
-              'X-Xy-Os': Uri.encodeComponent(osVersion),
-              // 本次分片的来源与边界（服务端写入 meta，用于去重/续传核对）。
-              'X-Xy-File': name,
-              'X-Xy-Offset': '$offset',
-              'X-Xy-End': '$end',
-              'X-Xy-Chunk-Sha256': chunkSha,
-              'X-Xy-Upload-Id': uploadId,
-              'X-Xy-Client-Time': '${DateTime.now().millisecondsSinceEpoch}',
-            },
-            validateStatus: (s) => s != null && s >= 200 && s < 300,
-          ),
-        );
-        if (resp.statusCode != null && resp.statusCode! >= 200 && resp.statusCode! < 300) {
+        final resp =
+            await Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 15),
+                receiveTimeout: const Duration(seconds: 20),
+                sendTimeout: const Duration(seconds: 20),
+              ),
+            ).post<List<int>>(
+              endpoint,
+              data: gz,
+              options: Options(
+                contentType: 'application/octet-stream',
+                // 必须显式声明 bytes：泛型写成 List<int> 但 responseType 默认是 json，
+                // Dio 会把响应当 Map 解析再强转 → `_Map is not a subtype of List<int>?`。
+                responseType: ResponseType.bytes,
+                headers: <String, Object?>{
+                  'X-Xy-Token': _token,
+                  // [XY] v0.1.57：完整上传标识。
+                  // 安装 ID（稳定但随清数据变化）+ Android ID（跨重装稳定）+ 账号类别。
+                  'X-Xy-Device': device,
+                  'X-Xy-Device-Stable': deviceStable,
+                  'X-Xy-Account': accountLabel,
+                  'X-Xy-Version': _appVersion,
+                  'X-Xy-Build': _appBuild,
+                  'X-Xy-Platform': Platform.operatingSystem,
+                  'X-Xy-Model': Uri.encodeComponent(deviceModel),
+                  'X-Xy-Os': Uri.encodeComponent(osVersion),
+                  // 本次分片的来源与边界（服务端写入 meta，用于去重/续传核对）。
+                  'X-Xy-File': name,
+                  'X-Xy-Offset': '$offset',
+                  'X-Xy-End': '$end',
+                  'X-Xy-Chunk-Sha256': chunkSha,
+                  'X-Xy-Upload-Id': uploadId,
+                  'X-Xy-Client-Time':
+                      '${DateTime.now().millisecondsSinceEpoch}',
+                },
+                validateStatus: (s) => s != null && s >= 200 && s < 300,
+              ),
+            );
+        if (resp.statusCode != null &&
+            resp.statusCode! >= 200 &&
+            resp.statusCode! < 300) {
           await prefs.setInt(offsetKey, end);
           sentAny = true;
           lastResult =
@@ -333,7 +342,10 @@ class DiagnosticReporter {
 
   /// 文件已发完且超过保留天数 → 删除，并清掉 offset 键。
   Future<void> _maybeDeleteOld(
-      File file, SharedPreferences prefs, String offsetKey) async {
+    File file,
+    SharedPreferences prefs,
+    String offsetKey,
+  ) async {
     try {
       final age = DateTime.now().difference(file.lastModifiedSync());
       if (age.inDays < keepDays) return;

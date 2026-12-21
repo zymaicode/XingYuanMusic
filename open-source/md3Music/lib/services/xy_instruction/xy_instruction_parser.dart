@@ -228,8 +228,14 @@ class XyInstructionParser {
             dedupe = parsed;
           }
         }
-        if (sources.isNotEmpty && target != null) {
-          return XyMergeOp(sources: sources, target: target, dedupe: dedupe);
+        final match = _parseMatch(map['match'], index, issues);
+        if (sources.isNotEmpty && target != null && match != null) {
+          return XyMergeOp(
+            sources: sources,
+            target: target,
+            dedupe: dedupe,
+            match: match,
+          );
         }
         return null;
       case 'dedupe':
@@ -247,7 +253,10 @@ class XyInstructionParser {
           'dedupe.playlist 必须是非空歌单名',
           issues,
         );
-        return playlist == null ? null : XyDedupeOp(playlist: playlist);
+        final match = _parseMatch(map['match'], index, issues);
+        return playlist == null || match == null
+            ? null
+            : XyDedupeOp(playlist: playlist, match: match);
       case 'rename':
         _rejectUnknown(
           map,
@@ -277,7 +286,7 @@ class XyInstructionParser {
       case 'sort':
         _rejectUnknown(
           map,
-          const <String>{'op', 'playlist', 'by', 'order'},
+          const <String>{'op', 'playlist', 'by', 'order', 'fields'},
           index,
           'ops[$index]',
           issues,
@@ -289,19 +298,9 @@ class XyInstructionParser {
           'sort.playlist 必须是非空歌单名',
           issues,
         );
-        final byRaw = map['by'];
-        final by = byRaw is String ? byRaw.trim().toLowerCase() : byRaw;
-        XySortField? field;
-        if (by is! String) {
-          issues.add(
-            XyInstructionIssue(
-              opIndex: index,
-              path: 'ops[$index].by',
-              message: 'sort.by 必须是 title/artist/album/duration',
-            ),
-          );
-        } else {
-          field = switch (by) {
+        XySortField? parseSortField(dynamic raw, String path) {
+          final by = raw is String ? raw.trim().toLowerCase() : raw;
+          final field = switch (by) {
             'title' => XySortField.title,
             'artist' => XySortField.artist,
             'album' => XySortField.album,
@@ -312,28 +311,78 @@ class XyInstructionParser {
             issues.add(
               XyInstructionIssue(
                 opIndex: index,
-                path: 'ops[$index].by',
-                message: '不支持的排序字段：$by',
+                path: path,
+                message: 'sort.by 必须是 title/artist/album/duration',
               ),
             );
           }
+          return field;
         }
-        var descending = false;
-        final rawOrder = map['order'];
-        if (rawOrder != null) {
-          final order = rawOrder is String ? rawOrder.trim().toLowerCase() : '';
-          if (order == 'desc') {
-            descending = true;
-          } else if (order != 'asc') {
+
+        bool parseDescending(dynamic raw, String path) {
+          if (raw == null) return false;
+          final order = raw is String ? raw.trim().toLowerCase() : '';
+          if (order == 'desc') return true;
+          if (order == 'asc') return false;
+          issues.add(
+            XyInstructionIssue(
+              opIndex: index,
+              path: path,
+              message: 'sort.order 只能是 asc 或 desc',
+            ),
+          );
+          return false;
+        }
+
+        final rawFields = map['fields'];
+        if (rawFields != null) {
+          if (rawFields is! List || rawFields.isEmpty || rawFields.length > 4) {
             issues.add(
               XyInstructionIssue(
                 opIndex: index,
-                path: 'ops[$index].order',
-                message: 'sort.order 只能是 asc 或 desc',
+                path: 'ops[$index].fields',
+                message: 'sort.fields 必须是 1 到 4 个排序字段数组',
               ),
             );
+            return null;
           }
+          final keys = <XySortKey>[];
+          var bad = false;
+          for (var i = 0; i < rawFields.length; i++) {
+            final item = rawFields[i];
+            if (item is! Map) {
+              bad = true;
+              issues.add(
+                XyInstructionIssue(
+                  opIndex: index,
+                  path: 'ops[$index].fields[$i]',
+                  message: 'sort.fields 每项必须是对象',
+                ),
+              );
+              continue;
+            }
+            final m = Map<String, dynamic>.from(item);
+            final f = parseSortField(m['by'], 'ops[$index].fields[$i].by');
+            final d = parseDescending(
+              m['order'],
+              'ops[$index].fields[$i].order',
+            );
+            if (f == null) {
+              bad = true;
+            } else {
+              keys.add(XySortKey(field: f, descending: d));
+            }
+          }
+          if (bad || playlist == null || keys.isEmpty) return null;
+          return XySortOp(
+            playlist: playlist,
+            field: keys.first.field,
+            descending: keys.first.descending,
+            keys: List<XySortKey>.unmodifiable(keys),
+          );
         }
+        final field = parseSortField(map['by'], 'ops[$index].by');
+        final descending = parseDescending(map['order'], 'ops[$index].order');
         if (playlist != null && field != null) {
           return XySortOp(
             playlist: playlist,
@@ -479,6 +528,262 @@ class XyInstructionParser {
         if (playlist == null) return null;
         if (map['seed'] != null && seed == null) return null;
         return XyShuffleOp(playlist: playlist, seed: seed);
+      case 'inspect':
+      case 'list':
+        final rawScope = map['scope'];
+        String scope;
+        if (rawScope == null) {
+          scope = (map['playlist'] != null || map['source'] != null)
+              ? 'playlist'
+              : 'playlists';
+        } else if (rawScope is String) {
+          final s = rawScope.trim().toLowerCase();
+          if (s == 'playlists' || s == 'all') {
+            scope = 'playlists';
+          } else if (s == 'playlist' || s == 'songs') {
+            scope = 'playlist';
+          } else if (s == 'favorites' || s == 'favorite') {
+            scope = 'favorites';
+          } else {
+            issues.add(
+              XyInstructionIssue(
+                opIndex: index,
+                path: 'ops[$index].scope',
+                message: 'inspect.scope 只能是 playlists、playlist 或 favorites',
+              ),
+            );
+            return null;
+          }
+        } else {
+          issues.add(
+            XyInstructionIssue(
+              opIndex: index,
+              path: 'ops[$index].scope',
+              message: 'inspect.scope 必须是字符串',
+            ),
+          );
+          return null;
+        }
+        String? playlist;
+        if (scope == 'playlist') {
+          playlist = _requireNonEmpty(
+            map['playlist'] ?? map['source'],
+            index,
+            'playlist',
+            'inspect.playlist 必须是非空歌单名',
+            issues,
+          );
+        }
+        final where = _parseFilter(map['where'], index, 'where', false, issues);
+        if (map['where'] != null && where == null) return null;
+        if (scope == 'playlists' && where != null) {
+          issues.add(
+            XyInstructionIssue(
+              opIndex: index,
+              path: 'ops[$index].where',
+              message: 'inspect.where 仅支持 playlist 范围',
+            ),
+          );
+          return null;
+        }
+        final limit = _parseLimit(map['limit'], index, 'limit', issues);
+        if (map['limit'] != null && limit == null) return null;
+        if (scope == 'playlist' && playlist == null) return null;
+        return XyInspectOp(
+          scope: scope,
+          playlist: playlist,
+          where: where,
+          limit: limit,
+        );
+      case 'keep_songs':
+        final playlist = _requireNonEmpty(
+          map['playlist'],
+          index,
+          'playlist',
+          'keep_songs.playlist 必须是非空歌单名',
+          issues,
+        );
+        final where = _parseFilter(map['where'], index, 'where', true, issues);
+        final limit = _parseLimit(map['limit'], index, 'limit', issues);
+        if (playlist == null || where == null) return null;
+        if (map['limit'] != null && limit == null) return null;
+        return XyKeepSongsOp(playlist: playlist, where: where, limit: limit);
+      case 'clear':
+        final playlist = _requireNonEmpty(
+          map['playlist'],
+          index,
+          'playlist',
+          'clear.playlist 必须是非空歌单名',
+          issues,
+        );
+        return playlist == null ? null : XyClearOp(playlist: playlist);
+      case 'move':
+        final playlist = _requireNonEmpty(
+          map['playlist'],
+          index,
+          'playlist',
+          'move.playlist 必须是非空歌单名',
+          issues,
+        );
+        final where = _parseFilter(map['where'], index, 'where', true, issues);
+        final position = _parseRequiredIntRange(
+          map['position'],
+          index,
+          'position',
+          1,
+          kXyInstructionMaxSelect,
+          issues,
+        );
+        if (playlist == null || where == null || position == null) return null;
+        return XyMoveOp(playlist: playlist, where: where, position: position);
+      case 'restore_order':
+        final playlist = _requireNonEmpty(
+          map['playlist'],
+          index,
+          'playlist',
+          'restore_order.playlist 必须是非空歌单名',
+          issues,
+        );
+        return playlist == null ? null : XyRestoreOrderOp(playlist: playlist);
+      case 'trim':
+        final playlist = _requireNonEmpty(
+          map['playlist'],
+          index,
+          'playlist',
+          'trim.playlist 必须是非空歌单名',
+          issues,
+        );
+        final keep = _parseRequiredIntRange(
+          map['keep'],
+          index,
+          'keep',
+          0,
+          kXyInstructionMaxSelect,
+          issues,
+        );
+        var from = 'start';
+        final rawFrom = map['from'];
+        if (rawFrom != null) {
+          if (rawFrom is String &&
+              (rawFrom.trim().toLowerCase() == 'start' ||
+                  rawFrom.trim().toLowerCase() == 'end')) {
+            from = rawFrom.trim().toLowerCase();
+          } else {
+            issues.add(
+              XyInstructionIssue(
+                opIndex: index,
+                path: 'ops[$index].from',
+                message: 'trim.from 只能是 start 或 end',
+              ),
+            );
+            return null;
+          }
+        }
+        if (playlist == null || keep == null) return null;
+        return XyTrimOp(playlist: playlist, keep: keep, from: from);
+      case 'split':
+        final playlist = _requireNonEmpty(
+          map['playlist'],
+          index,
+          'playlist',
+          'split.playlist 必须是非空歌单名',
+          issues,
+        );
+        final rawBy = map['by'];
+        String? by;
+        if (rawBy is String) {
+          final b = rawBy.trim().toLowerCase();
+          if (b == 'artist' || b == 'album' || b == 'source_tag') {
+            by = b;
+          }
+        }
+        if (by == null) {
+          issues.add(
+            XyInstructionIssue(
+              opIndex: index,
+              path: 'ops[$index].by',
+              message: 'split.by 只能是 artist/album/source_tag',
+            ),
+          );
+          return null;
+        }
+        String? targetPrefix;
+        final rawPrefix = map['targetPrefix'] ?? map['target_prefix'];
+        if (rawPrefix != null) {
+          if (rawPrefix is! String ||
+              rawPrefix.trim().length > 100 ||
+              _hasControlChar(rawPrefix.trim())) {
+            issues.add(
+              XyInstructionIssue(
+                opIndex: index,
+                path: 'ops[$index].targetPrefix',
+                message: 'split.targetPrefix 必须是不超过 100 字符的字符串',
+              ),
+            );
+            return null;
+          }
+          if (rawPrefix.trim().isNotEmpty) targetPrefix = rawPrefix.trim();
+        }
+        if (playlist == null) return null;
+        return XySplitOp(
+          playlist: playlist,
+          by: by,
+          targetPrefix: targetPrefix,
+        );
+      case 'export':
+        final playlist = _requireNonEmpty(
+          map['playlist'],
+          index,
+          'playlist',
+          'export.playlist 必须是非空歌单名',
+          issues,
+        );
+        var format = 'm3u';
+        final rawFormat = map['format'];
+        if (rawFormat != null) {
+          if (rawFormat is String) {
+            final v = rawFormat.trim().toLowerCase();
+            if (v == 'm3u' || v == 'm3u8') {
+              format = 'm3u';
+            } else if (v == 'json') {
+              format = 'json';
+            } else {
+              issues.add(
+                XyInstructionIssue(
+                  opIndex: index,
+                  path: 'ops[$index].format',
+                  message: 'export.format 只能是 m3u 或 json',
+                ),
+              );
+              return null;
+            }
+          } else {
+            issues.add(
+              XyInstructionIssue(
+                opIndex: index,
+                path: 'ops[$index].format',
+                message: 'export.format 必须是字符串',
+              ),
+            );
+            return null;
+          }
+        }
+        if (playlist == null) return null;
+        return XyExportOp(playlist: playlist, format: format);
+      case 'favorite_add':
+        final sources = _parseSources(map['sources'], index, 'sources', issues);
+        final where = _parseFilter(map['where'], index, 'where', false, issues);
+        final limit = _parseLimit(map['limit'], index, 'limit', issues);
+        if (sources == null) return null;
+        if (map['where'] != null && where == null) return null;
+        if (map['limit'] != null && limit == null) return null;
+        return XyFavoriteAddOp(sources: sources, where: where, limit: limit);
+      case 'favorite_remove':
+        final where = _parseFilter(map['where'], index, 'where', true, issues);
+        final limit = _parseLimit(map['limit'], index, 'limit', issues);
+        if (where == null) return null;
+        if (map['limit'] != null && limit == null) return null;
+        return XyFavoriteRemoveOp(where: where, limit: limit);
       default:
         issues.add(
           XyInstructionIssue(
@@ -563,8 +868,9 @@ class XyInstructionParser {
     int index,
     String field,
     bool required,
-    List<XyInstructionIssue> issues,
-  ) {
+    List<XyInstructionIssue> issues, {
+    bool allowAny = true,
+  }) {
     if (raw == null) {
       if (required) {
         issues.add(
@@ -636,6 +942,89 @@ class XyInstructionParser {
       return n;
     }
 
+    List<String>? readTagList(String key) {
+      final value = map[key];
+      if (value == null) return null;
+      final out = <String>[];
+      if (value is String) {
+        final s = value.trim();
+        if (s.isNotEmpty && s.length <= 200 && !_hasControlChar(s)) {
+          out.add(s);
+        }
+      } else if (value is List && value.isNotEmpty && value.length <= 20) {
+        for (final item in value) {
+          if (item is! String) {
+            invalid = true;
+            continue;
+          }
+          final s = item.trim();
+          if (s.isEmpty || s.length > 200 || _hasControlChar(s)) {
+            invalid = true;
+            continue;
+          }
+          out.add(s);
+        }
+      } else {
+        invalid = true;
+      }
+      if (invalid || out.isEmpty) {
+        invalid = true;
+        issues.add(
+          XyInstructionIssue(
+            opIndex: index,
+            path: 'ops[$index].$field.$key',
+            message: '$key 必须是非空标签数组（最多 20 个）',
+          ),
+        );
+        return null;
+      }
+      return out;
+    }
+
+    var any = const <XySongFilter>[];
+    final rawAny = map['any'];
+    if (rawAny != null) {
+      if (!allowAny) {
+        invalid = true;
+        issues.add(
+          XyInstructionIssue(
+            opIndex: index,
+            path: 'ops[$index].$field.any',
+            message: 'any 不支持嵌套',
+          ),
+        );
+      } else if (rawAny is! List ||
+          rawAny.isEmpty ||
+          rawAny.length > kXyInstructionMaxFilterOr) {
+        invalid = true;
+        issues.add(
+          XyInstructionIssue(
+            opIndex: index,
+            path: 'ops[$index].$field.any',
+            message: 'any 必须是 1 到 $kXyInstructionMaxFilterOr 个筛选条件数组',
+          ),
+        );
+      } else {
+        final parsedAny = <XySongFilter>[];
+        for (var i = 0; i < rawAny.length; i++) {
+          final sub = _parseFilter(
+            rawAny[i],
+            index,
+            '$field.any[$i]',
+            true,
+            issues,
+            allowAny: false,
+          );
+          if (sub == null) {
+            invalid = true;
+          } else {
+            parsedAny.add(sub);
+          }
+        }
+        any = parsedAny;
+      }
+    }
+
     final filter = XySongFilter(
       titleContains: readText('title_contains'),
       artistContains: readText('artist_contains'),
@@ -643,10 +1032,15 @@ class XyInstructionParser {
       titleEquals: readText('title_equals'),
       artistEquals: readText('artist_equals'),
       albumEquals: readText('album_equals'),
+      titleNotContains: readText('title_not_contains'),
+      artistNotContains: readText('artist_not_contains'),
+      albumNotContains: readText('album_not_contains'),
       sourceTag: readText('source_tag'),
       sourceTagPrefix: readText('source_tag_prefix'),
+      sourceTagIn: readTagList('source_tag_in'),
       minDurationSec: readDuration('min_duration'),
       maxDurationSec: readDuration('max_duration'),
+      any: any,
     );
     if (invalid) return null;
     if (filter.isEmpty) {
@@ -769,6 +1163,49 @@ class XyInstructionParser {
 
   static bool _hasControlChar(String value) =>
       value.codeUnits.any((c) => c < 0x20 || c == 0x7F);
+
+  static int? _parseRequiredIntRange(
+    dynamic raw,
+    int index,
+    String field,
+    int min,
+    int max,
+    List<XyInstructionIssue> issues,
+  ) {
+    final n = _parseInt(raw);
+    if (n == null || n < min || n > max) {
+      issues.add(
+        XyInstructionIssue(
+          opIndex: index,
+          path: 'ops[$index].$field',
+          message: '$field 必须是 $min 到 $max 之间的整数',
+        ),
+      );
+      return null;
+    }
+    return n;
+  }
+
+  static String? _parseMatch(
+    dynamic raw,
+    int index,
+    List<XyInstructionIssue> issues,
+  ) {
+    if (raw == null) return 'exact';
+    if (raw is String) {
+      final v = raw.trim().toLowerCase();
+      if (v == 'exact') return 'exact';
+      if (v == 'identity' || v == 'title_artist') return 'identity';
+    }
+    issues.add(
+      XyInstructionIssue(
+        opIndex: index,
+        path: 'ops[$index].match',
+        message: 'match 只能是 exact 或 identity',
+      ),
+    );
+    return null;
+  }
 
   static bool? _parseBool(dynamic value) {
     if (value is bool) return value;

@@ -3,8 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/models/playlist.dart';
+import '../../providers/favorites_provider.dart';
 import '../../data/models/playlist_edit_snapshot.dart';
 import '../../data/models/song.dart';
 import '../../services/xy_instruction/xy_instruction_models.dart';
@@ -32,6 +34,7 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
   XyInstructionApplyResult? _lastResult;
   bool _busy = false;
   List<Playlist>? _playlists;
+  List<XyInstructionApplyResult> _undoHistory = <XyInstructionApplyResult>[];
   final GlobalKey _previewKey = GlobalKey();
   final GlobalKey _resultKey = GlobalKey();
   final Stopwatch _pageSw = Stopwatch();
@@ -42,6 +45,7 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
     _pageSw.start();
     XyInstructionTelemetry.action('page_open');
     unawaited(_refreshPlaylistSummary(trigger: 'init'));
+    unawaited(_refreshUndoHistory());
   }
 
   @override
@@ -52,6 +56,19 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
     );
     _controller.dispose();
     super.dispose();
+  }
+
+  void _refreshFavoritesProvider() {
+    try {
+      unawaited(
+        Provider.of<FavoritesProvider>(context, listen: false).loadFavorites(),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _refreshUndoHistory() async {
+    final history = await _service.loadUndoHistory();
+    if (mounted) setState(() => _undoHistory = history);
   }
 
   Future<void> _refreshPlaylistSummary({String trigger = 'auto'}) async {
@@ -101,28 +118,42 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _copyPrompt({required bool includeContext}) async {
+  Future<void> _copyPrompt({
+    required bool includeContext,
+    bool fullContext = false,
+  }) async {
     if (_busy) return;
     final sw = Stopwatch()..start();
     setState(() => _busy = true);
     try {
-      final text = await _service.buildPrompt(includeContext: includeContext);
+      final text = await _service.buildPrompt(
+        includeContext: includeContext,
+        includeAllSongs: fullContext,
+      );
       await Clipboard.setData(ClipboardData(text: text));
       XyInstructionTelemetry.action(
         'copy_prompt',
         extra: <String, Object?>{
           'ctx': includeContext,
+          'full': fullContext,
           'ok': true,
           'len': text.length,
           'ms': sw.elapsedMilliseconds,
         },
       );
-      _toast(includeContext ? '已复制规则和歌单摘要；请在网页 AI 里补充你的整理需求' : '已复制规则文档');
+      _toast(
+        fullContext
+            ? '已复制规则和完整歌单内容'
+            : includeContext
+            ? '已复制规则和歌单摘要；请在网页 AI 里补充你的整理需求'
+            : '已复制规则文档',
+      );
     } catch (e) {
       XyInstructionTelemetry.action(
         'copy_prompt',
         extra: <String, Object?>{
           'ctx': includeContext,
+          'full': fullContext,
           'ok': false,
           'ms': sw.elapsedMilliseconds,
           'err': XyInstructionTelemetry.errType(e),
@@ -219,7 +250,11 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
       } else if (preview.plan != null && preview.plan!.errors.isNotEmpty) {
         _toast('指令校验未通过，请查看错误提示');
       } else if (preview.plan != null && !preview.plan!.hasChanges) {
-        _toast('预览完成：没有产生任何变更');
+        _toast(
+          preview.plan!.inspections.isNotEmpty
+              ? '查询/导出完成，请查看结果'
+              : '预览完成：没有产生任何变更',
+        );
       } else {
         _toast('预览已生成，请确认后执行');
       }
@@ -262,7 +297,14 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
       );
       _scrollTo(_resultKey);
       await _refreshPlaylistSummary(trigger: 'post_apply');
-      _toast('已执行 ${result.changes.length} 项歌单变更');
+      await _refreshUndoHistory();
+      if (result.undo.previousFavorites != null) _refreshFavoritesProvider();
+      final favChanged = result.undo.previousFavorites != null;
+      _toast(
+        result.changes.isEmpty && favChanged
+            ? '已更新本地「我喜欢」'
+            : '已执行 ${result.changes.length} 项歌单变更',
+      );
     } on PlaylistEditConflictException catch (e) {
       XyInstructionTelemetry.action(
         'apply',
@@ -295,7 +337,7 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
   }
 
   Future<void> _undoLast() async {
-    final result = _lastResult;
+    final result = _undoHistory.isNotEmpty ? _undoHistory.first : _lastResult;
     if (_busy || result == null) return;
     final sw = Stopwatch()..start();
     setState(() => _busy = true);
@@ -315,6 +357,8 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
         },
       );
       await _refreshPlaylistSummary(trigger: 'post_undo');
+      await _refreshUndoHistory();
+      if (result.undo.previousFavorites != null) _refreshFavoritesProvider();
       _toast('已撤销本次指令变更');
     } on PlaylistEditConflictException catch (e) {
       XyInstructionTelemetry.action(
@@ -341,6 +385,221 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       _toast('撤销失败：$e');
+    }
+  }
+
+  Future<void> _showImportDialog() async {
+    if (_busy) return;
+    final contentController = TextEditingController();
+    final nameController = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('导入歌单清单'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: '歌单名称（可选）'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: contentController,
+                  minLines: 6,
+                  maxLines: 10,
+                  decoration: const InputDecoration(
+                    labelText: '粘贴 M3U 或 JSON 清单',
+                    hintText: '#EXTM3U ...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final text = contentController.text;
+              final name = nameController.text;
+              Navigator.of(dialogContext).pop();
+              unawaited(_importPlaylist(text, name));
+            },
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+    contentController.dispose();
+    nameController.dispose();
+  }
+
+  Future<void> _importPlaylist(String content, String name) async {
+    if (_busy) return;
+    if (content.trim().isEmpty) {
+      _toast('请先粘贴 M3U 或 JSON 清单');
+      return;
+    }
+    final sw = Stopwatch()..start();
+    setState(() => _busy = true);
+    try {
+      final result = await _service.importPlaylistFromText(
+        content,
+        name: name.trim().isEmpty ? null : name,
+      );
+      if (!mounted) return;
+      setState(() {
+        _lastResult = result;
+        _preview = null;
+        _busy = false;
+      });
+      XyInstructionTelemetry.action(
+        'import',
+        extra: <String, Object?>{
+          'ok': true,
+          'songs': result.changes.isEmpty
+              ? 0
+              : result.changes.first.after.songCount,
+          'ms': sw.elapsedMilliseconds,
+        },
+      );
+      _scrollTo(_resultKey);
+      await _refreshPlaylistSummary(trigger: 'import');
+      await _refreshUndoHistory();
+      final count = result.changes.isEmpty
+          ? 0
+          : result.changes.first.after.songCount;
+      _toast('已导入歌单（$count 首）');
+    } catch (e) {
+      XyInstructionTelemetry.action(
+        'import',
+        extra: <String, Object?>{
+          'ok': false,
+          'err': XyInstructionTelemetry.errType(e),
+          'ms': sw.elapsedMilliseconds,
+        },
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast('导入失败：$e');
+    }
+  }
+
+  Future<void> _showExportDialog() async {
+    if (_busy) return;
+    List<Playlist> playlists;
+    try {
+      playlists = _playlists ?? await _service.loadVisiblePlaylists();
+    } catch (e) {
+      _toast('读取歌单失败，请稍后重试');
+      return;
+    }
+    if (!mounted) return;
+    if (playlists.isEmpty) {
+      _toast('还没有可导出的普通本地歌单');
+      return;
+    }
+    var selected = playlists.first.name;
+    var format = 'm3u';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('导出歌单'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                key: ValueKey<String>('export-playlist-$selected'),
+                initialValue: selected,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: '歌单'),
+                items: [
+                  for (final p in playlists)
+                    DropdownMenuItem<String>(
+                      value: p.name,
+                      child: Text(p.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => selected = v);
+                },
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey<String>('export-format-$format'),
+                initialValue: format,
+                decoration: const InputDecoration(labelText: '格式'),
+                items: const [
+                  DropdownMenuItem<String>(value: 'm3u', child: Text('M3U')),
+                  DropdownMenuItem<String>(value: 'json', child: Text('JSON')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => format = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final chosen = selected;
+                final chosenFormat = format;
+                Navigator.of(dialogContext).pop();
+                unawaited(_exportPlaylist(chosen, chosenFormat));
+              },
+              child: const Text('导出并复制'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportPlaylist(String name, String format) async {
+    if (_busy) return;
+    final sw = Stopwatch()..start();
+    setState(() => _busy = true);
+    try {
+      final text = await _service.exportPlaylistText(name, format: format);
+      await Clipboard.setData(ClipboardData(text: text));
+      XyInstructionTelemetry.action(
+        'export',
+        extra: <String, Object?>{
+          'ok': true,
+          'format': format,
+          'len': text.length,
+          'ms': sw.elapsedMilliseconds,
+        },
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast('已导出并复制 ${format.toUpperCase()} 清单（${text.length} 字符）');
+    } catch (e) {
+      XyInstructionTelemetry.action(
+        'export',
+        extra: <String, Object?>{
+          'ok': false,
+          'format': format,
+          'err': XyInstructionTelemetry.errType(e),
+          'ms': sw.elapsedMilliseconds,
+        },
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast('导出失败：$e');
     }
   }
 
@@ -474,22 +733,26 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
         content: const SingleChildScrollView(
           child: Text(
             '使用步骤\n'
-            '1. 点击“复制规则 + 歌单摘要”。\n'
+            '1. 点击“复制规则 + 歌单摘要”；要查看完整歌曲列表时点击“复制完整歌单”。\n'
             '2. 粘贴到 DeepSeek、豆包、通义千问等网页 AI，并在同一条消息里补充你的需求。\n'
-            '   示例：把“歌单A”和“歌单B”合并成“合并结果”，去掉重复歌曲。\n'
+            '   查看类问题（如“检查歌单列表”）可直接中文回答；整理类需求会返回 JSON。\n'
             '3. 把 AI 返回的 JSON 粘贴到下方输入框。\n'
-            '4. 点击“生成预览”，确认变更后点击“确认执行”。\n\n'
+            '4. 点击“生成预览”：查询/导出显示结果卡，修改类确认后点击“确认执行”。\n\n'
             '支持的指令\n'
             '• 新建/删除歌单（create / delete）\n'
             '• 合并歌单（merge）、歌单去重（dedupe）、重命名（rename）、排序（sort）\n'
             '• 反转顺序（reverse）、随机打乱（shuffle）\n'
-            '• 追加歌曲（append）、按条件移除歌曲（remove_songs）、筛选创建新歌单（extract）\n'
-            '• 筛选条件：标题/歌手/专辑包含或等于、来源标签、时长范围（条件之间按 AND 匹配）\n\n'
+            '• 追加歌曲（append）、按条件移除歌曲（remove_songs）、只保留匹配歌曲（keep_songs）、清空（clear）\n'
+            '• 筛选创建新歌单（extract）、拆分歌单（split）、裁剪（trim）\n'
+            '• 移动歌曲（move）、恢复原始顺序（restore_order）\n'
+            '• 只读查询/导出：inspect / list、export（M3U / JSON）\n'
+            '• 本地「我喜欢」：favorite_add / favorite_remove（不触发云端同步）\n'
+            '• 筛选条件：包含/不包含/等于、来源标签集合、时长范围；支持 any OR 子条件，顶层条件仍为 AND\n\n'
             '当前限制\n'
-            '• 只作用于当前账号可操作的普通本地歌单；「我喜欢」、其他账号歌单和云端歌单不参与。\n'
-            '• 删除歌单、移除歌曲会修改本地数据，但会先展示预览，执行后可撤销。\n'
-            '• 首版不支持从网络搜索添加新歌、跨来源同曲自动合并、标签/歌词/音质修改和播放控制。\n'
-            '• 去重只按相同曲目 ID 与来源判断，不把不同来源的同名歌曲自动合并。\n'
+            '• 普通歌单只作用于当前账号可操作的本地歌单；「我喜欢」仅支持本地列表操作。\n'
+            '• 删除、移除、清空、裁剪、拆分、收藏增删会修改本地数据，但会先展示预览，执行后可撤销。\n'
+            '• 不支持从网络搜索添加新歌、标签/歌词/音质修改和播放控制。\n'
+            '• 去重默认按相同曲目 ID 与来源判断；merge/dedupe 可显式指定 match=identity，按归一化歌名/歌手/版本标签/时长跨来源去重。\n'
             '• 单次最多 20 条指令、每个合并/追加操作最多 20 个来源、新歌单最多 50000 首；输入最大 256 KB、JSON 最多 32 层。\n\n'
             'AI 输出不对时\n'
             '• 让网页 AI 只输出一个 JSON 对象，不要输出额外解释。\n'
@@ -532,6 +795,17 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
               _buildIntroCard(cs, tt),
               const SizedBox(height: 12),
               _buildPromptActions(cs, tt),
+              if (_undoHistory.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _undoLast,
+                    icon: const Icon(Icons.history, size: 18),
+                    label: Text('撤销上一批（${_undoHistory.length} 批可撤销）'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               _buildPlaylistSummaryCard(cs, tt),
               const SizedBox(height: 16),
@@ -771,9 +1045,26 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
           label: const Text('复制规则 + 歌单摘要'),
         ),
         OutlinedButton.icon(
+          onPressed: _busy
+              ? null
+              : () => _copyPrompt(includeContext: true, fullContext: true),
+          icon: const Icon(Icons.library_books_outlined, size: 18),
+          label: const Text('复制完整歌单'),
+        ),
+        OutlinedButton.icon(
           onPressed: _busy ? null : () => _copyPrompt(includeContext: false),
           icon: const Icon(Icons.description_outlined, size: 18),
           label: const Text('仅复制规则'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _showImportDialog,
+          icon: const Icon(Icons.file_download_outlined, size: 18),
+          label: const Text('导入清单'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _showExportDialog,
+          icon: const Icon(Icons.file_upload_outlined, size: 18),
+          label: const Text('导出歌单'),
         ),
       ],
     );
@@ -865,38 +1156,46 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
       if (plan.errors.isNotEmpty) {
         children.add(_buildIssueList(cs, tt, plan.errors));
         children.add(_buildErrorHint(cs, tt));
-      } else if (!plan.hasChanges) {
-        children.add(
-          Text(
-            '预览完成：没有产生任何变更。',
-            style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        );
       } else {
-        children.add(
-          Text(
-            '4. 确认变更预览',
-            style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        );
-        if (plan.warnings.isNotEmpty) {
-          children.add(const SizedBox(height: 6));
-          for (final w in plan.warnings) {
-            children.add(Text('提示：$w', style: tt.bodySmall));
-          }
-        }
-        for (final diff in plan.changes) {
+        for (final inspection in plan.inspections) {
+          children.add(_buildInspectionCard(cs, tt, inspection));
           children.add(const SizedBox(height: 8));
-          children.add(_buildDiffCard(cs, tt, diff));
         }
-        children.add(const SizedBox(height: 12));
-        children.add(
-          FilledButton.icon(
-            onPressed: _busy ? null : _applyPlan,
-            icon: const Icon(Icons.check, size: 18),
-            label: Text('确认执行（${plan.changes.length} 项变更）'),
-          ),
-        );
+        if (!plan.hasChanges) {
+          children.add(
+            Text(
+              plan.inspections.isNotEmpty
+                  ? '查询/导出完成，没有需要执行的变更。'
+                  : '预览完成：没有产生任何变更。',
+              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+            ),
+          );
+        } else {
+          children.add(
+            Text(
+              '4. 确认变更预览',
+              style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          );
+          if (plan.warnings.isNotEmpty) {
+            children.add(const SizedBox(height: 6));
+            for (final w in plan.warnings) {
+              children.add(Text('提示：$w', style: tt.bodySmall));
+            }
+          }
+          for (final diff in plan.changes) {
+            children.add(const SizedBox(height: 8));
+            children.add(_buildDiffCard(cs, tt, diff));
+          }
+          children.add(const SizedBox(height: 12));
+          children.add(
+            FilledButton.icon(
+              onPressed: _busy ? null : _applyPlan,
+              icon: const Icon(Icons.check, size: 18),
+              label: Text('确认执行（${plan.changes.length} 项变更）'),
+            ),
+          );
+        }
       }
     }
     return Container(
@@ -909,6 +1208,111 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
+      ),
+    );
+  }
+
+  Widget _buildInspectionCard(
+    ColorScheme cs,
+    TextTheme tt,
+    XyInspectResult result,
+  ) {
+    final title = switch (result.scope) {
+      'export' =>
+        '导出结果 · ${result.playlistName ?? ''}（${(result.exportFormat ?? 'm3u').toUpperCase()}）',
+      'playlist' => '歌单「${result.playlistName ?? ''}」',
+      'favorites' => '我喜欢（${result.matchedCount} 首）',
+      _ => '歌单列表（${result.matchedCount} 个）',
+    };
+    final lines = <String>[];
+    if (result.scope == 'playlists') {
+      for (final p in result.playlists) {
+        final dup = p.duplicateCount > 0 ? ' · 重复 ${p.duplicateCount}' : '';
+        lines.add(
+          '• ${p.name} · ${p.songCount} 首 · ${_formatDuration(p.totalDurationSec)}$dup',
+        );
+      }
+      if (result.truncated) {
+        lines.add(
+          '… 仅显示前 ${result.playlists.length} 个，共 ${result.matchedCount} 个',
+        );
+      }
+    } else if (result.scope == 'playlist' || result.scope == 'favorites') {
+      final dup = result.duplicateCount > 0
+          ? ' · 重复 ${result.duplicateCount}'
+          : '';
+      lines.add(
+        '${result.matchedCount} 首匹配 · ${_formatDuration(result.totalDurationSec)}$dup',
+      );
+      for (final song in result.songs.take(100)) {
+        lines.add('• ${_songLabel(song)}');
+      }
+      if (result.songs.length > 100 || result.truncated) {
+        lines.add('… 显示 ${result.songs.length} 首，匹配共 ${result.matchedCount} 首');
+      }
+    } else if (result.scope == 'export') {
+      lines.add(
+        '共 ${result.matchedCount} 首 · ${_formatDuration(result.totalDurationSec)}',
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.fact_check_outlined, size: 18, color: cs.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          for (final line in lines) ...[
+            const SizedBox(height: 4),
+            Text(line, style: tt.bodySmall),
+          ],
+          if (result.scope == 'export' &&
+              (result.exportText ?? '').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  result.exportText!,
+                  style: tt.bodySmall?.copyWith(fontFamily: 'monospace'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(
+                  ClipboardData(text: result.exportText ?? ''),
+                );
+                XyInstructionTelemetry.action(
+                  'copy_export',
+                  extra: <String, Object?>{
+                    'format': result.exportFormat ?? 'm3u',
+                    'len': (result.exportText ?? '').length,
+                  },
+                );
+                _toast('已复制导出内容');
+              },
+              icon: const Icon(Icons.copy_all, size: 18),
+              label: const Text('复制导出内容'),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1050,6 +1454,10 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
 
   Widget _buildResultSection(ColorScheme cs, TextTheme tt) {
     final result = _lastResult!;
+    final favChanged = result.undo.previousFavorites != null;
+    final title = result.changes.isEmpty && favChanged
+        ? '已更新「我喜欢」'
+        : '已执行 ${result.changes.length} 项变更';
     return Container(
       key: _resultKey,
       padding: const EdgeInsets.all(14),
@@ -1065,7 +1473,7 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
               Icon(Icons.check_circle_outline, color: cs.primary, size: 20),
               const SizedBox(width: 8),
               Text(
-                '已执行 ${result.changes.length} 项变更',
+                title,
                 style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
@@ -1073,15 +1481,35 @@ class _PlaylistInstructionPageState extends State<PlaylistInstructionPage> {
           const SizedBox(height: 8),
           for (final change in result.changes)
             Text('• ${change.playlistName}', style: tt.bodySmall),
+          if (favChanged) Text('• 本地「我喜欢」已更新（不触发酷狗云端同步）', style: tt.bodySmall),
           const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _undoLast,
-            icon: const Icon(Icons.undo, size: 18),
-            label: const Text('撤销本次变更'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _undoLast,
+                icon: const Icon(Icons.undo, size: 18),
+                label: const Text('撤销本次变更'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => _copyPrompt(includeContext: true),
+                icon: const Icon(Icons.copy_all, size: 18),
+                label: const Text('复制最新歌单摘要'),
+              ),
+            ],
           ),
         ],
       ),
     );
+  }
+
+  String _formatDuration(int seconds) {
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
   }
 
   String _songLabel(Song song) {

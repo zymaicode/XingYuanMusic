@@ -39,9 +39,11 @@ XyPlaylistSnapshot testSnapshot(
   List<Playlist> playlists, {
   String fingerprint = 'fp-base',
   String currentAccount = Playlist.guestAccount,
+  List<Song> favoriteSongs = const <Song>[],
 }) => XyPlaylistSnapshot(
   fingerprint: fingerprint,
   playlists: playlists,
   currentAccount: currentAccount,
   protectedIds: const <String>{'sys:favorite'},
+  favoriteSongs: favoriteSongs,
 );

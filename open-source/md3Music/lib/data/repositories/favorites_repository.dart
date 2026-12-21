@@ -56,6 +56,14 @@ class FavoritesRepository {
         .toList();
   }
 
+  /// 批量写入收藏列表（DSL 撤销/恢复用），保持最多 [_maxCount] 条。
+  Future<void> setFavorites(List<Song> songs) async {
+    final prefs = await SharedPreferences.getInstance();
+    final list = songs.take(_maxCount).toList();
+    final jsonList = list.map((s) => jsonEncode(s.toJson())).toList();
+    await prefs.setStringList(_key, jsonList);
+  }
+
   Future<void> clearFavorites() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);

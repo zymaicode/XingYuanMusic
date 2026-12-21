@@ -11,6 +11,28 @@ import 'update_foreground.dart';
 /// 更新下载的阶段。
 enum UpdatePhase { idle, downloading, verifying, ready, needPermission, failed }
 
+/// 下载进度文案（面板与通知栏共用）。
+///
+/// 总大小未知（例如 Gitee 资产没有 size、HEAD 探测也失败）时，
+/// 只要已有字节就显示“已下载 X MB”，不再一直停留在“准备中”。
+String formatUpdateProgress({
+  required int received,
+  required int total,
+  required double speedBytesPerSec,
+  String eta = '',
+}) {
+  final got = (received / 1024 / 1024).toStringAsFixed(1);
+  final speed = speedBytesPerSec > 0
+      ? ' · ${(speedBytesPerSec / 1024 / 1024).toStringAsFixed(2)} MB/s'
+      : '';
+  if (total <= 0) {
+    if (received <= 0) return '正在连接下载线路…';
+    return '已下载 $got MB$speed';
+  }
+  final all = (total / 1024 / 1024).toStringAsFixed(1);
+  return '$got / $all MB$speed$eta';
+}
+
 /// [XY] v0.1.15：下载状态**从面板里搬出来**。
 ///
 /// ## 为什么必须搬
@@ -175,22 +197,18 @@ class UpdateDownloadController extends ChangeNotifier {
       _lastSampleBytes = _received;
     }
     notifyListeners();
-    // 通知栏进度（前台服务还活着时才发）
-    if (_total > 0) {
-      final pct = (_received * 100 ~/ _total).clamp(0, 100);
-      // ignore: discarded_futures
-      UpdateForeground.progress(pct, _progressText());
-    }
+    // 通知栏进度（前台服务还活着时才发）；总大小未知时用 0 表示不确定进度。
+    final pct = _total > 0 ? (_received * 100 ~/ _total).clamp(0, 100) : 0;
+    // ignore: discarded_futures
+    UpdateForeground.progress(pct, _progressText());
   }
 
   String _progressText() {
-    if (_total <= 0) return '准备中…';
-    final got = (_received / 1024 / 1024).toStringAsFixed(1);
-    final all = (_total / 1024 / 1024).toStringAsFixed(1);
-    final speed = _speedBytesPerSec > 0
-        ? ' · ${(_speedBytesPerSec / 1024 / 1024).toStringAsFixed(2)} MB/s'
-        : '';
-    return '$got / $all MB$speed';
+    return formatUpdateProgress(
+      received: _received,
+      total: _total,
+      speedBytesPerSec: _speedBytesPerSec,
+    );
   }
 
   void _onLog(String m) {
