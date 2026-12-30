@@ -507,11 +507,20 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   // 当前在线歌曲实际播放的音质标签（降级后可能与用户设置不同）。
   // 每次成功获取播放链接时由 result.quality 更新；切歌或切换音质时重置。
   String? _actualPlayingQuality;
-  // 预取 url 对应的实际音质（songId -> quality）。
+  // [XY] 请求档位用于判断过期，返回档位仅在 URL 一致时用于展示。
   // 播歌单时会把后面几首的 url 一次性预取好；若之后用户切换了音质，这些 url
   // 仍是旧音质的，切歌时必须重新解析，否则会静默播放旧音质（"切了 Hi-Res
   // 却还在播标准音质"）。
-  final Map<String, String> _prefetchedUrlQuality = {};
+  final _prefetchedUrlQuality =
+      <String, ({String url, String requested, String actual})>{};
+  void _rememberUrlQuality(String id, String url, String actual, {String? requested}) {
+    _prefetchedUrlQuality[id] = (
+      url: url,
+      requested: requested ?? _audioQuality.value,
+      actual: actual,
+    );
+  }
+
   int _queueRevision = 0;
   final Set<String> _prefetchRequestsInFlight = {};
 
@@ -1372,7 +1381,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// 音质未知时的占位文案（顶栏胶囊、车机徽章共用；测试也按它断言）。
   static const String unknownQualityLabel = '检测中';
 
-  /// 在线歌曲先显示默认音质，播放链接解析完成后以实际档位更新（含降级）。
+  // [XY] 仅允许已知音质码进入 UI 和结构化日志，禁止回填偏好或透传任意字符串。
+  String get _reportedQuality {
+    final code = _actualPlayingQuality?.trim().toLowerCase();
+    return switch (code) {
+      '128' || '128k' => '128k',
+      '320' || '320k' => '320k',
+      'flac' => 'flac',
+      'high' || 'hires' || 'hi-res' || '24bit' || 'flac24bit' => 'flac24bit',
+      '64k' => '64k',
+      'viper_tape' => 'viper_tape',
+      _ => 'unknown',
+    };
+  }
+
+  /// 在线仅按返回档位展示，缺失时区分解析中和未知。
   /// 本地文件仍按文件音质展示，不使用在线偏好推断。
   String get currentQualityLabel {
     // MV 音频兜底播放中：音质胶囊显示「MV」标识（对齐 EchoMusic）。
@@ -1402,9 +1425,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           return quality;
       }
     }
-    // 解析期间不显示检测占位；切歌时实际音质会清空，回到默认档位。
-    final actual = _actualPlayingQuality;
-    return KugouQuality.labelOf(actual ?? _audioQuality.value);
+    final actual = _reportedQuality;
+    if (actual == 'unknown') return _isResolvingUrl ? unknownQualityLabel : '未知';
+    return KugouQuality.labelOf(actual);
   }
 
   /// 无损容器（判定口径同 `local_music_repository._inferQuality` 的扩展名分支）。
@@ -2719,6 +2742,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             song: _currentSong,
             elapsed: _diagnosticRequestClock?.elapsed,
             outcome: 'advanced',
+            details: _currentSong?.isOnline == true && !_isPlayingMvAudio
+                ? {
+                    'qualityPreference': _audioQuality.value,
+                    'reportedQuality': _reportedQuality,
+                  }
+                : null,
           );
         }
         // P0: 高频位置更新只同步 positionNotifier，不再全量 notifyListeners，
@@ -3612,19 +3641,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _prefetchCdnUrl() async {
     final song = _currentSong;
     if (song == null || !song.isOnline) return;
+    final requested = _audioQuality.value;
     _prefetchInFlight = true;
     _prefetchCdnAttemptSongId = song.id;
     try {
       final result = await _resolveUrlByXy(
         song,
         qualityOverride: _audioQuality.value,
+        refreshUrl: true,
         chargeFailure: false,
         markFailure: false,
       );
       // 竞态保护：请求期间切歌则丢弃
       if (result != null &&
           result.url.isNotEmpty &&
-          _currentSong?.id == song.id) {
+          _currentSong?.id == song.id &&
+          requested == _audioQuality.value) {
         _prefetchedCdnUrl = result.url;
         _prefetchedCdnSongId = song.id;
         _prefetchedCdnQuality = result.quality;
@@ -3707,6 +3739,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         final result = await _resolveUrlByXy(
           song,
           qualityOverride: _audioQuality.value,
+          refreshUrl: true,
         );
         if (result != null && result.url.isNotEmpty) {
           newUrl = result.url;
@@ -3729,7 +3762,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         _actualPlayingQuality = newQuality;
         // 这里记录的是“取链时用户请求的音质档位”，实际返回音质在 _actualPlayingQuality；
         // 不能用实际返回音质比较用户设置，否则降级过的预取 URL 每次播放都会被判过期。
-        _prefetchedUrlQuality[song.id] = _audioQuality.value;
+        _rememberUrlQuality(song.id, newUrl, newQuality);
         final resolvedSong = updatedSong.copyWith(url: newUrl);
         _currentSong = resolvedSong;
         _playlist[songIndexAtCall] = resolvedSong;
@@ -3847,6 +3880,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final result = await _resolveUrlByXy(
         song,
         qualityOverride: targetQuality,
+        refreshUrl: true,
       );
 
       if (!_isPlaybackRequestCurrent(playbackRequest) ||
@@ -3857,7 +3891,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (result != null && result.url.isNotEmpty) {
         _actualPlayingQuality = result.quality;
-        _prefetchedUrlQuality[song.id] = _audioQuality.value;
+        _rememberUrlQuality(song.id, result.url, result.quality);
         final resolvedSong = updatedSong.copyWith(url: result.url);
         _currentSong = resolvedSong;
         _playlist[songIndexAtCall] = resolvedSong;
@@ -4305,10 +4339,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       var song = targetSong;
       String? quality;
-      if (song.isOnline && (song.url == null || song.url!.isEmpty)) {
+      // [XY] 交叉淡化与普通下一首使用相同的预取档位判断。
+      final saved = _prefetchedUrlQuality[song.id];
+      final existing = saved?.url == song.url ? saved : null;
+      final stale = existing != null && existing.requested != _audioQuality.value;
+      if (song.isOnline && (song.url == null || song.url!.isEmpty || stale)) {
         final result = await _resolveUrlByXy(
           song,
           qualityOverride: _audioQuality.value,
+          refreshUrl: stale,
           chargeFailure: false,
           markFailure: false,
         );
@@ -4326,7 +4365,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         quality = result.quality;
         song = song.copyWith(url: result.url);
       } else if (song.isOnline) {
-        quality = _audioQuality.value;
+        quality = existing?.actual;
       }
       final url = await _resolvePlaybackUrl(song);
       if (!_isCrossfadePreparationCurrent(ticket)) {
@@ -4369,6 +4408,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (!_isCrossfadePreparationCurrent(ticket)) {
         return;
+      }
+      if (song.isOnline && quality != null && song.url != null) {
+        _rememberUrlQuality(song.id, song.url!, quality);
       }
       _playlist[nextIndex] = song;
       _crossfadePreparedIndex = nextIndex;
@@ -4536,7 +4578,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       // 可选扩展：播放源开始后回调（默认关闭）
       PlayerProvider.onPlaybackSourceStarted?.call(
         song,
-        quality ?? _audioQuality.value,
+        _reportedQuality,
         song.url!,
       );
     }
@@ -4781,7 +4823,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       // 缓存命中：直接用本地路径播放
       if (cachedPath != null) {
-        _actualPlayingQuality = _audioQuality.value;
+        _actualPlayingQuality = null; // [XY] 本地路径不携带音质证明。
         final fileUri = Uri.file(cachedPath).toString();
         final resolvedSong = song.copyWith(url: fileUri);
         _currentSong = resolvedSong;
@@ -4859,6 +4901,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           url: result.url,
           duration: _durationFromXy(xyResult),
         );
+        _rememberUrlQuality(resolvedSong.id, result.url, result.quality);
         _currentSong = resolvedSong;
         _playlist = [resolvedSong];
         _isResolvingUrl = false;
@@ -5006,6 +5049,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           _actualPlayingQuality = result.quality;
           _warnQualityDowngrade(_audioQuality.value, result.quality);
           final resolvedSong = _currentSong!.copyWith(url: result.url);
+          _rememberUrlQuality(resolvedSong.id, result.url, result.quality);
           _currentSong = resolvedSong;
           _playlist[_currentIndex] = resolvedSong;
           _isResolvingUrl = false;
@@ -5127,7 +5171,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       // 缓存命中：直接播放本地文件
       if (cachedPath != null) {
-        _actualPlayingQuality = _audioQuality.value;
+        _actualPlayingQuality = null; // [XY] 本地路径不携带音质证明。
         final fileUri = Uri.file(cachedPath).toString();
         final resolvedSong = _currentSong!.copyWith(url: fileUri);
         _currentSong = resolvedSong;
@@ -5174,6 +5218,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             url: result.url,
             duration: _durationFromXy(xyResult),
           );
+          _rememberUrlQuality(resolvedSong.id, result.url, result.quality);
           _currentSong = resolvedSong;
           _playlist[_currentIndex] = resolvedSong;
           _isResolvingUrl = false;
@@ -5338,7 +5383,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (applied && !cloud) {
         // 记录请求档位而不是返回档位，避免 Hi-Res 降级到 FLAC 后被误判为过期。
-        _prefetchedUrlQuality[song.id] = quality;
+        _rememberUrlQuality(song.id, url, actualQuality, requested: quality);
       }
     } catch (e) {
       timedOut = e is TimeoutException;
@@ -6436,7 +6481,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (cachedPath != null) {
         // 命中本地已持久化音频，直接播放本地文件
-        _actualPlayingQuality = _audioQuality.value;
+        _actualPlayingQuality = null; // [XY] 本地路径不携带音质证明。
         final loaded = await _setUrlAndPlay(
           Uri.file(cachedPath).toString(),
           seekTo: seekTo,
@@ -6452,11 +6497,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       // 缓存未命中：需要 URL 来播放
       // 已有 url 但它是按旧音质预取的（切换过音质）→ 同样要重新解析，
       // 否则会静默沿用旧音质的链接。
-      final prefetchedQuality = _prefetchedUrlQuality[song.id];
+      final saved = _prefetchedUrlQuality[song.id];
+      final prefetchedQuality = saved?.url == song.url ? saved : null;
       final cachedUrlStale =
           song.url != null &&
           prefetchedQuality != null &&
-          prefetchedQuality != _audioQuality.value;
+          prefetchedQuality.requested != _audioQuality.value;
       if (song.url == null || cachedUrlStale) {
         // URL 不存在，需要解析
         if (false) {
@@ -6498,6 +6544,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           final result = await _resolveUrlByXy(
             _currentSong!,
             qualityOverride: _audioQuality.value,
+            refreshUrl: cachedUrlStale,
           );
           if (!_isPlaybackRequestCurrent(request) ||
               _currentSong?.id != requestedSongId) {
@@ -6519,9 +6566,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             );
             _actualPlayingQuality = result.quality;
             // 缓存记录请求档位；实际返回档位单独保存在 _actualPlayingQuality。
-            _prefetchedUrlQuality[_currentSong!.id] = _audioQuality.value;
+            _rememberUrlQuality(_currentSong!.id, result.url, result.quality);
             _warnQualityDowngrade(_audioQuality.value, result.quality);
             final resolvedSong = _currentSong!.copyWith(url: result.url);
+            _rememberUrlQuality(resolvedSong.id, result.url, result.quality);
             _currentSong = resolvedSong;
             _playlist[_currentIndex] = resolvedSong;
             // 可选扩展：播放源开始后回调（默认关闭）
@@ -6565,10 +6613,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           return false;
         }
       } else {
-        // URL 已存在（预取过），可选扩展：播放源开始后回调（默认关闭）
+        // [XY] 链接对应的返回档位才是展示依据。
+        _actualPlayingQuality = prefetchedQuality?.actual;
         PlayerProvider.onPlaybackSourceStarted?.call(
           song,
-          _audioQuality.value,
+          _reportedQuality,
           song.url!,
         );
       }
@@ -7615,8 +7664,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       'wifi': _isWifiNetwork,
     });
     _audioQuality = quality;
-    _prefetchedUrlQuality.clear();
-    _actualPlayingQuality = null;
+    // [XY] 保留预取请求记录以便下一首检测旧档位，作废旧档位的备用音源。
+    _prefetchedCdnUrl = null;
+    _prefetchedCdnQuality = null;
+    _prefetchedCdnSongId = null;
+    if (!_crossfadeStarting && (_crossfadePreparing || _crossfadePreparedSong != null)) {
+      _resetCrossfadePrepared();
+    }
     // 手动切换：写入当前网络对应的音质键（设置页两套音质模型）
     SettingsRepository().setQualityForNetwork(_isWifiNetwork, quality.value);
     notifyListeners();
@@ -7903,10 +7957,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _applyQualityToCurrent() async {
-    final playbackRequest = _issuePlaybackRequest();
     final song = _currentSong;
-    if (song == null || !song.isOnline) return;
-    if (_audioService == null) return;
+    if (song == null || !song.isOnline || _audioService == null) return;
+    final playbackRequest = _issuePlaybackRequest();
 
     final wasPlaying = _audioService!.playing;
     final savedPosition = _audioService!.position;
@@ -7919,6 +7972,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final result = await _resolveUrlByXy(
         song,
         qualityOverride: _audioQuality.value,
+        refreshUrl: true,
       );
       if (!_isPlaybackRequestCurrent(playbackRequest) ||
           _currentSong?.id != song.id) {
@@ -7935,6 +7989,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _actualPlayingQuality = result.quality;
       _warnQualityDowngrade(_audioQuality.value, result.quality);
       final resolvedSong = song.copyWith(url: result.url);
+      _rememberUrlQuality(song.id, result.url, result.quality);
       _currentSong = resolvedSong;
       if (_playlist.isNotEmpty && _currentIndex >= 0) {
         _playlist[_currentIndex] = resolvedSong;
@@ -8285,6 +8340,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     Song song, {
     String? qualityOverride,
     bool chargeFailure = true,
+    bool refreshUrl = false,
 
     /// 后台预取/换源准备失败时不得污染全局播放错误态，否则界面会误导用户点“重试”。
     bool markFailure = true,
@@ -8299,6 +8355,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       songId: song.id,
       quality: qualityOverride ?? _audioQuality.value,
       chargeFailure: chargeFailure,
+      refreshUrl: refreshUrl,
       preloadedMusicInfo: song.linMusicInfo,
       preloadedPlatform: _linPlatformOf(song),
       yunduTrack: song.yunduTrack,

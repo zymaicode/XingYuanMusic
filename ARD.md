@@ -339,7 +339,7 @@
 | T-007 | 治理层设计文档 | M2 | ✅ **完成（本次补记）** | 原标 TODO 已过期：治理层设计由 `TRD.md` §4 承担，Rust 侧由 `testing/rust-migration/MAP.md` + `DECISIONS.md` 承担 |
 | T-008 | Rust 子区立项（照 ll music ADR） | M6 | ⏭ **并入 T-041** | 重复条目。真实立项记录见 T-041（ADR-001~007）与 `testing/rust-migration/DECISIONS.md` |
 | T-196 | 曲目归一与指纹验证（方案 B）及曲库指纹采集计划 | M79 | ⏸ **后置（模块已实现）** | `lib/services/xy_identity/` 独立模块完成：52 项单测通过、行覆盖率 98.1%、Android 真机 WAV 解码冒烟通过；按决策**暂不接入搜索/播放/候选池**；曲库指纹采集计划同步后置（opt-in/去标识/异步批量/服务端校验）；详见 `docs/plans/SONG-IDENTITY.md` |
-| T-207 | 缓存与预取音质真实性 | M85 后 | 开发中 | PRD FR-02，TRD §7.3.1 |
+| T-207 | 缓存与预取音质真实性 | M85 后 | 开发验证通过，未发版 | [T-207](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md)，两轮 85/85 |
 | T-206 | 装载期暂停、首次进度和定位基线 | M85 后 | 开发验证通过 | [T-206](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md) |
 | T-205 | 核心播放离线回归 | M85 后 | ✅ 开发验证通过，未发版 | [报告](testing/rust-migration/PLAYBACK-REGRESSION-REPORT.md)，工作区与独立副本均 58/58 |
 | T-204 | 功能反馈与改进建议渠道 | M85 | ✅ 已发布（v0.5.3，2026-12-21；服务端已部署） | 我的→AI 指令下方入口；反馈/建议表单；账户尾号+Android标识+反馈编号识别码；匿名选项；服务端 /xy-logs/feedback 提交/查询接口、Token 鉴权、限流、幂等、文件权限 600；服务层 4 项 + 页面 2 项测试通过 |
@@ -377,6 +377,8 @@
 | lin_url_probe.dart | 同上 | 72 | 直接搬 |
 
 ## 6. 变更日志
+
+2026-12-30 T-207 修复偏好冒充音源返回档位、切档复用旧直链和汽水源误标无损，补充首次进度音质字段。
 
 2026-12-30 T-206 修复直接装载期间暂停后平台自动续播、旧进度及定位误计。
 

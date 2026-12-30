@@ -78,7 +78,7 @@ void main() {
     }
   });
 
-  test('解析失败后正在解析标志归位，音质回落到偏好档位而不是卡在解析态',
+  test('解析失败后正在解析标志归位，音质显示未知而不是卡在解析态',
       () async {
     final song = onlineSong('cold-start-resolve-fail');
     SharedPreferences.setMockInitialValues({
@@ -113,7 +113,7 @@ void main() {
         isNot(PlayerProvider.unknownQualityLabel),
         reason: '在线歌永远不该是检测占位',
       );
-      expect(player.currentQualityLabel, 'Hi-Res');
+      expect(player.currentQualityLabel, '未知');
     } finally {
       player.dispose();
       await audio.dispose();

@@ -335,10 +335,12 @@ class SodaSource implements MusicDlSource {
   }
 
   String _qualityFromBitrate(int bitrate, String url) {
-    final lower = url.toLowerCase();
+    // [XY] 查询串与高码率都不能证明编码为 FLAC。
+    final path = Uri.tryParse(url)?.path.toLowerCase();
     var bps = bitrate;
     if (bps > 0 && bps < 1000) bps *= 1000;
-    if (lower.contains('.flac') || bps >= 900000) return 'flac';
+    if (path?.endsWith('.flac') == true) return 'flac';
+    if (bps >= 900000) return 'unknown';
     if (bps >= 300000) return '320k';
     if (bps >= 120000) return '128k';
     if (bps >= 60000) return '64k';

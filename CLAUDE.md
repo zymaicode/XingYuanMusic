@@ -168,6 +168,8 @@
 
 ## 12. 当前状态
 
+开发分支进展见 [T-206/207 回归报告](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md)。起播与音质修复尚未随 APK 发布。
+
 详见 [ARD.md](ARD.md)。当前阶段：**v0.5.3 已公开发布（2026-12-21）**；musicdl 补充音源（云渡）B+C 双路已合入主线并发布（默认 `native_dart`，`MUSICDL_ENGINE=disabled` 可回滚；A 本地 Python 已删除）。曲目归一与指纹验证模块已实现但**按决策后置**，暂不接入搜索、播放与候选池；分布式指纹采集计划同步后置。
 
 | 项 | 状态 |

@@ -27,6 +27,7 @@ class ControlledAudioService {
   bool get isCrossfading => false;
 
   dynamic get player => _player;
+  Duration get position => _player.position; // [XY] 改档续播的实际起点。
   bool get hasPlayerStateListener => _playerState.hasListener;
 
   Stream<Duration> get positionStream => _positionState.stream;

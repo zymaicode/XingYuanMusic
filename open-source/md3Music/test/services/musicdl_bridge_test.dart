@@ -105,6 +105,32 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'a direct URL without quality never inherits the requested tier',
+    () async {
+      final engine = _FakeEngine(
+        const MusicDlTrack(
+          source: 'S',
+          platform: 'p',
+          identifier: 'direct',
+          title: '样本',
+          artist: '歌手',
+          durationSec: 200,
+          downloadUrl: 'https://example.invalid/file',
+        ),
+      );
+      final result = await MusicDlBridge(engine: engine).resolveForSong(
+        name: '样本',
+        artist: '歌手',
+        durationSec: 200,
+        quality: 'flac24bit',
+        songId: 'direct',
+      );
+      expect(result?.url, 'https://example.invalid/file');
+      expect(result?.quality, 'unknown');
+    },
+  );
+
+  test(
     'bridge coalesces concurrent resolves for the same song and quality',
     () async {
       final engine = _FakeEngine(

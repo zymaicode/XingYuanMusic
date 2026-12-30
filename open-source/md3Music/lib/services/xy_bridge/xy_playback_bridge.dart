@@ -279,6 +279,8 @@ class XyPlaybackBridge {
 
     /// 观测性调用（诊断探针/批量体检）传 false，不污染源健康度。
     bool chargeFailure = true,
+    // [XY] 主动改档或故障换链时，不复用旧地址。
+    bool refreshUrl = false,
     required String quality,
 
     /// 队列恢复/重复播放时，调用方已持久化的落雪取链元数据。
@@ -348,7 +350,7 @@ class XyPlaybackBridge {
     //
     // 用 ClockSkewService.now() 而非 DateTime.now() —— 设备时钟不准会误判
     // 「过期/未过期」（偏快→反复重取、偏慢→播一半断流）。
-    if (songId.isNotEmpty) {
+    if (!refreshUrl && songId.isNotEmpty) {
       try {
         final entry = await LinGovernanceDb.instance.getCachedEntry(songId);
         if (entry != null) {
@@ -368,7 +370,7 @@ class XyPlaybackBridge {
               url: entry.url,
               // [XY] v0.1.1：用缓存里的**实际**音质回填，绝不谎报本次请求的音质
               //（旧实现回填 requestedQ，降级过的歌会显示成未降级 —— 违反红线 R-1）
-              quality: entry.quality ?? requestedQ,
+              quality: entry.quality ?? 'unknown',
               source: 'cache',
               platform: 'cache',
             );
@@ -631,6 +633,7 @@ class XyPlaybackBridge {
         durationSec: durationSec,
         songId: songId,
         chargeFailure: chargeFailure,
+        refreshUrl: refreshUrl,
         quality: quality,
         onLog: onLog,
       );

@@ -500,7 +500,7 @@ llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.s
 #### 起播与音质（T-206 / T-207）
 
 直接装载完成后若请求失效，复用用户暂停检查，仅最新意图仍为暂停且无新请求时补发暂停。沿用 player.firstProgress（结构化事件 player，event 字段为 firstProgress）。按 session 和 request 关联请求，装载期间不消费进度；指定起点或装载期改定位时更新基线。位置推进仅代表平台信号，不能证明扬声器出声。记录档位时仅用已知枚举，不增加歌曲、链接或用户字段。
-预取按请求档位判断是否过期，按相同链接的返回档位展示。缺档缓存不得回填偏好，手动改档及限速降档避免复用不匹配的直链。
+预取按请求档位判断是否过期，按相同链接的返回档位展示。缺档缓存不得回填偏好，手动改档及限速降档通过 refreshUrl 跳过旧直链读取，保留新结果写入。在线非 MV 的首次有效进度附带 qualityPreference 和 reportedQuality，分别表示事件发生时的偏好与音源报告档位；后者只允许已知档位或 unknown，未经音频解码验证。汽水源仅根据 URL 路径末尾的 .flac 推断 FLAC，查询串或高码率不足以证明无损。
 
 ### 7.4 发布前检查（发布版专用）
 

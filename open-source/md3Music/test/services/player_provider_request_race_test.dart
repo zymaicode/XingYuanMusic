@@ -37,7 +37,7 @@ void main() {
     );
   });
 
-  test('在线音质解析前显示默认档位，降级后更新为实际音质', () async {
+  test('在线音质解析时显示检测中，降级后更新为实际音质', () async {
     SharedPreferences.setMockInitialValues({});
     installFakeSecureStorage();
     final api = KugouApiClient();
@@ -56,7 +56,7 @@ void main() {
         album: 'Album', duration: const Duration(minutes: 3), isOnline: true,
       ));
       await bridge.firstRequest.future.timeout(const Duration(seconds: 2));
-      expect(player.currentQualityLabel, 'Hi-Res');
+      expect(player.currentQualityLabel, '检测中');
       bridge.release();
       await audio.waitForPlaylistLoads(1);
       await audio.completeSourceLoad(0);

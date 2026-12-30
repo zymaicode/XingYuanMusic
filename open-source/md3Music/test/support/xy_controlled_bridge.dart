@@ -20,6 +20,7 @@ class ControlledBridge extends Fake implements XyPlaybackBridge {
   final held = Completer<void>();
   final _release = Completer<void>();
   int requests = 0;
+  bool lastRefresh = false;
   final manualRecoveryUrl = 'https://media.example/manual-recovered.mp3';
 
   void release() {
@@ -33,12 +34,14 @@ class ControlledBridge extends Fake implements XyPlaybackBridge {
     int? durationSec,
     required String songId,
     bool chargeFailure = true,
+    bool refreshUrl = false,
     required String quality,
     Map<String, dynamic>? preloadedMusicInfo,
     String? preloadedPlatform,
     Map<String, dynamic>? yunduTrack,
     void Function(String)? onLog,
   }) async {
+    lastRefresh = refreshUrl;
     final attempt = ++requests;
     if (attempt == 1) firstRequest.complete();
     if (attempt == 3) thirdRequest.complete();

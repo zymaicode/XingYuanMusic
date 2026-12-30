@@ -579,7 +579,7 @@ class MusicDlBridge {
         if (match.downloadUrl != null && match.downloadUrl!.isNotEmpty) {
           result = MusicDlResolveResult(
             url: match.downloadUrl!,
-            quality: match.quality ?? quality,
+            quality: match.quality ?? 'unknown', // [XY] 直链未声明档位。
             source: match.source,
             platform: match.platform,
             headers: match.headers,

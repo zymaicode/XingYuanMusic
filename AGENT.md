@@ -41,7 +41,7 @@ v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留�
 7. **bundle**：动过 shim 或内核，是否跑了 `verify-lin-bundle.mjs`（应 10/10）？
 8. **脱敏**：文档里有没有本机绝对路径、密钥、账号信息？
 
-播放改动先运行 `toolchain/scripts/test-playback.ps1`，记录失败样本与独立复测。区分取链、装载、首个有效位置和真机可听结果；禁止用请求档位或偏好证明返回音质。
+播放改动先运行 `toolchain/scripts/test-playback.ps1`，记录失败样本与独立复测。区分取链、装载、首个有效位置和真机可听结果；禁止用请求档位或偏好证明返回音质。日志中 qualityPreference 代表偏好，reportedQuality 代表来源档位，两者均不能证明解码后的实际码率。
 
 ## 4. 常见越界
 

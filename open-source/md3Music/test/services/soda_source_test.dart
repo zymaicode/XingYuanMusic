@@ -8,6 +8,8 @@ import 'package:md3music/services/musicdl/sources/soda_source.dart';
 
 class _SodaAdapter implements HttpClientAdapter {
   int h5Requests = 0;
+  String fullUrl = 'https://cdn.example/full.m4a';
+  int bitrate = 129000;
 
   @override
   Future<ResponseBody> fetch(
@@ -86,10 +88,10 @@ class _SodaAdapter implements HttpClientAdapter {
                 <String, dynamic>{
                   'main_url': preview
                       ? 'https://cdn.example/preview.m4a'
-                      : 'https://cdn.example/full.m4a',
+                      : fullUrl,
                   'video_meta': <String, dynamic>{
                     'quality': 'highest',
-                    'bitrate': 129000,
+                    'bitrate': bitrate,
                   },
                 },
                 <String, dynamic>{
@@ -129,6 +131,23 @@ void main() {
       ..httpClientAdapter = adapter;
     source = SodaSource(dio: dio);
   });
+
+  for (final sample in [
+    ('audio.m4a', 960000, 'unknown'),
+    ('audio.m4a?name=test.flac', 129000, '128k'),
+    ('audio.FLAC?expires=10', 960000, 'flac'),
+  ]) {
+    test('Soda checks the media path for ${sample.$1}', () async {
+      adapter.fullUrl = 'https://cdn.example/${sample.$1}';
+      adapter.bitrate = sample.$2;
+      final track = (await source.search('整曲 歌手', limit: 10)).single;
+      expect(track.quality, sample.$3);
+      expect(
+        (await source.resolve(track, quality: 'flac'))?.quality,
+        sample.$3,
+      );
+    });
+  }
 
   test('soda source filters preview and maps full track metadata', () async {
     final tracks = await source.search('整曲 歌手', limit: 10);

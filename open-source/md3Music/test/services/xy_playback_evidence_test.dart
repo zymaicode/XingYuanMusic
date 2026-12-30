@@ -35,10 +35,89 @@ void main() {
   });
 
   tearDown(() async {
+    PlayerProvider.resolveLocalAudioPath = null;
     player.dispose();
     await audio.dispose();
     AudioServiceLoader.setTestOverride(null);
     uninstallFakeSecureStorage();
+  });
+
+  test(
+    'a manual quality change refreshes the URL and keeps the playback offset',
+    () async {
+      final play = player.playSong(song);
+      await audio.waitForPlaylistLoads(1).timeout(const Duration(seconds: 3));
+      await audio.completeSourceLoad(0);
+      await play;
+      const offset = Duration(seconds: 27);
+      audio.setDiagnosticSnapshot(
+        position: offset,
+        bufferedPosition: offset,
+        speed: 1,
+      );
+      player.setAudioQuality(AudioQuality.flac);
+      await audio.waitForPlaylistLoads(2).timeout(const Duration(seconds: 3));
+      await audio.completeSourceLoad(1);
+      await Future<void>.delayed(Duration.zero);
+      expect(bridge.lastRefresh, isTrue);
+      expect(audio.sourceInitialPositions.last, offset);
+      expect(player.currentQualityLabel, '标准音质');
+    },
+  );
+
+  test('local path alone cannot prove the requested Hi-Res tier', () async {
+    player.setAudioQuality(AudioQuality.hires);
+    PlayerProvider.resolveLocalAudioPath = (_, _) async => 'cached.mp3';
+    final play = player.playSong(song);
+    await audio.waitForPlaylistLoads(1).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(0);
+    await play;
+    expect(bridge.requests, 0);
+    expect(player.currentQualityLabel, '未知');
+  });
+
+  test('changing preference invalidates old prefetched URLs', () async {
+    player.setAudioQuality(AudioQuality.hires);
+    final play = player.playOnlinePlaylist([
+      song,
+      song.copyWith(id: 'second'),
+    ], 0);
+    await audio.waitForPlaylistLoads(1).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(0);
+    await play;
+    await Future<void>.delayed(Duration.zero);
+    expect(player.playlist.last.url, isNotNull);
+    player.setAudioQuality(AudioQuality.standard);
+    await audio.waitForPlaylistLoads(2).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(1);
+    await Future<void>.delayed(Duration.zero);
+    final next = player.next();
+    await audio.waitForPlaylistLoads(3).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(2);
+    await next;
+    expect(bridge.requests, 4);
+    expect(bridge.lastRefresh, isTrue);
+    expect(player.currentQualityLabel, '标准音质');
+  });
+
+  test('prefetched downgrade keeps the returned tier on next', () async {
+    player.setAudioQuality(AudioQuality.hires);
+    final play = player.playOnlinePlaylist([
+      song,
+      song.copyWith(id: 'second'),
+    ], 0);
+    await audio.waitForPlaylistLoads(1).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(0);
+    await play;
+    await Future<void>.delayed(Duration.zero);
+    expect(player.playlist.last.url, isNotNull);
+    final next = player.next();
+    await audio.waitForPlaylistLoads(2).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(1);
+    await next;
+    expect(player.currentSong?.id, 'second');
+    expect(bridge.requests, 2);
+    expect(player.currentQualityLabel, '标准音质');
   });
 
   test(

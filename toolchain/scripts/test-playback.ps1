@@ -10,6 +10,8 @@ $cases = @(
     'test/services/musicdl_ranking_test.dart'
     'test/services/soda_source_test.dart'
     'test/services/player_provider_audio_ready_test.dart'
+    'test/services/player_provider_crossfade_activity_test.dart'
+    'test/providers/playlist_prefetch_ticket_test.dart'
     'test/services/player_provider_cold_start_quality_test.dart'
     'test/services/player_provider_request_race_test.dart'
     'test/services/player_provider_stream_buffering_test.dart'
