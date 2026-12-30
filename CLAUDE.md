@@ -1,6 +1,6 @@
 # CLAUDE.md — XY Music（星缘音乐）项目总纲
 
-> 文档版本 v1.29.0 ｜ 更新 2026-12-30
+> 文档版本 v1.30.0 ｜ 更新 2026-12-30
 >
 > 本文件是项目最高指示。任何 AI / Agent / 开发者进入项目前先读本文件，再按需读其余四项文档（AGENT / PRD / TRD / ARD）。
 >
@@ -167,6 +167,8 @@
 ```
 
 ## 12. 当前状态
+
+音源审计按版本、平台和阶段区分搜索、取链、调度胜出与播放进度，见 [T-208](testing/rust-migration/SOURCE-AUDIT-20261230.md)。
 
 开发分支进展见 [T-206/207 回归报告](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md)。起播与音质修复尚未随 APK 发布。
 
