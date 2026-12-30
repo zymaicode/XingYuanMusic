@@ -1044,7 +1044,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     final request = _diagnosticPlaybackRequest;
     final advanced =
-        request != null && _playbackProgressGate.observe(request, value);
+        // [XY] 装载期间可能仍收到上一首的位置。暂停和仅装载不算起播。
+        request != null &&
+        _completionReadyRequest == request &&
+        _isPlaying &&
+        _playbackProgressGate.observe(request, value);
     // 位置流通常只更新高频位置notifier；首次真实推进还要刷新低频状态条，
     // 否则“等待音频进度”可能留在画面上直到下一次无关Provider变化。
     if (advanced && !_isDisposed) notifyListeners();
@@ -4673,7 +4677,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         song: _currentSong,
         entry: 'play_song',
       );
-      if (!loaded) return;
+      // [XY] 原生装载结束可能恢复旧的 playWhenReady。
+      if (!loaded) {
+        await _reassertUserPauseAfterCanceledLoad(playbackRequest);
+        return;
+      }
       if (!_isPlaybackRequestCurrent(playbackRequest)) return;
       _completionReadyRequest = playbackRequest;
       if (seekTo != null && seekTo > Duration.zero) {
@@ -4794,8 +4802,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             song: resolvedSong,
             entry: 'play_online_cache',
           );
-          if (!loaded) return;
+          // [XY] 原生装载结束可能恢复旧的 playWhenReady。
+          if (!loaded) {
+            await _reassertUserPauseAfterCanceledLoad(request);
+            return;
+          }
           if (!_isPlaybackRequestCurrent(request)) return;
+          // [XY] 定位回报不等于播放推进。
+          _playbackProgressGate.begin(request, baseline: seekTo ?? Duration.zero);
           _completionReadyRequest = request;
           if (seekTo != null && seekTo > Duration.zero) {
             _updatePosition(seekTo);
@@ -4863,8 +4877,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             song: resolvedSong,
             entry: 'play_online',
           );
-          if (!loaded) return;
+          // [XY] 原生装载结束可能恢复旧的 playWhenReady。
+          if (!loaded) {
+            await _reassertUserPauseAfterCanceledLoad(request);
+            return;
+          }
           if (!_isPlaybackRequestCurrent(request)) return;
+          // [XY] 定位回报不等于播放推进。
+          _playbackProgressGate.begin(request, baseline: seekTo ?? Duration.zero);
           _completionReadyRequest = request;
           if (seekTo != null && seekTo > Duration.zero) {
             _updatePosition(seekTo);
@@ -5760,6 +5780,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       // 的落点覆盖回填：优先 pending（用户最新意图），否则退回本次装载的 seekTo。
       final pendingSeek = _takePendingSeekFor(song?.id);
       if (pendingSeek != null) {
+        // [XY] 装载期的新定位覆盖了原起点。
+        _playbackProgressGate.begin(request, baseline: pendingSeek);
         _positionRewindGate.disarm();
         // 快照同步到 pending：CDN 看门狗续播 / 后续 resume 的重载定位都以它为准。
         _lastSeekTarget = pendingSeek;

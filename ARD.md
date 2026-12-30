@@ -1,6 +1,6 @@
 # ARD — XY Music 进度与任务
 
-> 版本 v0.4.22 ｜ 更新 2026-12-30 ｜ 对应已发布产品 **v0.5.3**
+> 版本 v0.4.23 ｜ 更新 2026-12-30 ｜ 对应已发布产品 **v0.5.3**
 >
 > 当前发布见 M85。历史任务保留当时状态，后续变更以新里程碑为准。
 >
@@ -339,6 +339,8 @@
 | T-007 | 治理层设计文档 | M2 | ✅ **完成（本次补记）** | 原标 TODO 已过期：治理层设计由 `TRD.md` §4 承担，Rust 侧由 `testing/rust-migration/MAP.md` + `DECISIONS.md` 承担 |
 | T-008 | Rust 子区立项（照 ll music ADR） | M6 | ⏭ **并入 T-041** | 重复条目。真实立项记录见 T-041（ADR-001~007）与 `testing/rust-migration/DECISIONS.md` |
 | T-196 | 曲目归一与指纹验证（方案 B）及曲库指纹采集计划 | M79 | ⏸ **后置（模块已实现）** | `lib/services/xy_identity/` 独立模块完成：52 项单测通过、行覆盖率 98.1%、Android 真机 WAV 解码冒烟通过；按决策**暂不接入搜索/播放/候选池**；曲库指纹采集计划同步后置（opt-in/去标识/异步批量/服务端校验）；详见 `docs/plans/SONG-IDENTITY.md` |
+| T-207 | 缓存与预取音质真实性 | M85 后 | 开发中 | PRD FR-02，TRD §7.3.1 |
+| T-206 | 装载期暂停、首次进度和定位基线 | M85 后 | 开发验证通过 | [T-206](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md) |
 | T-205 | 核心播放离线回归 | M85 后 | ✅ 开发验证通过，未发版 | [报告](testing/rust-migration/PLAYBACK-REGRESSION-REPORT.md)，工作区与独立副本均 58/58 |
 | T-204 | 功能反馈与改进建议渠道 | M85 | ✅ 已发布（v0.5.3，2026-12-21；服务端已部署） | 我的→AI 指令下方入口；反馈/建议表单；账户尾号+Android标识+反馈编号识别码；匿名选项；服务端 /xy-logs/feedback 提交/查询接口、Token 鉴权、限流、幂等、文件权限 600；服务层 4 项 + 页面 2 项测试通过 |
 | T-203 | AI 指令 DSL 下一阶段扩展 | M85 | ✅ 已发布（v0.5.3，2026-12-21） | 查询/整理意图分流与防循环；复制完整歌单；inspect/list 只读查询与结果卡；keep_songs/clear/move/restore_order/trim/split；多字段排序；筛选 not_contains/source_tag_in/any OR；favorite_add/remove（本地收藏、可撤销）；identity 去重 opt-in；export/import M3U/JSON；持久化最近 5 批撤销历史；49 项 DSL/页面测试通过 |
@@ -375,6 +377,8 @@
 | lin_url_probe.dart | 同上 | 72 | 直接搬 |
 
 ## 6. 变更日志
+
+2026-12-30 T-206 修复直接装载期间暂停后平台自动续播、旧进度及定位误计。
 
 2026-12-30 T-205 修复失效的播放器测试替身，补充歌词版本用例。对齐 M85、账号、搜索与双渠道发布说明，修正历史性能验收结论。
 

@@ -1,6 +1,6 @@
 # AGENT.md — XY Music 协作规范
 
-> 版本 v1.28.0 ｜ 更新 2026-12-30 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
+> 版本 v1.29.0 ｜ 更新 2026-12-30 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
 > 对齐产品 v0.5.3。发布流程以 release-both.ps1 和 .github/workflows/release.yml 为准。
 
 ## 1. 角色分工
@@ -40,6 +40,8 @@ v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留�
 6. **真机**：release 包是否跑过搜索 / 播放 / 歌词 / 冷启动？
 7. **bundle**：动过 shim 或内核，是否跑了 `verify-lin-bundle.mjs`（应 10/10）？
 8. **脱敏**：文档里有没有本机绝对路径、密钥、账号信息？
+
+播放改动先运行 `toolchain/scripts/test-playback.ps1`，记录失败样本与独立复测。区分取链、装载、首个有效位置和真机可听结果；禁止用请求档位或偏好证明返回音质。
 
 ## 4. 常见越界
 
