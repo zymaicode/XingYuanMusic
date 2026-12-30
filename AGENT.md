@@ -1,7 +1,7 @@
 # AGENT.md — XY Music 协作规范
 
-> 版本 v1.32.0 ｜ 更新 2026-12-30 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
-> 对齐产品 v0.5.3。发布流程以 release-both.ps1 和 .github/workflows/release.yml 为准。
+> 版本 v1.33.0 ｜ 更新 2026-12-30 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
+> 对齐产品 v0.6.0。发布流程以 release-both.ps1 和 .github/workflows/release.yml 为准。
 
 ## 1. 角色分工
 
@@ -131,6 +131,7 @@ v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留�
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
 | v1.0.0 | 2026-12-02 | 建立 |
+| v1.33.0 | 2026-12-30 | **v0.6.0 发版同步**：本地构建一次后同一 APK 分发 GitHub 与 Gitee；发布脚本须用 pwsh 执行 |
 | v1.23.2 | 2026-12-21 | **v0.5.3 发版同步**：更新面板进度修复、DSL 下一阶段扩展、功能反馈与改进建议渠道随版本发布；反馈入口在我的页 AI 指令下方 |
 | v1.23.1 | 2026-12-21 | 新增功能反馈与改进建议渠道：设置入口、反馈表单、账户尾号+Android标识+反馈编号识别码、匿名选项；服务端 /xy-logs/feedback 提交/查询接口已部署；客户端待发版 |
 | v1.23.0 | 2026-12-20 | 补记 DSL 下一阶段扩展：查询分流/防循环、inspect/list、keep_songs/clear/move/restore_order/trim/split、多字段排序、OR 筛选、本地收藏增删、identity 去重 opt-in、M3U/JSON 导入导出、持久化撤销历史；49 项测试通过（待发版） |
