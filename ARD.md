@@ -1,11 +1,8 @@
 # ARD — XY Music 进度与任务
 
-> 版本 v0.4.21 ｜ 更新 2026-12-21 ｜ 对应已发布产品 **v0.5.3**
+> 版本 v0.4.22 ｜ 更新 2026-12-30 ｜ 对应已发布产品 **v0.5.3**
 >
-> 本版补记 M29~M39 与 v0.1.0 上线全过程，并修正三处记录缺陷：
-> ① 任务板 T-077~T-080 曾被误写进变更日志表内（本次移回任务板）；
-> ② T-007 / T-008 与已完成条目重复，已标注真实状态；
-> ③ 里程碑表原有的 M4/M5/M6（置空功能 / PC 端 / Rust 迁移）与任务板实际使用的 M4~M28 编号冲突，已按真实时间线重排。
+> 当前发布见 M85。历史任务保留当时状态，后续变更以新里程碑为准。
 >
 > 事实来源：git 提交（hash 见证据列）+ `testing/rust-migration/*REPORT.md` + `testing/lin-runtime/*REPORT.md`。
 > M35 之后的里程碑编号为本轮补记时归并，此前未编号的提交按阶段归入。
@@ -107,6 +104,7 @@
 | M82 | **v0.5.0 网页 AI 指令 DSL 发布** | ✅ 已完成（2026-12-20） |
 | M83 | **v0.5.1 日志审计修复与 QQ 源回退发布** | ✅ 已完成（2026-12-20） |
 | M84 | **v0.5.2 AI 指令 DSL 可用性/扩展/埋点发布** | ✅ 已完成（2026-12-20） |
+| M85 | v0.5.3 更新进度、AI 指令与反馈渠道 | ✅ 2026-12-21，`4450988`，T-202 至 T-204 |
 
 **原表把「置空功能 / PC 端 / Rust 迁移」挂在 M4/M5/M6，与任务板实际使用的 M4~M28 完全冲突。已按真实时间线重排，三项另行归置：**
 
@@ -341,9 +339,9 @@
 | T-007 | 治理层设计文档 | M2 | ✅ **完成（本次补记）** | 原标 TODO 已过期：治理层设计由 `TRD.md` §4 承担，Rust 侧由 `testing/rust-migration/MAP.md` + `DECISIONS.md` 承担 |
 | T-008 | Rust 子区立项（照 ll music ADR） | M6 | ⏭ **并入 T-041** | 重复条目。真实立项记录见 T-041（ADR-001~007）与 `testing/rust-migration/DECISIONS.md` |
 | T-196 | 曲目归一与指纹验证（方案 B）及曲库指纹采集计划 | M79 | ⏸ **后置（模块已实现）** | `lib/services/xy_identity/` 独立模块完成：52 项单测通过、行覆盖率 98.1%、Android 真机 WAV 解码冒烟通过；按决策**暂不接入搜索/播放/候选池**；曲库指纹采集计划同步后置（opt-in/去标识/异步批量/服务端校验）；详见 `docs/plans/SONG-IDENTITY.md` |
-| T-204 | 功能反馈与改进建议渠道 | M84 | ✅ 已发布（v0.5.3，2026-12-21；服务端已部署） | 我的→AI 指令下方入口；反馈/建议表单；账户尾号+Android标识+反馈编号识别码；匿名选项；服务端 /xy-logs/feedback 提交/查询接口、Token 鉴权、限流、幂等、文件权限 600；服务层 4 项 + 页面 2 项测试通过 |
-| T-203 | AI 指令 DSL 下一阶段扩展 | M84 | ✅ 已发布（v0.5.3，2026-12-21） | 查询/整理意图分流与防循环；复制完整歌单；inspect/list 只读查询与结果卡；keep_songs/clear/move/restore_order/trim/split；多字段排序；筛选 not_contains/source_tag_in/any OR；favorite_add/remove（本地收藏、可撤销）；identity 去重 opt-in；export/import M3U/JSON；持久化最近 5 批撤销历史；49 项 DSL/页面测试通过 |
-| T-202 | 更新面板“准备中”卡住修复 | M84 | ✅ 已发布（v0.5.3，2026-12-21） | Gitee Release API 资产缺少 size 导致 total=0；Gitee 兜底 HEAD 探测 Content-Length（实测 59734102）；面板/通知栏未知总大小显示已下载量与速度；下载器未知总长单流且跳过长度校验；更新相关 12 项测试通过 |
+| T-204 | 功能反馈与改进建议渠道 | M85 | ✅ 已发布（v0.5.3，2026-12-21；服务端已部署） | 我的→AI 指令下方入口；反馈/建议表单；账户尾号+Android标识+反馈编号识别码；匿名选项；服务端 /xy-logs/feedback 提交/查询接口、Token 鉴权、限流、幂等、文件权限 600；服务层 4 项 + 页面 2 项测试通过 |
+| T-203 | AI 指令 DSL 下一阶段扩展 | M85 | ✅ 已发布（v0.5.3，2026-12-21） | 查询/整理意图分流与防循环；复制完整歌单；inspect/list 只读查询与结果卡；keep_songs/clear/move/restore_order/trim/split；多字段排序；筛选 not_contains/source_tag_in/any OR；favorite_add/remove（本地收藏、可撤销）；identity 去重 opt-in；export/import M3U/JSON；持久化最近 5 批撤销历史；49 项 DSL/页面测试通过 |
+| T-202 | 更新面板“准备中”卡住修复 | M85 | ✅ 已发布（v0.5.3，2026-12-21） | Gitee Release API 资产缺少 size 导致 total=0；Gitee 兜底 HEAD 探测 Content-Length（实测 59734102）；面板/通知栏未知总大小显示已下载量与速度；下载器未知总长单流且跳过长度校验；更新相关 12 项测试通过 |
 | T-201 | AI 指令 DSL 全链路日志埋点 | M84 | ✅ 已发布（v0.5.2，2026-12-20） | 新增 `xy_instruction_telemetry.dart`；解析/引擎逐操作/服务预览执行撤销提示词/页面动作全链路事件；错误路径与耗时/计数埋点；R-5 脱敏（无原始 JSON、歌单/歌曲名、账号、剪贴板文本）；32 项 DSL 测试通过 |
 | T-200 | AI 指令 DSL 功能扩展与健壮性 | M84 | ✅ 已发布（v0.5.2，2026-12-20） | 新增 create/delete/append/remove_songs/extract/reverse/shuffle 与 where 筛选器；输入 256KB/JSON 32 层/ops 20/来源 20/歌曲 50000/limit 50000 上限；重复来源、控制字符、非法筛选、超限输入、空提取、受保护歌单删除均明确报错；删除歌单可预览并撤销；复查修复 sourceTag 归一、op 大小写、引擎直接调用边界与畸形输入不抛异常；29 项 DSL 测试通过 |
 | T-199 | AI 指令 DSL 可用性修复 | M84 | ✅ 已发布（v0.5.2，2026-12-20） | 解析器兼容常见 AI 输出变体（未知字段/字符串布尔与版本/顶层 target/单来源字符串）；页面新增 3 步引导、使用说明弹窗、歌单列表/空态、填入示例、自动滚动与错误修复提示；摘要样本 20→5；DSL 相关 18 项测试通过 |
@@ -376,6 +374,8 @@
 | lin_url_probe.dart | 同上 | 72 | 直接搬 |
 
 ## 6. 变更日志
+
+2026-12-30 对齐 M85、账号、搜索与双渠道发布说明，修正历史性能验收结论。
 
 | 日期 | 变更 |
 | --- | --- |
@@ -503,7 +503,7 @@
 - **账号口径**：`kg:<userid>` / `local:guest`；歌单本地 id 形如 `local:<微秒>`。
 - ⚠️ **未完成**：歌单列表/新建/改名/加歌仍写酷狗云。切本地前必须先做一次性导入（否则违反红线 R-3）。
 - **账号口径**：`kg:<userid>`（已登录）/ `local:guest`（游客），与 `CloudOutboxRunner.currentAccountId()` 同源。
-- ⚠️ **CLAUDE §5 待改**：现在写的是「登录置空、无需登录可用全部功能」，与 v0.1.16 的「歌单/收藏需登录」矛盾。
+- 账号策略已同步至 CLAUDE §5、PRD FR-06/07 和 TRD §9。
 - ⏳ **未验证**：v0.1.15 的新面板 UI（稍后/立即更新/后台运行）需要设备处于**旧版本**时才会弹出 —— 本轮设备已是最新，留待下一版发布时确认。
 - **线路表**：`lib/modules/update/apk_route.dart` 的 `kUpdateRoutes`（4 条：GitHub 直链 / gh-proxy / ghfast / ghproxy.net）。加线路只改这一处。
 - **图标体系**：现代图标 = `mipmap-nodpi/ic_launcher.png`（无 adaptive xml，系统按 legacy 遮罩处理）；旧版图标 = `drawable*/ic_launcher_legacy_cropped`（`.LauncherLegacyIcon` alias，供「还原旧版本 App 图标」）。

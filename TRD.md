@@ -1,6 +1,6 @@
 # TRD — XY Music 技术需求文档
 
-> 版本 v0.5.20 ｜ 更新 2026-12-21 ｜ 对应已发布产品 **v0.5.3**
+> 版本 v0.5.21 ｜ 更新 2026-12-30 ｜ 对应已发布产品 **v0.5.3**
 > 只写「怎么实现」。每条能回溯到 PRD 的 FR/NFR 编号。
 > 本版新增 §14 曲目归一与指纹验证（已实现、后置接入）；其余按 v0.1.0 之后实际实现持续修订。
 > 关键数字与路径均可在仓库内复核，标注格式为 `路径:行号` 或实测值。
@@ -33,7 +33,7 @@
 │  KugouProvider + kugou_api/ + kugou_api_server（Rust）          │
 ├──────────────────────────────────────────────────────────────┤
 │ 发布层                                                          │
-│  .github/workflows/release.yml → GitHub Release（正式签名 APK） │
+│  release-both.ps1 → GitHub / Gitee（同一签名 APK） │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -482,7 +482,9 @@ llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.s
 步骤：checkout → 版本一致性校验 → JDK 17 → Flutter 3.50.0
       → pub get → 恢复签名（缺失则回退 debug 并 warning）
       → build apk --release --flavor lite
-      → 改名 + sha256 → 创建 Release（正文含版本/渠道/大小/签名状态）
+      → 改名 + sha256 → 上传构建产物（标签构建到此结束）
+仅手动 workflow_dispatch 且 publish=true 时由 CI 创建 GitHub Release。
+常规双渠道发布用 release-both.ps1 分发同一 APK，避免摘要不一致。
 ```
 
 | 指标 | 值 |
@@ -506,7 +508,7 @@ llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.s
 
 | 场景 | 做法 |
 | --- | --- |
-| 新版本有问题 | 不发新 tag；用户在应用内不升级。**不做服务端回滚**（无后端） |
+| 新版本有问题 | 暂停分发，逆序 revert 问题提交，验证后发布更高版本。服务端变更单独评估 |
 | 用户报障 | 设置 → 关于 → 导出诊断包（脱敏，不含账号数据） |
 | Rust 异常 | 删掉对应 ABI 的 `libxy_governance.so` 后重建，`load()` 返回 null 即回落 Dart |
 
@@ -555,20 +557,10 @@ llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.s
 
 ---
 
-## 9. 置空机制（TRD-08，对应 FR-07）
+## 9. 登录与置空边界（TRD-08，对应 FR-06/07）
 
-```dart
-// 登录相关
-bool get isLoggedIn => false;
-// 3 处登录检查改为 if (false)，onLoginRequired 调用注释
+自 v0.1.16 起使用酷狗登录。账号相关操作通过 `login_required_sheet` 引导登录，搜索、取链、播放和歌词不依赖登录。歌单由 `LocalPlaylistRepository` 按 `kg:<userid>` 或 `local:guest` 隔离。仅对双方均无能力的入口按总纲 §4 置空。
 
-// 登录弹窗
-void _showLoginRequiredDialog() {
-  return;   // 直接返回，不弹
-}
-```
-
-**关键**：所有 `isLoggedIn` 分支在未登录时必须功能完整。
 **补充**：账号切换时必须清云端缓存（`clearAll`），否则会出现串号。
 
 ---
@@ -622,7 +614,7 @@ void _showLoginRequiredDialog() {
 
 ---
 
-## 12. 与 v0.2.0 的差异
+## 12. 与 v0.2.0 的差异（历史记录，云渡接入后见 §13）
 
 | 项 | v0.2.0 | **v0.3.0（现行）** |
 | --- | --- | --- |

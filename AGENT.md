@@ -1,7 +1,7 @@
 # AGENT.md — XY Music 协作规范
 
-> 版本 v1.23.2 ｜ 更新 2026-12-21 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
-> 本版同步 AI 指令 DSL 发布状态，并对齐已发布 v0.5.2。
+> 版本 v1.28.0 ｜ 更新 2026-12-30 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
+> 对齐产品 v0.5.3。发布流程以 release-both.ps1 和 .github/workflows/release.yml 为准。
 
 ## 1. 角色分工
 
@@ -30,7 +30,7 @@
 **报告不可省**：ARD 只记结论与证据指针，过程数据（实测数字、失败尝试、根因分析）写在报告里。
 v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留在报告与 commit 里。
 
-## 3. 交付自检（三项）
+## 3. 交付自检（八项）
 
 1. **证据**：每条结论有路径/行号/实测数字？
 2. **未确认**：拿不到的标注了吗？
@@ -45,7 +45,7 @@ v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留�
 
 | 越界 | 正确做法 |
 | --- | --- |
-| 直接改 `open-source/` | 复制到 `testing/` 或 `main-code/` 再改 |
+| 直接改 `open-source/` 中的只读上游（md3Music 例外见 CLAUDE §6.1） | 复制到 `testing/` 或 `main-code/` 再改 |
 | 未验证就并入 `main-code/` | 先在 `testing/` 跑通 |
 | 改 UI 让功能跑通 | UI 零改动是铁律；改适配层 |
 | 用推测填补空白 | 写「未确认」并给验证方法 |
@@ -99,10 +99,10 @@ v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留�
 | 版本 | 只改 `open-source/md3Music/pubspec.yaml` 的 `version:`（`X.Y.Z+N`，N 必须递增），同步根 `VERSION` |
 | tag | 必须等于 `v` + pubspec 主版本；CI 强校验，不一致直接失败 |
 | 签名 | 私钥只在 `backup/private-sensitive/` 与 `android/` 副本，**永不入库**；CI 从 Secrets 取 |
-| 发布 | `git tag vX.Y.Z && git push origin vX.Y.Z` → CI 约 10 分钟出 Release |
-| 产物 | 本地归档 `dist/vX.Y.Z/`（已 gitignore）；GitHub Release 是唯一分发入口 |
+| 发布 | 推送版本标签只触发构建。正式双渠道发布使用 `release-both.ps1` |
+| 产物 | 本地归档 `dist/vX.Y.Z/`（已 gitignore）；GitHub 与 Gitee 分发同一 APK |
 | 发布前 | `flutter analyze` + `verify-lin-bundle.mjs` + release 真机回归 + 脱敏检查 |
-| 回退 | 无自建后端，只能不发新 tag；已发布版本不回滚，靠发新版覆盖 |
+| 回退 | 代码按提交逆序 git revert，保留历史。已安装客户端通过更高版本修复，服务端单独处理 |
 
 ## 9. 文档同步纪律（v1.1.0 新增）
 
