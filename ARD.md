@@ -347,7 +347,7 @@
 | T-209 | 候选全败提前结束与逐源观测 | M86 | ✅ 已发布（v0.6.0，2026-12-30） | [91/91](testing/rust-migration/SOURCE-AUDIT-20261230.md) |
 | T-208 | 服务器音源日志审计 | M85 后 | 已完成 | [报告](testing/rust-migration/SOURCE-AUDIT-20261230.md) |
 | T-207 | 缓存与预取音质真实性 | M86 | ✅ 已发布（v0.6.0，2026-12-30） | [T-207](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md)，两轮 85/85 |
-| T-206 | 装载期暂停、首次进度和定位基线 | M85 后 | 开发验证通过 | [T-206](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md) |
+| T-206 | 装载期暂停、首次进度和定位基线 | M86 | ✅ 已发布（v0.6.0，2026-12-30） | [T-206](testing/rust-migration/PLAYBACK-EVIDENCE-REPORT.md) |
 | T-205 | 核心播放离线回归 | M86 | ✅ 已发布（v0.6.0，2026-12-30） | [报告](testing/rust-migration/PLAYBACK-REGRESSION-REPORT.md)，工作区与独立副本均 58/58 |
 | T-204 | 功能反馈与改进建议渠道 | M85 | ✅ 已发布（v0.5.3，2026-12-21；服务端已部署） | 我的→AI 指令下方入口；反馈/建议表单；账户尾号+Android标识+反馈编号识别码；匿名选项；服务端 /xy-logs/feedback 提交/查询接口、Token 鉴权、限流、幂等、文件权限 600；服务层 4 项 + 页面 2 项测试通过 |
 | T-203 | AI 指令 DSL 下一阶段扩展 | M85 | ✅ 已发布（v0.5.3，2026-12-21） | 查询/整理意图分流与防循环；复制完整歌单；inspect/list 只读查询与结果卡；keep_songs/clear/move/restore_order/trim/split；多字段排序；筛选 not_contains/source_tag_in/any OR；favorite_add/remove（本地收藏、可撤销）；identity 去重 opt-in；export/import M3U/JSON；持久化最近 5 批撤销历史；49 项 DSL/页面测试通过 |
