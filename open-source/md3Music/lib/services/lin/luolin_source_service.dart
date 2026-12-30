@@ -24,6 +24,7 @@ import '../../core/services/xy_event.dart';
 import '../kugou_api/kugou_models.dart';
 import '../lin/lin_runtime.dart';
 import 'lin_url_probe.dart';
+import 'xy_source_race.dart'; // [XY] 分层调度结束条件
 import 'lin_dispatch_scheduler.dart'; // [Luolin] 智能调度
 import 'lin_format_guard.dart'; // [Luolin] T-057 设备解码能力
 import 'lin_debug_overrides.dart'; // [Luolin] T-059 故障注入
@@ -55,6 +56,9 @@ class LinResolveResult {
   final LinStreamKind streamKind;
   // [Luolin] F-017：本次取链的各源失败尝试（供诊断解释）
   final List<String> attemptLog;
+  // [XY] 区分无候选、全部返回失败与预算耗尽，不能用耗时猜测。
+  final bool exhausted;
+  final bool timedOut;
 
   const LinResolveResult({
     required this.platform,
@@ -66,39 +70,13 @@ class LinResolveResult {
     this.failureDetail,
     this.streamKind = LinStreamKind.file,
     this.attemptLog = const <String>[],
+    this.exhausted = false,
+    this.timedOut = false,
   });
 
   bool get ok => url != null && url!.isNotEmpty;
 
-  /// [XY] v0.1.38：这次失败是否**与音质档无关**（源层面不可用）。
-  ///
-  /// ## 为什么需要这个判断
-  ///
-  /// [resolve] 有三条**立即返回**的路径，都在真正取链之前就放弃了：
-  ///
-  /// | 条件 | failureDetail | 换音质档有用吗 |
-  /// | --- | --- | --- |
-  /// | `!enabled` | 落雪源已关闭 | 没用 |
-  /// | `candidates.isEmpty` | 无启用的源支持该平台/音质 | **只有这时有用** |
-  /// | `usable.isEmpty` | 所有候选源均熔断中 | 没用（熔断与音质无关） |
-  ///
-  /// 这三条都返回 `scriptId == ''` + `elapsedMs == 0`，上层无法区分。
-  /// 真机日志（2026-12-13，song=0344894D）因此出现了：同一轮里
-  /// `flac24bit / flac / 320k / 128k` 四档全部 `ms=0 src=空` —— 明知
-  /// 一个源都没有，还把降级链空跑四遍；配合调用方重试，单曲累计 568 次。
-  ///
-  /// ## 判据
-  ///
-  /// `没有选中源` + `耗时≈0` = **根本没走到取链**。此时换档只会在同一处再失败一次。
-  /// 用 100ms 而非 0，是为了容忍调用栈抖动（网络请求不可能这么快返回）。
-  ///
-  /// 注意：`candidates.isEmpty` 严格说「换档可能有用」（比如源只支持 128k 而你在求
-  /// flac24bit）。但降级链本身就是**从高到低**逐档尝试，`candidatesFor` 里
-  /// 不支持的档位自然会被过滤 —— 让它继续试是安全的；而 `usable.isEmpty`（熔断）
-  /// 与档位无关，必须立即止损。两者在此统一按「源不可用」处理：
-  /// 熔断是常驻状态，空跑四档省不下任何东西。
-  bool get sourceLevelFailure =>
-      !ok && scriptId.isEmpty && elapsedMs < 100;
+  bool get sourceLevelFailure => !ok && failure == LinFailKind.none && !exhausted && !timedOut;
 
   @override
   String toString() => ok
@@ -554,7 +532,7 @@ class LuolinSourceService {
       );
     }
 
-    final deadline = DateTime.now().add(_budget);
+    final budget = _budget; // [XY] 单调时钟，覆盖黑名单读取和两层候选。
     // [Luolin] 并发抢答（T-022 / TRD §7.3）：同 platform 多源并发，
     // 首个「内容级探测通过」者获胜，其余在途回包由 callId 机制丢弃。
     // 只在同一 platform 内抢答，不跨平台借用（R-2）。
@@ -613,169 +591,143 @@ class LuolinSourceService {
     final l1 = usable.take(l1Count).toList();
     final l2 = usable.skip(l1Count).toList();
 
-    final winner = Completer<LinResolveResult>();
+    // [XY] 每个候选只结算一次。只有真正胜出的地址才更新成功记录。
+    final race = XySourceRace<LinResolveResult>();
     final failLog = <String>[];
-    var settled = false;
-    // [XY] v0.1.39：记录参与抢答的源，用于 `lin.dispatch` 埋点。
-    // 此前 resolve 内部完全没有埋点，日志里只能看到**赢家**（fetch.attempt 的 src），
-    // 看不到「有几个源在抢、谁输了、慢多少」——候选池是否真的在并发无从验证。
-    final racedIds = List<String>.unmodifiable(usable);
-    final settleSw = sw;
-
-    // [XY] v0.1.55：把「单源抢答」抽成局部函数，便于分层启动。
-    void launch(String id) {
-      // 每个源独立跑：dispatch → 取 URL → Range 探测；成功则抢占 winner。
-      () async {
-        final h = healthOf(id, platform);
-        // [Luolin] 按源实际支持质量取链（请求hires但源只到flac→用flac，R-3不虚标）
-        final effectiveQ = _bestQualityFor(id, platform, quality);
-        // [Luolin] T-057/T-062：设备明确解不了该格式 → 直接跳过，**不记源健康度**
-        // （TRD §31.1：过滤掉的候选不参与健康度统计，避免「设备不支持」被记成「源故障」）
-        if (LinFormatGuard.canDecode(effectiveQ) == false) {
-          failLog.add('$id: 本机不支持 $effectiveQ');
-          debugPrint('[Lin] $id 跳过：本机无法解码 $effectiveQ');
-          return;
+    final skipped = <String>{};
+    Future<LinResolveResult?> attempt(String id) async {
+      final h = healthOf(id, platform);
+      // [Luolin] 按源实际支持质量取链（请求hires但源只到flac→用flac，R-3不虚标）
+      final effectiveQ = _bestQualityFor(id, platform, quality);
+      // [Luolin] T-057/T-062：设备明确解不了该格式 → 直接跳过，**不记源健康度**
+      // （TRD §31.1：过滤掉的候选不参与健康度统计，避免「设备不支持」被记成「源故障」）
+      if (LinFormatGuard.canDecode(effectiveQ) == false) {
+        skipped.add(id);
+        failLog.add('$id: 本机不支持 $effectiveQ');
+        debugPrint('[Lin] $id 跳过：本机无法解码 $effectiveQ');
+        return null;
+      }
+      // [Luolin] T-059 调试注入：不改代码就能复现「源失败/风控/熔断」等难复现状态
+      final injected = LinDebugOverrides.failKindFor(id);
+      if (injected != null) {
+        h.recordFail(countsTowardHealth: chargeFailure, src: id);
+        failLog.add('$id: [注入]${injected.name}');
+        debugPrint('[Lin] $id [注入故障] ${injected.name}');
+        return null;
+      }
+      try {
+        if (sw.elapsed >= budget) {
+          race.expire();
+          return null;
         }
-        // [Luolin] T-059 调试注入：不改代码就能复现「源失败/风控/熔断」等难复现状态
-        final injected = LinDebugOverrides.failKindFor(id);
-        if (injected != null) {
-          h.recordFail(countsTowardHealth: chargeFailure, src: id);
-          failLog.add('$id: [注入]${injected.name}');
-          debugPrint('[Lin] $id [注入故障] ${injected.name}');
-          return;
-        }
-        try {
-          final remain = deadline.difference(DateTime.now()).inMilliseconds;
-          if (remain <= 0) return;
-          final res = await LinRuntime.instance.dispatch(id, {
-            'source': platform,
-            'action': 'musicUrl',
-            'info': {'type': effectiveQ, 'musicInfo': musicInfo},
-          }).timeout(Duration(milliseconds: remain));
+        final res = await LinRuntime.instance.dispatch(id, {
+          'source': platform,
+          'action': 'musicUrl',
+          'info': {'type': effectiveQ, 'musicInfo': musicInfo},
+        });
+        if (sw.elapsed >= budget) race.expire();
 
-          final url = _extractUrl(res);
-          if (url == null) {
-            final e = res['error']?.toString() ?? '未返回 URL';
-            h.recordFail(countsTowardHealth: chargeFailure, src: id); failLog.add('$id: $e');
-            if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
-              unawaited(LinSourceBlocklist.instance.recordFailure(songId, id));
-            }
-            debugPrint('[Lin] $id $platform/$quality 失败: $e');
-            return;
-          }
-          final remainProbe = deadline.difference(DateTime.now());
-          final probe = await LinUrlProbe.instance.probe(
-            url, timeout: remainProbe < const Duration(milliseconds: 800)
-                ? const Duration(milliseconds: 800) : remainProbe,
-          );
-          if (!probe.ok) {
-            final e = '探测失败: ${probe.verdict.name} (${probe.status})';
-            h.recordFail(countsTowardHealth: chargeFailure, src: id); failLog.add('$id: $e');
-            if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
-              unawaited(LinSourceBlocklist.instance.recordFailure(songId, id));
-            }
-            debugPrint('[Lin] $id $platform/$quality $e');
-            return;
-          }
-          if (!settled) {
-            settled = true;
-            h.recordOk(src: id);
-            if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
-              unawaited(LinSourceBlocklist.instance.recordSuccess(songId, id));
-            }
-            if (!winner.isCompleted) {
-              winner.complete(LinResolveResult(
-                platform: platform, quality: effectiveQ, scriptId: id,
-                url: url, elapsedMs: sw.elapsedMilliseconds,
-                // [Luolin] T-057：按 Content-Type 与 URL 后缀判定流类型
-                streamKind: LinStreamKindDetector.detect(
-                  url: url, contentType: probe.contentType),
-                attemptLog: List.unmodifiable(failLog), // [Luolin] F-017
-              ));
-              // [XY] v0.1.39：抢答结果埋点 —— 回答「候选池实际有几个源在抢、谁赢、几个输了」。
-              // 只有真实播放请求才记（观测性调用不污染）。
-              if (chargeFailure) {
-                XyEvent.log('lin.dispatch', {
-                  'song': songId ?? '',
-                  'plat': platform,
-                  'q': effectiveQ,
-                  'raced': racedIds.length,
-                  'winner': id,
-                  'lost': racedIds.length - 1,
-                  'ms': settleSw.elapsedMilliseconds,
-                  // 输掉的源里有没有「也成功但慢」的（用于判断是否值得并发）
-                  'failLog': failLog.length,
-                  // [XY] v0.1.55：分层验证字段。
-                  // `tier` 是赢家所在层（1 = 高分梯队，2 = 补位梯队）；
-                  // `l2Fired` 表示这次是否真的启用了 L2。
-                  // 两个值合起来能判断：分层策略是否让高分源真正占优（tier=1 占比），
-                  // 以及 L2 是否被频繁拉起（l2Fired=true 占比高说明 L1 不够用）。
-                  'tier': l1.contains(id) ? 1 : 2,
-                  'l2Fired': l2.isNotEmpty,
-                  'l1n': l1.length,
-                  'l2n': l2.length,
-                });
-              }
-            }
-          }
-        } catch (e) {
+        if (race.closed) return null;
+        final url = _extractUrl(res);
+        if (url == null) {
+          final e = res['error']?.toString() ?? '未返回 URL';
           h.recordFail(countsTowardHealth: chargeFailure, src: id); failLog.add('$id: $e');
-          debugPrint('[Lin] $id 异常: $e');
-        }
-      }();
-    }
-
-    // [XY] v0.1.55：分层启动 —— L1 立即跑，L2 延迟补位。
-    // 详细理由见上方 `l2DelayMs` 的注释块。
-    for (final id in l1) {
-      launch(id);
-    }
-    if (l2.isNotEmpty) {
-      // 不 await：让它与 winner.future 并行，输赢由 winner 决出。
-      // 用 Timer 而不是 Future.delayed，便于在页面销毁时取消（见下方 dispose 逻辑）。
-      unawaited(Future<void>.delayed(const Duration(milliseconds: l2DelayMs), () {
-        if (settled) return; // 已被 L1 决出，不再浪费请求
-        for (final id in l2) {
-          launch(id);
-        }
-      }));
-    }
-
-    // 等胜出者；预算耗尽仍无成功则汇总失败原因。
-    final remainMs = deadline.difference(DateTime.now()).inMilliseconds;
-    try {
-      return await winner.future.timeout(
-        Duration(milliseconds: remainMs > 0 ? remainMs : 1),
-        onTimeout: () {
-          if (chargeFailure) {
-            XyEvent.log('lin.dispatch', {
-              'song': songId ?? '',
-              'plat': platform,
-              'q': quality,
-              'raced': racedIds.length,
-              'winner': '',
-              'lost': racedIds.length,
-              'ms': sw.elapsedMilliseconds,
-              'failLog': failLog.length,
-              'timeout': true,
-            });
+          if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
+            unawaited(LinSourceBlocklist.instance.recordFailure(songId, id));
           }
-          return LinResolveResult(
-            platform: platform, quality: quality, scriptId: '',
-            elapsedMs: sw.elapsedMilliseconds,
-            failure: _classify(failLog.isEmpty ? '预算耗尽' : failLog.last),
-            failureDetail: failLog.isEmpty ? '预算耗尽' : failLog.join(' | '),
-            attemptLog: List.unmodifiable(failLog), // [Luolin] F-017
-          );
-        },
-      );
-    } catch (_) {
-      return LinResolveResult(
-        platform: platform, quality: quality, scriptId: '',
-        elapsedMs: sw.elapsedMilliseconds,
-        failure: LinFailKind.srv, failureDetail: failLog.join(' | '),
-      );
+          debugPrint('[Lin] $id $platform/$quality 失败: $e');
+          return null;
+        }
+        final remaining = budget - sw.elapsed;
+        if (remaining <= Duration.zero) {
+          race.expire();
+          return null;
+        }
+        final probe = await LinUrlProbe.instance.probe(url, timeout: remaining);
+        if (sw.elapsed >= budget) race.expire();
+        if (race.closed) return null;
+        if (!probe.ok) {
+          final e = '探测失败: ${probe.verdict.name} (${probe.status})';
+          h.recordFail(countsTowardHealth: chargeFailure, src: id); failLog.add('$id: $e');
+          if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
+            unawaited(LinSourceBlocklist.instance.recordFailure(songId, id));
+          }
+          debugPrint('[Lin] $id $platform/$quality $e');
+          return null;
+        }
+        return LinResolveResult(
+          platform: platform, quality: effectiveQ, scriptId: id,
+          url: url, elapsedMs: sw.elapsedMilliseconds,
+          streamKind: LinStreamKindDetector.detect(
+            url: url, contentType: probe.contentType),
+          attemptLog: List.unmodifiable(failLog),
+        );
+      } catch (e) {
+        if (race.closed) return null;
+        h.recordFail(countsTowardHealth: chargeFailure, src: id);
+        failLog.add('$id: $e');
+        debugPrint('[Lin] $id 异常: $e');
+        return null;
+      }
     }
+
+    final result = await race.run(
+      primary: l1, backup: l2, delay: const Duration(milliseconds: l2DelayMs),
+      budget: budget - sw.elapsed, attempt: attempt,
+    );
+    if (result != null) {
+      healthOf(result.scriptId, platform).recordOk(src: result.scriptId);
+      if (chargeNegativeFeedback && songId != null && songId.isNotEmpty) {
+        unawaited(LinSourceBlocklist.instance.recordSuccess(songId, result.scriptId));
+      }
+    }
+    final exhausted = result == null && !race.timedOut;
+    final started = race.attempts.length - skipped.length;
+    if (chargeFailure) {
+      for (final entry in race.attempts.entries) {
+        final id = entry.key;
+        final sample = entry.value;
+        if (skipped.contains(id)) continue;
+        // [XY] 只结算一次超时。被其他源抢先的请求不扣健康分。
+        if (sample.state == XyAttemptState.timeout) {
+          healthOf(id, platform).recordFail(src: id);
+        }
+        XyEvent.log('lin.attempt', {
+          'src': id.startsWith('builtin:') ? id : 'other',
+          'plat': platform,
+          'tier': l1.contains(id) ? 1 : 2,
+          'outcome': sample.state.name,
+          'ok': sample.state == XyAttemptState.winner,
+          'ms': sample.ms,
+        });
+      }
+      XyEvent.log('lin.dispatch', {
+        'plat': platform,
+        'q': result?.quality ?? quality,
+        'candidates': usable.length,
+        'raced': started,
+        'winner': result?.scriptId ?? '',
+        'lost': started - (result == null ? 0 : 1),
+        'ms': sw.elapsedMilliseconds,
+        'failLog': failLog.length,
+        'timeout': race.timedOut,
+        'exhausted': exhausted,
+        if (result != null) 'tier': l1.contains(result.scriptId) ? 1 : 2,
+        'l2Fired': race.backupStarted,
+        'l1n': l1.length,
+        'l2n': l2.length,
+      });
+    }
+    if (result != null) return result;
+    final reason = race.timedOut ? '预算耗尽' : '候选全部失败';
+    return LinResolveResult(
+      platform: platform, quality: quality, scriptId: '',
+      elapsedMs: sw.elapsedMilliseconds,
+      exhausted: exhausted, timedOut: race.timedOut,
+      failure: _classify(failLog.isEmpty ? reason : failLog.last),
+      failureDetail: failLog.isEmpty ? reason : failLog.join(' | '),
+      attemptLog: List.unmodifiable(failLog),
+    );
   }
 
   /// 从 dispatch 结果里取 URL；校验必须是 http(s) 且不外带异常形式。

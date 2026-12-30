@@ -43,7 +43,7 @@ v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留�
 
 播放改动先运行 `toolchain/scripts/test-playback.ps1`，记录失败样本与独立复测。区分取链、装载、首个有效位置和真机可听结果；禁止用请求档位或偏好证明返回音质。日志中 qualityPreference 代表偏好，reportedQuality 代表来源档位，两者均不能证明解码后的实际码率。
 
-线上审计使用 `toolchain/scripts/audit_sources.py` 在日志主机就地汇总，限定日期与版本。仅纳入日期分区，不读取反馈目录。只提交汇总值，脚本胜出占比不得解释为该脚本成功率。
+线上审计使用 `toolchain/scripts/audit_sources.py` 在日志主机就地汇总，限定日期与版本。仅纳入日期分区，不读取反馈目录。只提交汇总值，脚本胜出占比不得解释为该脚本成功率。更新审计工具后运行 `python toolchain/scripts/test_audit_sources.py` 验证脱敏、去重与计数。
 
 ## 4. 常见越界
 

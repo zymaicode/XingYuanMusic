@@ -503,6 +503,7 @@ class XyPlaybackBridge {
       metricSw.stop();
       // [XY] v0.1.24：逐次尝试的结构化事件（分析音源健康度的原料）。
       // 只有真实播放请求才记，观测性调用（搜索着色/体检）不污染统计。
+      final stop = r.sourceLevelFailure || r.exhausted || r.timedOut;
       if (chargeFailure) {
         XyEvent.log('fetch.attempt', {
           'song': song8,
@@ -531,48 +532,15 @@ class XyPlaybackBridge {
                 : r.failureDetail!,
           if (r.sourceLevelFailure) 'srcLevel': true,
         });
-        // [XY] v0.1.38：**源层面不可用 → 整条音质链立即止损**。
-        //
-        // 降级链（如 flac24bit→flac→320k→128k）解决的是「源支持多档、高档拿不到」；
-        // 而当 `candidates.isEmpty` / `usable.isEmpty` 时，一个源都没有，
-        // 四档只会在同一处空跑四遍。真机日志（song=0344894D）：
-        //
-        // ```
-        // 14:04:34  req=flac24bit  ms=0  src=空
-        // 14:04:34  req=flac       ms=0  src=空
-        // 14:04:34  req=128k       ms=0  src=空
-        // 14:04:34  req=320k       ms=0  src=空   ← 全部 ms=0，纯空转
-        // ```
-        //
-        // 配合调用方重试，单曲累计 568 次 attempt。这里 break 后只发一次。
-        if (r.sourceLevelFailure) {
+        // [XY] 全败无需继续等预算，直接进入原有的元数据/云渡回退。
+        if (stop) {
+          final reason = r.timedOut ? 'timeout' :
+              r.exhausted ? 'exhausted' : 'source_unavailable';
           XyEvent.log('fetch.abort', {
-            'song': song8,
-            'q': q,
-            'ms': metricSw.elapsedMilliseconds,
-            'reason': 'source_unavailable',
-            if (r.failureDetail != null) 'detail': r.failureDetail!,
+            'song': song8, 'q': q, 'ms': metricSw.elapsedMilliseconds,
+            'reason': reason,
           });
-          onLog?.call('[XyBridge] 无可用源（${r.failureDetail ?? ''}），跳过剩余音质档');
-          break;
-        }
-        // [XY] v0.1.31：**超时即止损**。
-        //
-        // 质量降级链（如 320k→128k）尝试的是**同一个源**。若这一档等满 8 秒
-        // 超时，后面几档几乎必然也超时 —— 真机日志里出现过同一首歌连等
-        // 8001ms + 7999ms + 0ms 的情况（第三档才得到立即失败）。
-        // 前两档白等 16 秒，用户以为卡死了。
-        final timedOut =
-            (r.url ?? '').isEmpty && metricSw.elapsedMilliseconds >= 7500;
-        if (timedOut) {
-          XyEvent.log('fetch.abort', {
-            'song': song8,
-            'src': r.scriptId,
-            'q': q,
-            'ms': metricSw.elapsedMilliseconds,
-            'reason': 'timeout',
-          });
-          onLog?.call('[XyBridge] 源超时，跳过剩余音质档');
+          onLog?.call('[XyBridge] 本轮结束 $reason，跳过剩余音质档');
           break;
         }
         LinMetrics.instance.record(
@@ -582,6 +550,7 @@ class XyPlaybackBridge {
           elapsedMs: metricSw.elapsedMilliseconds,
         );
       }
+      if (stop) break; // [XY] 预取也止损
       // [XY] 缓存取链元数据，供歌词请求直连复用（不再重新搜索）
       if (_musicInfoCache.length >= 100) _musicInfoCache.clear();
       _musicInfoCache[_cacheKey(name, artist)] = _MusicInfoEntry(

@@ -53,7 +53,8 @@ def observe(x, version):
             label = script(x.get('winner')) if ok else 'no_winner'
             if not ok:
                 raced, failed = x.get('raced', 0), x.get('failLog', 0)
-                if type(raced) is int and type(failed) is int and raced > 0 and failed >= raced:
+                if (x.get('timeout') and type(raced) is int and type(failed) is int
+                        and raced > 0 and failed >= raced):
                     reasons[cohort, 'all_failed_by_deadline'] += 1
                 if x.get('exhausted'):
                     reasons[cohort, 'exhausted'] += 1

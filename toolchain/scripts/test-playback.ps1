@@ -2,6 +2,7 @@
 param([string]$Flutter = 'flutter')
 $ErrorActionPreference = 'Stop'
 $cases = @(
+    'test/services/xy_source_race_test.dart'
     'test/providers/playback_progress_gate_test.dart'
     'test/widgets/playback_status_feedback_test.dart'
     'test/services/xy_playback_evidence_test.dart'
