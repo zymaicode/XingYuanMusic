@@ -101,7 +101,7 @@
 | `open-source/md3Music/` | **事实上的 fork** | 外壳就是它；接入代码以 `xy_*` 文件或 `[XY]` 标记与上游文件共存 |
 | `open-source/` 其余 | **只读参考** | lx-music-desktop / lx-music-mobile / EchoMusic 未改动 |
 | `testing/` | 验证与报告 | 30+ 份 `*-REPORT.md`，是进度的第二事实源 |
-| `toolchain/scripts/` | 空 | 构建脚本实际在 `open-source/md3Music/tools/lin-bundle/` |
+| `toolchain/scripts/` | 播放回归入口 `test-playback.ps1` | 构建脚本实际在 `open-source/md3Music/tools/lin-bundle/` |
 
 **为什么不分家**：外壳层要「UI 零改动」地调用我方能力，必须同树编译；把 md3Music 搬进 `main-code/`
 会造成两套外壳并存、无法增量同步上游。**这是既定决策，不是遗漏**，完整论证见 [DEC-0002](memory/decisions/DEC-0002-md3music-fork.md)。

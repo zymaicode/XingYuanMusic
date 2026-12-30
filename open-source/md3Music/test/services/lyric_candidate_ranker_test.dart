@@ -45,4 +45,18 @@ void main() {
       'cover',
     );
   });
+
+  // [XY] Missing duration must not turn a version mismatch into a match.
+  for (final version in ['Live', '伴奏', 'DJ版']) {
+    test('rejects original lyrics for $version with missing duration', () {
+      expect(
+        LyricCandidateRanker.pickBest(
+          [_c('original', '样本', '歌手', 0)],
+          title: '样本 ($version)',
+          artist: '歌手',
+        ),
+        isNull,
+      );
+    });
+  }
 }

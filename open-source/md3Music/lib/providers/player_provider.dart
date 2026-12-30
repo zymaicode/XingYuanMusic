@@ -1655,14 +1655,20 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   // 保存防抖计时器：避免 positionStream 每 200ms 都写磁盘
   Timer? _saveDebounce;
 
+  // [XY] 按播放器实例隔离测试取链，生产保持单例按需加载。
+  final XyPlaybackBridge? _testBridge;
+  XyPlaybackBridge get _playbackBridge => _testBridge ?? XyPlaybackBridge.instance;
+
   PlayerProvider({
+    @visibleForTesting XyPlaybackBridge? playbackBridge,
     Duration audioSourceLoadTimeout = kAudioSourceLoadDeadline,
     @visibleForTesting Duration? playbackDiagnosticSampleInterval,
     PlaybackRecoveryBudget? failedRecoveryBudget,
     PlayerStateRepository? stateRepository,
     @visibleForTesting bool? isAndroidForTest,
     @visibleForTesting bool? isWindowsForTest,
-  }) : _audioSourceLoadTimeout = audioSourceLoadTimeout,
+  }) : _testBridge = playbackBridge,
+       _audioSourceLoadTimeout = audioSourceLoadTimeout,
        _playbackDiagnosticSampleInterval =
            playbackDiagnosticSampleInterval ?? const Duration(seconds: 10),
        _stateRepo = stateRepository ?? PlayerStateRepository(),
@@ -4808,7 +4814,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       // [XY] 播放只走落雪音源（多源聚合 + 健康度调度）
       // 酷狗 API 保留用于其他功能（搜索/榜单/歌单/评论等），不参与取址。
-      final xyResult = await XyPlaybackBridge.instance.resolveFor(
+      final xyResult = await _playbackBridge.resolveFor(
         name: song.title,
         artist: song.artist,
         durationSec: song.duration?.inSeconds,
@@ -5121,7 +5127,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           return;
         }
         // [XY] 播放只走落雪音源（酷狗 API 保留用于其他功能）
-        final xyResult = await XyPlaybackBridge.instance.resolveFor(
+        final xyResult = await _playbackBridge.resolveFor(
           name: _currentSong!.title,
           artist: _currentSong!.artist,
           durationSec: _currentSong!.duration?.inSeconds,
@@ -8262,7 +8268,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     bool markFailure = true,
     void Function(String)? onLog,
   }) async {
-    final xyResult = await XyPlaybackBridge.instance.resolveFor(
+    final xyResult = await _playbackBridge.resolveFor(
       name: song.title,
       artist: song.artist,
       durationSec: song.duration.inSeconds,

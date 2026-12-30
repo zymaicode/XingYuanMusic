@@ -1,8 +1,5 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:md3music/data/models/song.dart';
 import 'package:md3music/providers/player_provider.dart';
@@ -10,6 +7,7 @@ import 'package:md3music/services/kugou_api/kugou_api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/controlled_audio_service.dart';
+import '../support/xy_controlled_bridge.dart';
 import '../test_helpers/fake_secure_storage.dart';
 
 /// 冷启动恢复的音质链路回归钉（见 AGENTS「判断功能状态必须基于日志/证据」）。
@@ -49,21 +47,19 @@ void main() {
     final api = KugouApiClient();
     await api.clearCookies();
     await api.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = api.dio.httpClientAdapter;
-    final adapter = _PlaybackUrlAdapter(quality: 'flac');
-    api.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(quality: 'flac');
     KugouApiClient.markServerReady();
 
     final audio = ControlledAudioService();
     AudioServiceLoader.setTestOverride(() async => audio);
-    final player = PlayerProvider();
+    final player = PlayerProvider(playbackBridge: bridge);
     try {
       await audio.waitForPlaylistLoads(1).timeout(const Duration(seconds: 5));
       await audio.completeSourceLoad(0);
       await player.audioReady.timeout(const Duration(seconds: 10));
 
       expect(
-        adapter.playbackUrlRequestCount,
+        bridge.requests,
         greaterThanOrEqualTo(1),
         reason: '上次会话的 URL 已过期，冷启动必须重新解析',
       );
@@ -77,7 +73,6 @@ void main() {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      api.dio.httpClientAdapter = originalAdapter;
       await api.clearCookies();
       uninstallFakeSecureStorage();
     }
@@ -98,17 +93,15 @@ void main() {
     final api = KugouApiClient();
     await api.clearCookies();
     await api.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = api.dio.httpClientAdapter;
-    final adapter = _FailingPlaybackUrlAdapter();
-    api.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(failures: 100);
     KugouApiClient.markServerReady();
 
     final audio = ControlledAudioService();
     AudioServiceLoader.setTestOverride(() async => audio);
-    final player = PlayerProvider();
+    final player = PlayerProvider(playbackBridge: bridge);
     try {
       await player.audioReady.timeout(const Duration(seconds: 10));
-      expect(adapter.playbackUrlRequestCount, greaterThanOrEqualTo(1));
+      expect(bridge.requests, greaterThanOrEqualTo(1));
 
       expect(
         player.isResolvingUrl,
@@ -125,7 +118,6 @@ void main() {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      api.dio.httpClientAdapter = originalAdapter;
       await api.clearCookies();
       uninstallFakeSecureStorage();
     }
@@ -177,73 +169,4 @@ void main() {
       AudioServiceLoader.setTestOverride(null);
     }
   });
-}
-
-/// 解析成功：回指定音质的新链接。
-class _PlaybackUrlAdapter implements HttpClientAdapter {
-  _PlaybackUrlAdapter({required this.quality});
-
-  final String quality;
-  int playbackUrlRequestCount = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (options.uri.path == '/song/url' ||
-        options.uri.path == '/song/url/new') {
-      playbackUrlRequestCount++;
-      return ResponseBody.fromString(
-        jsonEncode({
-          'data': {
-            'url': ['https://media.example/resolved.$quality'],
-            'quality': quality,
-          },
-        }),
-        200,
-        headers: const {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
-      );
-    }
-    return ResponseBody.fromString(
-      '{}',
-      200,
-      headers: const {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
-/// 所有请求都失败（拿不到链接）。
-class _FailingPlaybackUrlAdapter implements HttpClientAdapter {
-  int playbackUrlRequestCount = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (options.uri.path == '/song/url' ||
-        options.uri.path == '/song/url/new') {
-      playbackUrlRequestCount++;
-    }
-    return ResponseBody.fromString(
-      '{"error":"temporary"}',
-      503,
-      headers: const {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
 }

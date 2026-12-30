@@ -493,6 +493,10 @@ llvm-strip --strip-debug target/aarch64-linux-android/release/libxy_governance.s
 | 有 Gradle 缓存 | **10m0s** |
 | 本机 release 构建 | 约 90~180s |
 
+### 7.3.1 播放回归（开发检查）
+
+按 PRD FR-02、FR-07 与 NFR-04，播放器测试按实例注入 XY 取链桥，生产默认仍使用单例。按桥接调用统计恢复次数，不依赖下游 HTTP 重试次数。游客在线歌曲允许恢复，付费长音频和本地文件不发起普通在线恢复。离线测试不替代真机验收。
+
 ### 7.4 发布前检查（发布版专用）
 
 | 检查 | 方法 |

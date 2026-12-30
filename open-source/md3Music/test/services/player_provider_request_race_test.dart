@@ -6,16 +6,14 @@ import 'package:md3music/data/repositories/player_state_repository.dart';
 import 'package:md3music/providers/player_provider.dart';
 import 'package:md3music/providers/playback_recovery_budget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/services.dart' as services;
 import 'package:flutter/widgets.dart';
 import 'package:md3music/services/kugou_api/kugou_api_client.dart';
 
 import '../support/controlled_audio_service.dart';
+import '../support/xy_controlled_bridge.dart';
 import '../test_helpers/fake_secure_storage.dart';
 
 void main() {
@@ -45,13 +43,11 @@ void main() {
     final api = KugouApiClient();
     await api.clearCookies();
     await api.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = api.dio.httpClientAdapter;
-    final adapter = _SuccessfulPlaybackRecoveryAdapter(holdPlaybackUrl: true);
-    api.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(holdAt: 1);
     KugouApiClient.markServerReady();
     final audio = ControlledAudioService();
     AudioServiceLoader.setTestOverride(() async => audio);
-    final player = PlayerProvider();
+    final player = PlayerProvider(playbackBridge: bridge);
     try {
       await player.audioReady;
       player.setAudioQuality(AudioQuality.hires);
@@ -59,9 +55,9 @@ void main() {
         id: 'quality-label-target', title: 'Quality Target', artist: 'Artist',
         album: 'Album', duration: const Duration(minutes: 3), isOnline: true,
       ));
-      await adapter.firstPlaybackUrlRequested.future.timeout(const Duration(seconds: 2));
+      await bridge.firstRequest.future.timeout(const Duration(seconds: 2));
       expect(player.currentQualityLabel, 'Hi-Res');
-      adapter.releasePlaybackUrl();
+      bridge.release();
       await audio.waitForPlaylistLoads(1);
       await audio.completeSourceLoad(0);
       await play;
@@ -70,7 +66,6 @@ void main() {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      api.dio.httpClientAdapter = originalAdapter;
       uninstallFakeSecureStorage();
     }
   });
@@ -115,9 +110,7 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _FailRecoveryThenHoldSuccessAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(failures: 2, holdAt: 3);
 
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -146,7 +139,7 @@ void main() {
     );
     late final PlayerProvider player;
     try {
-      player = PlayerProvider(failedRecoveryBudget: recoveryBudget);
+      player = PlayerProvider(playbackBridge: bridge, failedRecoveryBudget: recoveryBudget);
       await player.audioReady.timeout(const Duration(seconds: 10));
       final song = Song(
         id: 'recovery-budget-target',
@@ -168,27 +161,26 @@ void main() {
       expect(player.resolveError, '播放失败，请重试');
 
       player.didChangeAppLifecycleState(AppLifecycleState.paused);
-      await adapter.heldSuccessRequested.future.timeout(
+      await bridge.held.future.timeout(
         const Duration(seconds: 5),
       );
       expect(recoveryBudget.attempts, 3);
-      expect(adapter.playbackUrlRequestCount, 7);
+      expect(bridge.requests, 3);
 
       await player.pause();
-      adapter.releaseSuccess();
+      bridge.release();
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(player.isPlaying, isFalse);
       expect(player.currentSong?.id, song.id);
       expect(audio.playCommandCount, 1);
-      expect(adapter.playbackUrlRequestCount, 7);
+      expect(bridge.requests, 3);
       expect(recoveryBudget.tryConsume(song.id), isFalse);
     } finally {
-      adapter.releaseSuccess();
+      bridge.release();
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       messenger.setMockMethodCallHandler(connectivityMethodChannel, null);
       messenger.setMockStreamHandler(connectivityEventChannel, null);
       await apiClient.clearCookies();
@@ -202,9 +194,7 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _CountingFailureAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(failures: 100);
 
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -233,7 +223,7 @@ void main() {
     );
     late final PlayerProvider player;
     try {
-      player = PlayerProvider(failedRecoveryBudget: recoveryBudget);
+      player = PlayerProvider(playbackBridge: bridge, failedRecoveryBudget: recoveryBudget);
       await player.audioReady.timeout(const Duration(seconds: 10));
       final song = Song(
         id: 'recovery-exhausted-target',
@@ -254,28 +244,27 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       player.didChangeAppLifecycleState(AppLifecycleState.paused);
-      await adapter.ninePlaybackUrlRequests.future.timeout(
+      await bridge.thirdRequest.future.timeout(
         const Duration(seconds: 5),
       );
       await Future<void>.delayed(const Duration(milliseconds: 100));
 
       expect(recoveryBudget.attempts, 3);
-      expect(adapter.playbackUrlRequestCount, 9);
-      expect(player.resolveError, '播放失败，请重试');
+      expect(bridge.requests, 3);
+      expect(player.resolveError, '落雪源：全源失联');
       expect(player.currentSong?.id, song.id);
       expect(audio.playCommandCount, 1);
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(adapter.playbackUrlRequestCount, 9);
+      expect(bridge.requests, 3);
 
       player.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(recoveryBudget.attempts, 3);
-      expect(adapter.playbackUrlRequestCount, 9);
+      expect(bridge.requests, 3);
     } finally {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       messenger.setMockMethodCallHandler(connectivityMethodChannel, null);
       messenger.setMockStreamHandler(connectivityEventChannel, null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -294,9 +283,7 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _HoldFirstRecoveryUrlAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(holdAt: 1, manual: true);
 
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -325,7 +312,7 @@ void main() {
     );
     late final PlayerProvider player;
     try {
-      player = PlayerProvider(failedRecoveryBudget: recoveryBudget);
+      player = PlayerProvider(playbackBridge: bridge, failedRecoveryBudget: recoveryBudget);
       await player.audioReady.timeout(const Duration(seconds: 10));
       final song = Song(
         id: 'manual-takes-over-recovery',
@@ -346,7 +333,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       player.didChangeAppLifecycleState(AppLifecycleState.paused);
-      await adapter.heldRecoveryRequested.future.timeout(
+      await bridge.held.future.timeout(
         const Duration(seconds: 3),
       );
       expect(recoveryBudget.attempts, 1);
@@ -355,24 +342,23 @@ void main() {
       await audio.waitForPlaylistLoads(2);
       await audio.completeSourceLoad(1);
       await manualPlay;
-      expect(player.currentSong?.url, adapter.manualRecoveryUrl);
+      expect(player.currentSong?.url, bridge.manualRecoveryUrl);
       expect(audio.playCommandCount, 2);
 
-      adapter.releaseHeldRecovery();
+      bridge.release();
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(player.currentSong?.id, song.id);
-      expect(player.currentSong?.url, adapter.manualRecoveryUrl);
+      expect(player.currentSong?.url, bridge.manualRecoveryUrl);
       expect(player.resolveError, isNull);
       expect(audio.playlistLoads, hasLength(2));
       expect(audio.playCommandCount, 2);
-      expect(adapter.playbackUrlRequestCount, 2);
+      expect(bridge.requests, 2);
     } finally {
-      adapter.releaseHeldRecovery();
+      bridge.release();
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       messenger.setMockMethodCallHandler(connectivityMethodChannel, null);
       messenger.setMockStreamHandler(connectivityEventChannel, null);
       await apiClient.clearCookies();
@@ -380,14 +366,12 @@ void main() {
     }
   });
 
-  test('鉴权、付费和本地解码失败不会启动在线自动恢复', () async {
+  test('游客在线歌曲允许恢复，付费长音频和本地解码失败不触发在线恢复', () async {
     SharedPreferences.setMockInitialValues({'settings_restore_memory': false});
     installFakeSecureStorage();
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _CountingFailureAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(failures: 100);
 
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -411,7 +395,7 @@ void main() {
 
     final cases = <({String name, Song song, bool loggedIn})>[
       (
-        name: 'authentication',
+        name: 'guest-online',
         song: Song(
           id: 'auth-recovery-gate',
           title: 'Auth Recovery Gate',
@@ -454,6 +438,7 @@ void main() {
 
     try {
       for (final scenario in cases) {
+        final before = bridge.requests;
         if (scenario.loggedIn) {
           await apiClient.setLoginCookies('fixture-token', 'fixture-user');
         } else {
@@ -462,7 +447,7 @@ void main() {
         final audio = ControlledAudioService();
         AudioServiceLoader.setTestOverride(() async => audio);
         final budget = PlaybackRecoveryBudget(backoff: [Duration.zero]);
-        final player = PlayerProvider(failedRecoveryBudget: budget);
+        final player = PlayerProvider(playbackBridge: bridge, failedRecoveryBudget: budget);
         try {
           await player.audioReady.timeout(const Duration(seconds: 10));
           final initialPlay = player.playPlaylist([scenario.song], 0);
@@ -475,11 +460,19 @@ void main() {
           await Future<void>.delayed(Duration.zero);
 
           player.didChangeAppLifecycleState(AppLifecycleState.paused);
+          final guest = scenario.name == 'guest-online';
+          if (guest) {
+            await bridge.thirdRequest.future.timeout(const Duration(seconds: 3));
+          }
           await Future<void>.delayed(const Duration(milliseconds: 30));
-
-          expect(player.resolveError, '播放失败，请重试', reason: scenario.name);
-          expect(budget.attempts, 0, reason: scenario.name);
-          expect(adapter.playbackUrlRequestCount, 0, reason: scenario.name);
+          expect(
+            player.resolveError,
+            guest ? '落雪源：全源失联' : '播放失败，请重试',
+            reason: scenario.name,
+          );
+          final expected = guest ? budget.maxAttempts : 0;
+          expect(budget.attempts, expected, reason: scenario.name);
+          expect(bridge.requests - before, expected, reason: scenario.name);
           expect(player.currentSong?.id, scenario.song.id);
           expect(audio.playCommandCount, 1);
         } finally {
@@ -489,7 +482,6 @@ void main() {
         }
       }
     } finally {
-      apiClient.dio.httpClientAdapter = originalAdapter;
       messenger.setMockMethodCallHandler(connectivityMethodChannel, null);
       messenger.setMockStreamHandler(connectivityEventChannel, null);
       await apiClient.clearCookies();
@@ -681,9 +673,7 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _CountingFailureAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(failures: 100);
     final serverGeneration = KugouApiClient.markServerStarting();
     KugouApiClient.markServerReady(serverGeneration);
 
@@ -691,7 +681,7 @@ void main() {
     AudioServiceLoader.setTestOverride(() async => audio);
     late final PlayerProvider player;
     try {
-      player = PlayerProvider();
+      player = PlayerProvider(playbackBridge: bridge);
       // 网络类失败的前台自愈会重试；预算耗尽时弹一次原生 Toast。
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
@@ -726,10 +716,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 80));
       // 网络类失败可能已在暂停生效前发起过有限的自愈请求（预算有上限）；
       // 关键契约：用户明确暂停之后，自动恢复不得再增长请求数。
-      final requestsAfterPause = adapter.playbackUrlRequestCount;
+      final requestsAfterPause = bridge.requests;
       await Future<void>.delayed(const Duration(milliseconds: 80));
       expect(
-        adapter.playbackUrlRequestCount,
+        bridge.requests,
         requestsAfterPause,
         reason: '用户明确暂停后，自动恢复必须停止发起新请求',
       );
@@ -744,12 +734,11 @@ void main() {
       expect(audio.playCommandCount, 2);
       expect(player.currentSong?.id, song.id);
       // 手动点播走已解析的 URL：不新增网络请求。
-      expect(adapter.playbackUrlRequestCount, requestsAfterPause);
+      expect(bridge.requests, requestsAfterPause);
     } finally {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
         const services.MethodChannel('PonnamKarthik/fluttertoast'),
@@ -766,9 +755,7 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _SuccessfulPlaybackRecoveryAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     MockStreamHandlerEventSink? connectivityEvents;
@@ -815,7 +802,7 @@ void main() {
     AudioServiceLoader.setTestOverride(() async => audio);
     late final PlayerProvider player;
     try {
-      player = PlayerProvider();
+      player = PlayerProvider(playbackBridge: bridge);
       await player.audioReady.timeout(const Duration(seconds: 10));
       await connectivityListenerStarted.future.timeout(
         const Duration(seconds: 2),
@@ -854,7 +841,7 @@ void main() {
         const Duration(milliseconds: 400),
       );
 
-      await adapter.firstPlaybackUrlRequested.future.timeout(
+      await bridge.firstRequest.future.timeout(
         const Duration(seconds: 2),
       );
       // 网络恢复任务已经进入解析时，前台恢复必须并入同一单飞任务。
@@ -865,7 +852,7 @@ void main() {
       audio.emitPlaying(true);
       await Future<void>.delayed(Duration.zero);
 
-      expect(adapter.playbackUrlRequestCount, 1);
+      expect(bridge.requests, 1);
       expect(player.currentSong?.id, song.id);
       expect(player.resolveError, isNull);
       expect(player.isPlaying, isTrue);
@@ -874,7 +861,6 @@ void main() {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       messenger.setMockMethodCallHandler(connectivityMethodChannel, null);
       messenger.setMockStreamHandler(connectivityEventChannel, null);
       await connectivityProbe.cancel();
@@ -889,16 +875,14 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _SuccessfulPlaybackRecoveryAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge();
     KugouApiClient.markServerReady();
 
     final audio = ControlledAudioService();
     AudioServiceLoader.setTestOverride(() async => audio);
     late final PlayerProvider player;
     try {
-      player = PlayerProvider();
+      player = PlayerProvider(playbackBridge: bridge);
       await player.audioReady.timeout(const Duration(seconds: 10));
       final song = Song(
         id: 'cdn-stall-pause-race',
@@ -920,7 +904,7 @@ void main() {
       player.debugExpireRateCheckGraceForTest();
       audio.autoResumeAfterLoad = true;
       audio.emitPosition(const Duration(seconds: 60));
-      await adapter.firstPlaybackUrlRequested.future.timeout(
+      await bridge.firstRequest.future.timeout(
         const Duration(seconds: 3),
       );
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -947,7 +931,6 @@ void main() {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       await apiClient.clearCookies();
       uninstallFakeSecureStorage();
     }
@@ -959,9 +942,7 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _SuccessfulPlaybackRecoveryAdapter(holdPlaybackUrl: true);
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(holdAt: 1);
 
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -1016,7 +997,7 @@ void main() {
     );
     late final PlayerProvider player;
     try {
-      player = PlayerProvider(failedRecoveryBudget: recoveryBudget);
+      player = PlayerProvider(playbackBridge: bridge, failedRecoveryBudget: recoveryBudget);
       await player.audioReady.timeout(const Duration(seconds: 10));
       await connectivityListenerStarted.future.timeout(
         const Duration(seconds: 2),
@@ -1043,7 +1024,7 @@ void main() {
 
       // 后台失败会按注入的短退避启动受控URL请求，并保持恢复flight在途。
       player.didChangeAppLifecycleState(AppLifecycleState.paused);
-      await adapter.firstPlaybackUrlRequested.future.timeout(
+      await bridge.firstRequest.future.timeout(
         const Duration(seconds: 2),
       );
       expect(recoveryBudget.attempts, 1);
@@ -1055,16 +1036,16 @@ void main() {
       player.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
-      expect(adapter.playbackUrlRequestCount, 1);
+      expect(bridge.requests, 1);
       expect(player.currentSong?.id, song.id);
 
-      adapter.releasePlaybackUrl();
+      bridge.release();
       await audio.waitForPlaylistLoads(2);
       await audio.completeSourceLoad(1);
       audio.emitPlaying(true);
       await Future<void>.delayed(Duration.zero);
 
-      expect(adapter.playbackUrlRequestCount, 1);
+      expect(bridge.requests, 1);
       expect(player.resolveError, isNull);
       expect(player.currentSong?.id, song.id);
       expect(player.isPlaying, isTrue);
@@ -1072,7 +1053,6 @@ void main() {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       messenger.setMockMethodCallHandler(connectivityMethodChannel, null);
       messenger.setMockStreamHandler(connectivityEventChannel, null);
       await connectivityProbe.cancel();
@@ -1167,13 +1147,10 @@ void main() {
 
   test('Android确定性解码兼容错误不会自动重复请求播放URL', () async {
     SharedPreferences.setMockInitialValues({});
-    final apiClient = KugouApiClient();
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _CountingFailureAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(failures: 100);
     final audio = ControlledAudioService();
     AudioServiceLoader.setTestOverride(() async => audio);
-    final player = PlayerProvider(isAndroidForTest: true);
+    final player = PlayerProvider(playbackBridge: bridge, isAndroidForTest: true);
     try {
       await player.audioReady.timeout(const Duration(seconds: 10));
       final song = Song(
@@ -1206,12 +1183,11 @@ void main() {
 
       expect(player.resolveError, '播放失败，请重试');
       expect(player.currentSong?.id, song.id);
-      expect(adapter.playbackUrlRequestCount, 0);
+      expect(bridge.requests, 0);
     } finally {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
     }
   });
 
@@ -1221,9 +1197,7 @@ void main() {
     final apiClient = KugouApiClient();
     await apiClient.clearCookies();
     await apiClient.setLoginCookies('fixture-token', 'fixture-user');
-    final originalAdapter = apiClient.dio.httpClientAdapter;
-    final adapter = _CountingFailureAdapter();
-    apiClient.dio.httpClientAdapter = adapter;
+    final bridge = ControlledBridge(failures: 100);
     KugouApiClient.markServerReady();
 
     final audio = ControlledAudioService()
@@ -1237,7 +1211,7 @@ void main() {
     final budget = PlaybackRecoveryBudget(backoff: [Duration.zero]);
     late final PlayerProvider player;
     try {
-      player = PlayerProvider(
+      player = PlayerProvider(playbackBridge: bridge,
         isAndroidForTest: true,
         failedRecoveryBudget: budget,
       );
@@ -1260,12 +1234,11 @@ void main() {
 
       expect(player.currentSong?.id, song.id);
       expect(budget.attempts, 0);
-      expect(adapter.playbackUrlRequestCount, 0);
+      expect(bridge.requests, 0);
     } finally {
       player.dispose();
       await audio.dispose();
       AudioServiceLoader.setTestOverride(null);
-      apiClient.dio.httpClientAdapter = originalAdapter;
       await apiClient.clearCookies();
       uninstallFakeSecureStorage();
     }
@@ -1498,221 +1471,4 @@ void main() {
       AudioServiceLoader.setTestOverride(null);
     }
   });
-}
-
-class _CountingFailureAdapter implements HttpClientAdapter {
-  final Completer<void> ninePlaybackUrlRequests = Completer<void>();
-  int playbackUrlRequestCount = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (options.uri.path == '/song/url' ||
-        options.uri.path == '/song/url/new') {
-      playbackUrlRequestCount++;
-      if (playbackUrlRequestCount >= 9 &&
-          !ninePlaybackUrlRequests.isCompleted) {
-        ninePlaybackUrlRequests.complete();
-      }
-    }
-    return ResponseBody.fromString(
-      '{}',
-      503,
-      headers: const {
-        'content-type': ['application/json'],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
-class _SuccessfulPlaybackRecoveryAdapter implements HttpClientAdapter {
-  _SuccessfulPlaybackRecoveryAdapter({this.holdPlaybackUrl = false});
-
-  final bool holdPlaybackUrl;
-  final Completer<void> firstPlaybackUrlRequested = Completer<void>();
-  final Completer<ResponseBody> _heldPlaybackUrl = Completer<ResponseBody>();
-  int playbackUrlRequestCount = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (options.uri.path == '/song/url' ||
-        options.uri.path == '/song/url/new') {
-      playbackUrlRequestCount++;
-      if (!firstPlaybackUrlRequested.isCompleted) {
-        firstPlaybackUrlRequested.complete();
-      }
-      if (holdPlaybackUrl) return _heldPlaybackUrl.future;
-      return ResponseBody.fromString(
-        jsonEncode({
-          'data': {
-            'url': ['https://media.example/recovered.mp3'],
-            'quality': '128',
-          },
-        }),
-        200,
-        headers: const {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
-      );
-    }
-    return ResponseBody.fromString(
-      '{}',
-      200,
-      headers: const {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  void releasePlaybackUrl() {
-    if (_heldPlaybackUrl.isCompleted) return;
-    _heldPlaybackUrl.complete(
-      ResponseBody.fromString(
-        jsonEncode({
-          'data': {
-            'url': ['https://media.example/recovered.mp3'],
-            'quality': '128',
-          },
-        }),
-        200,
-        headers: const {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
-      ),
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
-class _FailRecoveryThenHoldSuccessAdapter implements HttpClientAdapter {
-  final Completer<void> heldSuccessRequested = Completer<void>();
-  final Completer<ResponseBody> _heldSuccess = Completer<ResponseBody>();
-  int playbackUrlRequestCount = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (options.uri.path == '/song/url' ||
-        options.uri.path == '/song/url/new') {
-      playbackUrlRequestCount++;
-      if (playbackUrlRequestCount <= 6) {
-        return ResponseBody.fromString(
-          '{"error":"temporary"}',
-          503,
-          headers: const {
-            Headers.contentTypeHeader: ['application/json'],
-          },
-        );
-      }
-      if (playbackUrlRequestCount == 7) {
-        if (!heldSuccessRequested.isCompleted) {
-          heldSuccessRequested.complete();
-        }
-        return _heldSuccess.future;
-      }
-      return ResponseBody.fromString(
-        '{"error":"unexpected extra recovery"}',
-        503,
-        headers: const {
-          Headers.contentTypeHeader: ['application/json'],
-        },
-      );
-    }
-    return ResponseBody.fromString(
-      '{}',
-      200,
-      headers: const {
-        Headers.contentTypeHeader: ['application/json'],
-      },
-    );
-  }
-
-  void releaseSuccess() {
-    if (_heldSuccess.isCompleted) return;
-    _heldSuccess.complete(
-      ResponseBody.fromString(
-        jsonEncode({
-          'data': {
-            'url': ['https://media.example/late-recovery.mp3'],
-            'quality': '128',
-          },
-        }),
-        200,
-        headers: const {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
-      ),
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
-class _HoldFirstRecoveryUrlAdapter implements HttpClientAdapter {
-  final manualRecoveryUrl = 'https://media.example/manual-recovered.mp3';
-
-  final Completer<void> heldRecoveryRequested = Completer<void>();
-  final Completer<ResponseBody> _heldRecovery = Completer<ResponseBody>();
-  int playbackUrlRequestCount = 0;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (options.uri.path == '/song/url' ||
-        options.uri.path == '/song/url/new') {
-      playbackUrlRequestCount++;
-      if (playbackUrlRequestCount == 1) {
-        heldRecoveryRequested.complete();
-        return _heldRecovery.future;
-      }
-      return _responseFor('manual-recovered.mp3');
-    }
-    return ResponseBody.fromString(
-      '{}',
-      200,
-      headers: const {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  void releaseHeldRecovery() {
-    if (_heldRecovery.isCompleted) return;
-    _heldRecovery.complete(_responseFor('stale-background-recovery.mp3'));
-  }
-
-  ResponseBody _responseFor(String filename) => ResponseBody.fromString(
-    jsonEncode({
-      'data': {
-        'url': ['https://media.example/$filename'],
-        'quality': '128',
-      },
-    }),
-    200,
-    headers: const {
-      Headers.contentTypeHeader: [Headers.jsonContentType],
-    },
-  );
-
-  @override
-  void close({bool force = false}) {}
 }
