@@ -1,6 +1,6 @@
 # ARD — XY Music 进度与任务
 
-> 版本 v0.4.25 ｜ 更新 2026-12-30 ｜ 对应已发布产品 **v0.5.3**
+> 版本 v0.4.26 ｜ 更新 2026-12-30 ｜ 对应已发布产品 **v0.5.3**
 >
 > 当前发布见 M85。历史任务保留当时状态，后续变更以新里程碑为准。
 >
@@ -339,6 +339,7 @@
 | T-007 | 治理层设计文档 | M2 | ✅ **完成（本次补记）** | 原标 TODO 已过期：治理层设计由 `TRD.md` §4 承担，Rust 侧由 `testing/rust-migration/MAP.md` + `DECISIONS.md` 承担 |
 | T-008 | Rust 子区立项（照 ll music ADR） | M6 | ⏭ **并入 T-041** | 重复条目。真实立项记录见 T-041（ADR-001~007）与 `testing/rust-migration/DECISIONS.md` |
 | T-196 | 曲目归一与指纹验证（方案 B）及曲库指纹采集计划 | M79 | ⏸ **后置（模块已实现）** | `lib/services/xy_identity/` 独立模块完成：52 项单测通过、行覆盖率 98.1%、Android 真机 WAV 解码冒烟通过；按决策**暂不接入搜索/播放/候选池**；曲库指纹采集计划同步后置（opt-in/去标识/异步批量/服务端校验）；详见 `docs/plans/SONG-IDENTITY.md` |
+| T-213 | v0.6.0 真机长稳回归 | M85 后 | 开发验证通过，未发版。真实网络与 release 包待测 | [真机报告](testing/rust-migration/SOAK-DEVICE-REPORT.md) |
 | T-212 | Android 媒体轨道核验 | M85 后 | 开发验证通过，未发版 | [真机报告](testing/rust-migration/COORDINATION-DEVICE-REPORT.md) |
 | T-211 | 失败预热退避 | M85 后 | 开发验证通过，未发版 | [真机报告](testing/rust-migration/COORDINATION-DEVICE-REPORT.md) |
 | T-210 | 落雪与云渡调度 | M85 后 | 开发验证通过，未发版 | [真机报告](testing/rust-migration/COORDINATION-DEVICE-REPORT.md) |
@@ -382,6 +383,8 @@
 | lin_url_probe.dart | 同上 | 72 | 直接搬 |
 
 ## 6. 变更日志
+
+2026-12-30 T-213 静音长稳 1802 秒通过，自动切歌 54 次、停滞 0 次，前台与后台各约 15 分钟。
 
 2026-12-30 T-210 至 T-212 完成，103 项回归、Android 静音轨道与两次独立包启动通过，未替换正式安装。
 
