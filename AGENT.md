@@ -1,6 +1,6 @@
 # AGENT.md — XY Music 协作规范
 
-> 版本 v1.30.0 ｜ 更新 2026-12-30 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
+> 版本 v1.31.0 ｜ 更新 2026-12-30 ｜ 下辖于 [CLAUDE.md](CLAUDE.md)。冲突以 CLAUDE.md 为准。
 > 对齐产品 v0.5.3。发布流程以 release-both.ps1 和 .github/workflows/release.yml 为准。
 
 ## 1. 角色分工
@@ -44,6 +44,8 @@ v0.1.0 的进度之所以要回头补记，就是因为一个月的产出只留�
 播放改动先运行 `toolchain/scripts/test-playback.ps1`，记录失败样本与独立复测。区分取链、装载、首个有效位置和真机可听结果；禁止用请求档位或偏好证明返回音质。日志中 qualityPreference 代表偏好，reportedQuality 代表来源档位，两者均不能证明解码后的实际码率。
 
 线上审计使用 `toolchain/scripts/audit_sources.py` 在日志主机就地汇总，限定日期与版本。仅纳入日期分区，不读取反馈目录。只提交汇总值，脚本胜出占比不得解释为该脚本成功率。更新审计工具后运行 `python toolchain/scripts/test_audit_sources.py` 验证脱敏、去重与计数。
+
+真机验证使用独立测试包名与本地静音样本，核对包名后安装，测试后只清理本轮测试包。分别记录原生轨道格式、播放进度与可听验证。
 
 ## 4. 常见越界
 

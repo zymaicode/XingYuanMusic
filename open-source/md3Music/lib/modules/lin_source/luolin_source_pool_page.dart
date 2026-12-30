@@ -597,6 +597,7 @@ class _LuoxueSourcePageState extends State<LuoxueSourcePage> {
     );
     final svc = LuolinSourceService.instance;
     if (v) {
+      unawaited(LuolinSourceBootstrap.resetWarmBackoff(e.id)); // [XY] 手动启用优先
       svc.enableScript(e.id);
       unawaited(_probe(e));
     } else {

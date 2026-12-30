@@ -21,6 +21,7 @@ import 'luolin_source_service.dart';
 // [Luolin] T-095 存活等级持久化：冷启动载入 + 事件驱动保存。
 import '../../data/db/lin_governance_db.dart';
 import 'lin_alive_state_machine.dart';
+import 'xy_warm_backoff.dart'; // [XY]
 import 'lin_source_updater.dart'; // [Luolin] 内置源在线更新缓存
 
 class LuolinSourceBootstrap {
@@ -90,11 +91,17 @@ class LuolinSourceBootstrap {
     final disabled = await resolveDisabled(prefs);
     if (enabled) {
       disabled.remove(scriptId);
+      await XyWarmBackoff(prefs).record(scriptId, true, DateTime.now());
     } else {
       disabled.add(scriptId);
     }
     final sorted = disabled.toList()..sort();
     await prefs.setStringList(kDisabledPrefsKey, sorted);
+  }
+
+  static Future<void> resetWarmBackoff(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    await XyWarmBackoff(prefs).record(id, true, DateTime.now());
   }
 
   bool _started = false;
@@ -164,7 +171,17 @@ class LuolinSourceBootstrap {
       // 2) 导入源（私有目录）
       final imported = await _listImportedScripts();
 
-      final all = [...builtin, ...imported].where((e) => !disabled.contains(e.key)).toList();
+      // [XY] Preserve the last available options if every enabled script is cooling.
+      final policy = XyWarmBackoff(prefs);
+      final enabled = [...builtin, ...imported].where((e) => !disabled.contains(e.key)).toList();
+      final now = DateTime.now();
+      final active = enabled.where((e) => !policy.cooling(e.key, now)).toList();
+      final all = active.isEmpty ? enabled : active;
+      for (final entry in enabled) {
+        if (!all.contains(entry)) {
+          XyEvent.log('source.warm.deferred', {'src': entry.key});
+        }
+      }
       warmTargets = all.length;
       XyEvent.log('source.warm.begin', {'targets': warmTargets});
       // [Luolin] 性能：工作池并发装载。
@@ -186,6 +203,7 @@ class LuolinSourceBootstrap {
             await LuolinSourceService.instance
                 .loadScript(id, entry.value)
                 .timeout(_sourceLoadTimeout);
+            unawaited(policy.record(id, true, DateTime.now()));
             _loaded++;
             final enoughCount = all.length < _enoughSourcesCount
                 ? all.length
@@ -209,6 +227,7 @@ class LuolinSourceBootstrap {
               debugPrint('[LinBoot] 首个源就绪：$id（放行取链）');
             }
           } catch (e) {
+            unawaited(policy.record(id, false, DateTime.now()));
             final detail = e.toString().replaceFirst('Bad state: ', '');
             _errors.add('$id: ' + (detail.length > 120 ? detail.substring(0, 120) : detail));
             XyEvent.log('source.warm.fail', {

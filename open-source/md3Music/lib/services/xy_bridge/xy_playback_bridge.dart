@@ -12,10 +12,8 @@ import '../lin/lin_metrics.dart'; // [XY] v0.1.10 取链耗时/成功率打点
 import '../lin/luolin_source_service.dart';
 import '../musicdl/musicdl_bridge.dart';
 import '../musicdl/musicdl_models.dart';
-import '../xy_governance/xy_governance_store.dart';
+import 'xy_engine_coordination.dart';
 import '../xy_governance/xy_platforms.dart';
-import '../xy_source/xy_source_manager.dart';
-import '../xy_source/xy_source_updater.dart';
 
 /// [XY] 播放器 <-> 落雪音源的桥接层
 ///
@@ -304,16 +302,44 @@ class XyPlaybackBridge {
       );
       if (direct != null) return direct;
     }
-    if (_forceMusicDlFallback) {
-      final forced = await _resolveWithMusicDlFallback(
-        name: name,
-        artist: artist,
-        durationSec: durationSec,
-        quality: quality,
-        songId: songId,
-      );
-      if (forced != null) return forced;
+    // [XY] Resolve and persist once. A late loser cannot replace the winner's URL.
+    final engine = MusicDlBridge.instance;
+    Future<XyResolveResult?> backup() => _resolveWithMusicDlFallback(
+      name: name, artist: artist, durationSec: durationSec,
+      quality: quality, songId: songId,
+    );
+    final forced = _forceMusicDlFallback ? await backup() : null;
+    final result = forced ?? await XyEngineCoordination.resolve<XyResolveResult>(
+      enabled: engine.isEnabled && !_forceMusicDlFallback &&
+          name.trim().isNotEmpty && artist.trim().isNotEmpty,
+      hedge: chargeFailure && engine.engineId == 'native_dart' &&
+          (yunduTrack == null || yunduTrack.isEmpty),
+      primary: (closed) => _resolveLin(
+        name: name, artist: artist, durationSec: durationSec, songId: songId,
+        chargeFailure: chargeFailure, refreshUrl: refreshUrl, quality: quality,
+        preloadedMusicInfo: preloadedMusicInfo, preloadedPlatform: preloadedPlatform,
+        onLog: onLog, closed: closed,
+      ),
+      fallback: backup,
+      report: (winner, started) => XyEvent.log('engine.race', {
+        'winner': winner, 'backup': started, 'ms': evtSw.elapsedMilliseconds,
+      }),
+    );
+    if (result != null && result.ok && result.source != 'cache' && songId.isNotEmpty) {
+      unawaited(LinGovernanceDb.instance.saveUrl(songId, result.url!, result.quality));
     }
+    return result;
+  }
+
+  Future<XyResolveResult?> _resolveLin({
+    required String name, required String artist, int? durationSec,
+    required String songId, required String quality, required bool chargeFailure,
+    required bool refreshUrl, Map<String, dynamic>? preloadedMusicInfo,
+    String? preloadedPlatform, void Function(String)? onLog,
+    required bool Function() closed,
+  }) async {
+    final evtSw = Stopwatch()..start();
+    final song8 = songId.length <= 8 ? songId : songId.substring(0, 8);
     if (!await ensureReady()) {
       onLog?.call('[XyBridge] 无可用源');
       XyEvent.log('fetch.noSource', {
@@ -321,15 +347,9 @@ class XyPlaybackBridge {
         'q': quality,
         'ms': evtSw.elapsedMilliseconds,
       });
-      final musicDl = await _resolveWithMusicDlFallback(
-        name: name,
-        artist: artist,
-        durationSec: durationSec,
-        quality: quality,
-        songId: songId,
-      );
-      return musicDl;
+      return null;
     }
+    if (closed()) return null;
 
     final requestedQ = mapQuality(quality);
     final qualityChain = qualityFallback(requestedQ);
@@ -353,6 +373,7 @@ class XyPlaybackBridge {
     if (!refreshUrl && songId.isNotEmpty) {
       try {
         final entry = await LinGovernanceDb.instance.getCachedEntry(songId);
+        if (closed()) return null;
         if (entry != null) {
           final prev = _cacheServes[songId];
           final suspicious =
@@ -382,7 +403,8 @@ class XyPlaybackBridge {
     }
 
     final keyword = (name + ' ' + artist).trim();
-    final cacheKey = _cacheKey(name, artist);
+    // [XY] 同名不同长度的录音不能共用搜索候选。
+    final cacheKey = '${_cacheKey(name, artist)}|${durationSec ?? 0}';
 
     Map<String, dynamic> info;
     String platform;
@@ -443,6 +465,7 @@ class XyPlaybackBridge {
           onLog?.call('[XyBridge] 搜索异常: ' + e.toString());
           return null;
         }
+        if (closed()) return null;
         if (songs.isEmpty) {
           onLog?.call('[XyBridge] 搜索无结果: ' + keyword);
           return null;
@@ -488,6 +511,7 @@ class XyPlaybackBridge {
     // 3. 交给 ll music 的调度核心（逐级降级音质）
     // 预载元数据失败（含源不可用/超时）时，允许回退一次跨平台搜索。
     for (final q in qualityChain) {
+      if (closed()) return null;
       // [XY] v0.1.10：取链耗时/成功率打点（见 LinMetrics 的说明）。
       // 注意只统计**真实播放请求**（chargeFailure=true）—— 搜索着色与批量体检
       // 是观测性调用，混进来会把 P90 拉偏。
@@ -501,6 +525,7 @@ class XyPlaybackBridge {
         chargeNegativeFeedback: chargeFailure,
       );
       metricSw.stop();
+      if (closed()) return null;
       // [XY] v0.1.24：逐次尝试的结构化事件（分析音源健康度的原料）。
       // 只有真实播放请求才记，观测性调用（搜索着色/体检）不污染统计。
       final stop = r.sourceLevelFailure || r.exhausted || r.timedOut;
@@ -575,12 +600,6 @@ class XyPlaybackBridge {
         if (q != requestedQ) {
           onLog?.call('[XyBridge] 音质降级: ' + requestedQ + ' -> ' + q);
         }
-        // [XY] 写跨会话直链缓存（25 分钟 TTL）
-        if (songId.isNotEmpty) {
-          unawaited(
-            LinGovernanceDb.instance.saveUrl(songId, gotUrl, r.quality),
-          );
-        }
         return XyResolveResult(
           url: gotUrl,
           quality: r.quality,
@@ -596,7 +615,8 @@ class XyPlaybackBridge {
     if (usedPreloadedMetadata) {
       _searchHitCache.remove(cacheKey);
       onLog?.call('[XyBridge] 预载元数据取链失败，回退搜索匹配: ' + name);
-      return resolveFor(
+      return _resolveLin(
+        closed: closed,
         name: name,
         artist: artist,
         durationSec: durationSec,
@@ -614,14 +634,7 @@ class XyPlaybackBridge {
       _searchHitCache.remove(cacheKey);
       onLog?.call('[XyBridge] 搜索缓存元数据取链失败，已作废: ' + name);
     }
-    final musicDl = await _resolveWithMusicDlFallback(
-      name: name,
-      artist: artist,
-      durationSec: durationSec,
-      quality: quality,
-      songId: songId,
-    );
-    return musicDl;
+    return null;
   }
 
   /// 解析云渡搜索结果携带的原始曲目。
@@ -649,7 +662,7 @@ class XyPlaybackBridge {
       });
       if (!ok) return null;
       return XyResolveResult(
-        url: md!.url,
+        url: md.url,
         quality: md.quality,
         source: 'musicdl:' + md.source,
         platform: md.platform,
@@ -666,7 +679,7 @@ class XyPlaybackBridge {
     }
   }
 
-  /// musicdl 是独立 fallback 引擎：默认关闭，启用后只接在落雪失败之后。
+  /// [XY] 本地引擎可延迟补位，远程引擎仅在主路失败后调用。
   Future<XyResolveResult?> _resolveWithMusicDlFallback({
     required String name,
     required String artist,
@@ -683,9 +696,6 @@ class XyPlaybackBridge {
       songId: songId,
     );
     if (md == null || md.url.isEmpty) return null;
-    if (songId.isNotEmpty) {
-      unawaited(LinGovernanceDb.instance.saveUrl(songId, md.url, md.quality));
-    }
     return XyResolveResult(
       url: md.url,
       quality: md.quality,
@@ -697,8 +707,8 @@ class XyPlaybackBridge {
   /// 从搜索结果中匹配目标歌曲。
   ///
   /// 匹配规则（与 ll music 的 CandidatePool.sameRecording 同思路）：
-  /// 1. 歌名归一化后必须相同或互相包含
-  /// 2. 歌手必须有交集
+  /// 1. 歌名归一化后必须相同，保留版本词
+  /// 2. 已知歌手须一致，兼容常见分隔符
   /// 3. 时长差 <= 2 秒（都有时长时才检查）
   Song? _matchSong(
     List<Song> songs,
@@ -706,35 +716,13 @@ class XyPlaybackBridge {
     String artist,
     int? durationSec,
   ) {
-    final normName = _norm(name);
-    final normArtist = _norm(artist);
 
     Song? best;
     var bestScore = -1;
     for (final s in songs) {
-      final sn = _norm(s.title);
-      final sa = _norm(s.artist);
-
-      // 歌名匹配
-      final nameOk =
-          sn == normName || sn.contains(normName) || normName.contains(sn);
-      if (!nameOk) continue;
-
-      // 歌手交集
-      final artistOk =
-          normArtist.isEmpty ||
-          sa.isEmpty ||
-          sa.contains(normArtist) ||
-          normArtist.contains(sa);
-
-      // 打分
-      var score = 0;
-      if (sn == normName) score += 10;
-      if (artistOk) score += 5;
-      if (durationSec != null) {
-        final d = s.duration.inSeconds;
-        if (d > 0 && (d - durationSec).abs() <= 2) score += 3;
-      }
+      if (!XyEngineCoordination.sameTrack(name, artist, durationSec,
+          s.title, s.artist, s.duration.inSeconds)) continue;
+      var score = durationSec != null && durationSec > 0 && s.duration.inSeconds > 0 ? 3 : 0;
       // 同曲多平台时优先有可用源的平台，避免落雪结果绑死到无源平台。
       final parts = (s.sourceTag ?? '').split(':');
       final candidatePlatform = parts.length >= 3 ? parts[2] : 'kg';
@@ -748,9 +736,6 @@ class XyPlaybackBridge {
     }
     return best;
   }
-
-  String _norm(String s) =>
-      s.toLowerCase().replaceAll(RegExp(r'[\s\-_()（）\[\]【】]'), '');
 
   /// 某源支持的平台列表（供搜索桥接使用）。
   List<String> platformsOf(String source) => _platformsOf(source);

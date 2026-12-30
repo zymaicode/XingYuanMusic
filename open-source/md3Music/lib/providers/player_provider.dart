@@ -66,6 +66,7 @@ import '../data/repositories/song_match_repository.dart';
 import 'song_match_provider.dart';
 import '../main.dart';
 import '../services/kugou_server.dart';
+import '../services/xy_bridge/xy_media_evidence.dart'; // [XY]
 import '../services/xy_bridge/xy_playback_bridge.dart'; // [XY] 落雪音源桥
 import '../services/xy_bridge/xy_lyric_bridge.dart'; // [XY] 落雪歌词桥
 import '../services/musicdl/yundu_lyric_service.dart'; // [云渡] 云渡歌曲歌词
@@ -507,6 +508,33 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   // 当前在线歌曲实际播放的音质标签（降级后可能与用户设置不同）。
   // 每次成功获取播放链接时由 result.quality 更新；切歌或切换音质时重置。
   String? _actualPlayingQuality;
+  // [XY] Evidence is valid only for the track and address that supplied it.
+  ({String id, String? url, XyMediaEvidence proof})? _xyEvidence;
+
+  Future<void> _verifyTrack(int request) async {
+    final song = _currentSong;
+    if (!_isAndroidPlatform || song == null || !song.isOnline || _isPlayingMvAudio) return;
+    final player = _audioService?.player;
+    if (player == null) return;
+    try {
+      final Map<String, dynamic>? raw = await player.getSourceFormat()
+          .timeout(const Duration(seconds: 2));
+      if (_isDisposed || !_isPlaybackRequestCurrent(request) ||
+          !identical(player, _audioService?.player) || _currentSong?.id != song.id ||
+          _currentSong?.url != song.url || _isPlayingMvAudio) return;
+      final proof = XyMediaEvidence.read(raw);
+      if (proof == null) return;
+      _xyEvidence = (id: song.id, url: song.url, proof: proof);
+      XyEvent.log('player.media', {
+        'codec': proof.codec, 'bps': proof.bitrate, 'hz': proof.sampleRate,
+        'reported': _reportedQuality,
+        'corrected': proof.correction(_reportedQuality) != null,
+      });
+      notifyListeners();
+    } catch (_) {
+      // Unavailable format metadata must never interrupt playback.
+    }
+  }
   // [XY] 请求档位用于判断过期，返回档位仅在 URL 一致时用于展示。
   // 播歌单时会把后面几首的 url 一次性预取好；若之后用户切换了音质，这些 url
   // 仍是旧音质的，切歌时必须重新解析，否则会静默播放旧音质（"切了 Hi-Res
@@ -1424,6 +1452,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         default:
           return quality;
       }
+    }
+    final verified = _xyEvidence;
+    if (verified != null && verified.id == song.id && verified.url == song.url) {
+      final label = verified.proof.correction(_reportedQuality);
+      if (label != null) return label;
     }
     final actual = _reportedQuality;
     if (actual == 'unknown') return _isResolvingUrl ? unknownQualityLabel : '未知';
@@ -2736,6 +2769,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         // 平台真实位置：CDN 限速看门狗只看它，不看可能被乐观写入的 _position
         final request = _diagnosticPlaybackRequest;
         if (_observePlatformPosition(position) && request != null) {
+          unawaited(_verifyTrack(request)); // [XY]
           _logPlaybackEvent(
             'firstProgress',
             request: request,
@@ -3616,6 +3650,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _abnormalEndRetries = 0;
     _retryingSongId = null;
     _actualPlayingQuality = null;
+    _xyEvidence = null; // [XY]
     // 用户主动切歌：预加载的"下一首"已经不再是下一首了
     _resetCrossfadePrepared();
     // 切歌时重置 CDN 限速检测
@@ -4569,6 +4604,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _currentIndex = index;
     _currentSong = song;
     _actualPlayingQuality = quality;
+    _xyEvidence = null; // [XY]
     // 交叉淡化接管新歌：清掉旧歌可能残留的失败态/自愈会话。
     _clearResolveError();
     // 新歌此刻已经播了半个淡化时长，用它的真实进度而不是 0

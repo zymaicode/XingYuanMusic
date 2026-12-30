@@ -1,4 +1,5 @@
 // [XY] Verify source readiness separately from URL resolution.
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:md3music/data/models/song.dart';
 import 'package:md3music/providers/player_provider.dart';
@@ -32,6 +33,50 @@ void main() {
     bridge = ControlledBridge();
     player = PlayerProvider(playbackBridge: bridge);
     await player.audioReady;
+  });
+
+  Future<void> startAndroid() async {
+    player.dispose();
+    bridge = ControlledBridge(quality: 'flac');
+    player = PlayerProvider(playbackBridge: bridge, isAndroidForTest: true);
+    await player.audioReady;
+    final play = player.playSong(song);
+    await audio.waitForPlaylistLoads(1).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(0);
+    await play;
+    audio.emitPlaying(true);
+    await Future<void>.delayed(Duration.zero);
+    audio.emitPosition(const Duration(milliseconds: 250));
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  const metadata = <String, dynamic>{
+    'hasData': true,
+    'codec': 'MP3',
+    'bitrate': 128000,
+  };
+  test('first progress corrects a false lossless tier once', () async {
+    audio.player.sourceFormat = Future<Map<String, dynamic>?>.value(metadata);
+    await startAndroid();
+    audio.emitPosition(const Duration(milliseconds: 500));
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.player.formatReads, 1);
+    expect(player.currentQualityLabel, 'MP3 128 kbps');
+  });
+
+  test('a late format reply cannot overwrite a new track', () async {
+    final held = Completer<Map<String, dynamic>?>();
+    audio.player.sourceFormat = held.future;
+    await startAndroid();
+    expect(audio.player.formatReads, 1);
+    final second = player.playSong(song.copyWith(id: 'next'));
+    await audio.waitForPlaylistLoads(2).timeout(const Duration(seconds: 3));
+    await audio.completeSourceLoad(1);
+    await second;
+    held.complete(metadata);
+    await Future<void>.delayed(Duration.zero);
+    expect(player.currentSong?.id, 'next');
+    expect(player.currentQualityLabel, '无损音质');
   });
 
   tearDown(() async {

@@ -219,6 +219,13 @@ class ControlledAudioService {
 }
 
 class _ControlledAudioPlayer {
+  // [XY] Hold a format reply across a track change.
+  Future<Map<String, dynamic>?>? sourceFormat;
+  int formatReads = 0;
+  Future<Map<String, dynamic>?> getSourceFormat() async {
+    formatReads++;
+    return sourceFormat;
+  }
   final _errors = StreamController<just_audio.PlayerException>.broadcast(
     sync: true,
   );

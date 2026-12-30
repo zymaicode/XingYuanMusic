@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +9,7 @@ import 'engines/native_dart_engine.dart';
 import 'engines/remote_engine.dart';
 import 'musicdl_engine.dart';
 import 'musicdl_models.dart';
+import '../xy_bridge/xy_engine_coordination.dart'; // [XY]
 import 'musicdl_ranking.dart';
 import 'sources/fivesing_source.dart';
 import 'sources/kugou_source.dart';
@@ -403,7 +405,7 @@ class MusicDlBridge {
     required String quality,
     required String songId,
   }) {
-    final key = '$songId|$quality';
+    final key = jsonEncode([songId, name, artist, durationSec, quality]);
     final existing = _inflight[key];
     if (existing != null) return existing;
     late final Future<MusicDlResolveResult?> tracked;
@@ -621,30 +623,14 @@ class MusicDlBridge {
     String artist,
     int? durationSec,
   ) {
-    final normName = _norm(name);
-    final normArtist = _norm(artist);
     final scored = <MapEntry<MusicDlTrack, int>>[];
     final seen = <String>{};
     for (final track in tracks) {
       final key = '${track.source}|${track.identifier}';
       if (!seen.add(key)) continue;
-      final tn = _norm(track.title);
-      if (tn.isEmpty) continue;
-      final nameOk =
-          tn == normName || tn.contains(normName) || normName.contains(tn);
-      if (!nameOk) continue;
-
-      final ta = _norm(track.artist);
-      final artistOk =
-          normArtist.isEmpty ||
-          ta.isEmpty ||
-          ta.contains(normArtist) ||
-          normArtist.contains(ta);
-      if (!artistOk) continue;
-
+      if (!XyEngineCoordination.sameTrack(name, artist, durationSec,
+          track.title, track.artist, track.durationSec)) continue;
       var score = 0;
-      if (tn == normName) score += 10;
-      if (ta.isNotEmpty && artistOk) score += 5;
       if (durationSec != null &&
           durationSec > 0 &&
           track.durationSec > 0 &&
@@ -658,7 +644,4 @@ class MusicDlBridge {
     scored.sort((a, b) => b.value.compareTo(a.value));
     return scored.map((e) => e.key).toList(growable: false);
   }
-
-  String _norm(String value) =>
-      value.toLowerCase().replaceAll(RegExp(r'[\s\-_()（）\[\]【】&、,，/+]'), '');
 }
